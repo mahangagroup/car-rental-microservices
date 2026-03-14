@@ -1,0 +1,14 @@
+server:
+  port: 8084
+spring:
+  data:
+    mongodb:
+      host: localhost
+      port: 27017
+      database: bookingdb
+vehicle:
+  service:
+    url: http://localhost:8083
+logging:
+  level:
+    root: INFO

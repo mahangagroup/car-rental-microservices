@@ -1,0 +1,33 @@
+server:
+  port: 8080
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: auth
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/auth/**
+        - id: vehicles
+          uri: http://localhost:8083
+          predicates:
+            - Path=/api/vehicles/**
+        - id: bookings
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/bookings/**
+        - id: users
+          uri: http://localhost:8082
+          predicates:
+            - Path=/api/users/**
+        - id: reviews
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/reviews/**
+      default-filters:
+        - RemoveRequestHeader=Cookie
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+jwt:
+  secret: your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production

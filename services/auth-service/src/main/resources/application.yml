@@ -1,0 +1,16 @@
+server:
+  port: 8081
+spring:
+  data:
+    mongodb:
+      host: localhost
+      port: 27017
+      database: authdb
+jwt:
+  secret: your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production
+  accessTokenExpirationMs: 900000    # 15 minutes
+  refreshTokenExpirationMs: 2592000000  # 30 days
+
+logging:
+  level:
+    root: INFO
