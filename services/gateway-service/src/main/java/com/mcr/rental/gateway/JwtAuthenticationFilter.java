@@ -22,8 +22,9 @@ public class JwtAuthenticationFilter implements GlobalFilter {
   @Override
   public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
     String path = exchange.getRequest().getURI().getPath();
-    // Allow auth endpoints without token
-    if (path.startsWith("/api/auth/")) {
+
+    // Allow public routes without token
+    if (isPublicPath(path)) {
       return chain.filter(exchange);
     }
 
@@ -39,13 +40,27 @@ public class JwtAuthenticationFilter implements GlobalFilter {
       return exchange.getResponse().setComplete();
     }
 
-    // Optionally pass userId/roles downstream as headers
     Jws<Claims> claims = jwtUtil.parseToken(token);
     String userId = claims.getBody().getSubject();
     ServerWebExchange mutated = exchange.mutate()
-        .request(r -> r.headers(h -> h.add("X-User-Id", userId)))
-        .build();
+            .request(r -> r.headers(h -> h.add("X-User-Id", userId)))
+            .build();
 
     return chain.filter(mutated);
+  }
+
+  private boolean isPublicPath(String path) {
+    return path.startsWith("/api/auth/")
+            || path.startsWith("/api/vehicles")   // public vehicle browsing
+            || path.equals("/")
+            || path.startsWith("/assets/")        // frontend static files
+            || path.startsWith("/static/")
+            || path.endsWith(".js")
+            || path.endsWith(".css")
+            || path.endsWith(".html")
+            || path.endsWith(".ico")
+            || path.endsWith(".png")
+            || path.endsWith(".jpg")
+            || path.endsWith(".svg");
   }
 }
