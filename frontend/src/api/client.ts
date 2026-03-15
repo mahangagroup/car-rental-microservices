@@ -1,7 +1,9 @@
 import axios from "axios";
 
+const gatewayUrl = import.meta.env.VITE_GATEWAY_URL || window.location.origin;
+
 const api = axios.create({
-  baseURL: "http://localhost:8080", // gateway
+  baseURL: gatewayUrl,
 });
 
 api.interceptors.request.use((config) => {
@@ -13,4 +15,3 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-export default api;
