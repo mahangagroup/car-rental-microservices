@@ -4,10 +4,6 @@ spring:
   cloud:
     gateway:
       routes:
-        - id: frontend
-          uri: http://frontend.railway.internal:80
-          predicates:
-            - Path=/**
         - id: auth
           uri: http://auth-service.railway.internal:8081
           predicates:
@@ -28,6 +24,10 @@ spring:
           uri: http://booking-service.railway.internal:8084
           predicates:
             - Path=/api/reviews/**
+        - id: frontend
+          uri: http://frontend.railway.internal:80
+          predicates:
+            - Path=/**
       default-filters:
         - RemoveRequestHeader=Cookie
 logging:
