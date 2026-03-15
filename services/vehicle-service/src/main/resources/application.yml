@@ -15,3 +15,12 @@ logging:
   level:
     root: INFO
     com.mcr.rental.vehicle: DEBUG
+    org.springframework.web: DEBUG
+
+aws:
+  region: ${AWS_REGION:us-east-1}
+  s3:
+    bucket: ${AWS_S3_BUCKET:amazn-s3-mcr}
+
+jwt:
+  secret: ${JWT_SECRET:your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production}
