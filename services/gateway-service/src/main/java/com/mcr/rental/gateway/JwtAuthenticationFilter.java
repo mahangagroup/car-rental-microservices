@@ -51,16 +51,20 @@ public class JwtAuthenticationFilter implements GlobalFilter {
 
   private boolean isPublicPath(String path) {
     return path.startsWith("/api/auth/")
-            || path.startsWith("/api/vehicles")   // public vehicle browsing
+            || path.startsWith("/api/vehicles")
+            || path.startsWith("/assets/")
             || path.equals("/")
-            || path.startsWith("/assets/")        // frontend static files
-            || path.startsWith("/static/")
+            || path.equals("/index.html")
             || path.endsWith(".js")
             || path.endsWith(".css")
             || path.endsWith(".html")
             || path.endsWith(".ico")
             || path.endsWith(".png")
             || path.endsWith(".jpg")
-            || path.endsWith(".svg");
+            || path.endsWith(".svg")
+            || path.endsWith(".woff")
+            || path.endsWith(".woff2")
+            || path.endsWith(".ttf")
+            || !path.startsWith("/api/");
   }
 }
