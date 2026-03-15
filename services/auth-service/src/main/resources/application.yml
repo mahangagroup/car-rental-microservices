@@ -1,16 +1,17 @@
 server:
   port: 8081
+
 spring:
   data:
     mongodb:
-      host: localhost
-      port: 27017
-      database: authdb
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/authdb}
+
 jwt:
-  secret: your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production
-  accessTokenExpirationMs: 900000    # 15 minutes
-  refreshTokenExpirationMs: 2592000000  # 30 days
+  secret: ${JWT_SECRET:your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production}
+  expiration: 3600000
+  refreshExpiration: 86400000
 
 logging:
   level:
     root: INFO
+    com.mcr.rental.auth: DEBUG

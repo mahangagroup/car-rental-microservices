@@ -4,9 +4,7 @@ server:
 spring:
   data:
     mongodb:
-      host: localhost
-      port: 27017
-      database: vehicledb
+      uri: ${SPRING_DATA_MONGODB_URI:mongodb://localhost:27017/vehicledb}
   servlet:
     multipart:
       max-file-size: 50MB
@@ -18,13 +16,10 @@ logging:
     com.mcr.rental.vehicle: DEBUG
     org.springframework.web: DEBUG
 
-
 aws:
   region: us-east-1
   s3:
     bucket: amazn-s3-mcr
-    # endpoint: optional (for minio or non-AWS)
-    #(optional) AWS_SESSION_TOKEN
 
 jwt:
-  secret: your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production
+  secret: ${JWT_SECRET:your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production}
