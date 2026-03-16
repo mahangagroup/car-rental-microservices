@@ -4,8 +4,7 @@ COPY frontend/package*.json ./
 RUN npm install
 RUN npm install axios
 COPY frontend/ .
-RUN npm run build
-RUN ls -la /app/dist/assets/
+RUN npm run build && ls -la /app/dist/assets/
 
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
