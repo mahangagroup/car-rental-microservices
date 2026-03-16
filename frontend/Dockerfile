@@ -1,10 +1,8 @@
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY frontend/package*.json ./
-RUN npm install
-RUN npm install axios
+RUN npm ci
 COPY frontend/ .
-# Cache bust: 2
 RUN npm run build && ls -la /app/dist/assets/
 
 FROM nginx:alpine
