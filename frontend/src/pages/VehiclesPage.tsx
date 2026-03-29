@@ -35,8 +35,10 @@ const VehiclesPage: React.FC = () => {
   useEffect(() => {
     (async () => {
       try {
-        const res = await api.get<Vehicle[]>("/api/vehicles");
-        setVehicles(res.data);
+        const res = await api.get("/api/vehicles");
+        const data = res.data;
+        // Handles: bare array, { vehicles: [] }, { data: [] }, Spring Boot Page { content: [] }
+        setVehicles(Array.isArray(data) ? data : (data.vehicles ?? data.data ?? data.content ?? []));
       } finally {
         setLoading(false);
       }
@@ -131,14 +133,14 @@ const VehiclesPage: React.FC = () => {
       <Grid container spacing={3}>
         {loading
           ? Array.from({ length: 6 }).map((_, i) => (
-              <Grid item xs={12} sm={6} md={4} key={i}>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={i}>
                 <Skeleton variant="rectangular" height={200} sx={{ borderRadius: 2 }} />
                 <Skeleton height={40} sx={{ mt: 1 }} />
                 <Skeleton width="60%" />
               </Grid>
             ))
           : vehicles.map((v) => (
-              <Grid item xs={12} sm={6} md={4} key={v.id}>
+              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={v.id}>
                 <Card
                   sx={{
                     borderRadius: 3,
