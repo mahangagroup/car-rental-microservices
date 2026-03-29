@@ -5,27 +5,27 @@ spring:
     gateway:
       routes:
         - id: auth
-          uri: ${AUTH_SERVICE_URL}
+          uri: ${AUTH_SERVICE_URL:http://auth-service.railway.internal:8081}
           predicates:
             - Path=/api/auth/**
         - id: vehicles
-          uri: ${VEHICLE_SERVICE_URL}
+          uri: ${VEHICLE_SERVICE_URL:http://vehicle-service.railway.internal:8083}
           predicates:
             - Path=/api/vehicles/**
         - id: bookings
-          uri: ${BOOKING_SERVICE_URL}
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:8084}
           predicates:
             - Path=/api/bookings/**
         - id: users
-          uri: ${USER_SERVICE_URL}
+          uri: ${USER_SERVICE_URL:http://user-service.railway.internal:8082}
           predicates:
             - Path=/api/users/**
         - id: reviews
-          uri: ${BOOKING_SERVICE_URL}
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:8084}
           predicates:
             - Path=/api/reviews/**
         - id: frontend
-          uri: ${FRONTEND_SERVICE_URL}
+          uri: ${FRONTEND_SERVICE_URL:http://frontend.railway.internal:80}
           predicates:
             - Path=/**
       default-filters:
