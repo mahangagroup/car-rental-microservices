@@ -1,14 +1,23 @@
 package com.mcr.rental.auth.controller;
 
 import com.mcr.rental.auth.model.User;
+import com.mcr.rental.auth.model.VerificationToken;
 import com.mcr.rental.auth.repo.UserRepository;
+import com.mcr.rental.auth.repo.VerificationTokenRepository;
 import com.mcr.rental.auth.security.JwtUtil;
+import com.mcr.rental.auth.service.BackgroundCheckRequest;
+import com.mcr.rental.auth.service.BackgroundCheckResult;
+import com.mcr.rental.auth.service.BackgroundCheckService;
+import com.mcr.rental.auth.service.EmailService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -17,79 +26,152 @@ public class AuthController {
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final BackgroundCheckService backgroundCheckService;
+    private final EmailService emailService;
+    private final VerificationTokenRepository verificationTokenRepository;
 
     public AuthController(UserRepository userRepository,
                           BCryptPasswordEncoder passwordEncoder,
-                          JwtUtil jwtUtil) {
-        this.userRepository = userRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtUtil = jwtUtil;
+                          JwtUtil jwtUtil,
+                          BackgroundCheckService backgroundCheckService,
+                          EmailService emailService,
+                          VerificationTokenRepository verificationTokenRepository) {
+        this.userRepository              = userRepository;
+        this.passwordEncoder             = passwordEncoder;
+        this.jwtUtil                     = jwtUtil;
+        this.backgroundCheckService      = backgroundCheckService;
+        this.emailService                = emailService;
+        this.verificationTokenRepository = verificationTokenRepository;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody Map<String, String> body) {
-        String email = body.get("email");
-        String password = body.get("password");
-        String name = body.getOrDefault("name", "");
-        String phone = body.getOrDefault("phone", "");
+    public ResponseEntity<?> register(@RequestBody Map<String, Object> body) {
+        String email    = (String) body.get("email");
+        String password = (String) body.get("password");
+        String name     = body.getOrDefault("name", "").toString();
+        String phone    = body.getOrDefault("phone", "").toString();
+
+        int     age                = body.containsKey("age") ? Integer.parseInt(body.get("age").toString()) : 0;
+        String  licenseNumber      = body.getOrDefault("licenseNumber", "").toString();
+        boolean hasCriminalHistory = Boolean.parseBoolean(body.getOrDefault("hasCriminalHistory", "false").toString());
+        boolean hasDUI             = Boolean.parseBoolean(body.getOrDefault("hasDUI", "false").toString());
+        boolean hasMinorOffenses   = Boolean.parseBoolean(body.getOrDefault("hasMinorOffenses", "false").toString());
+        boolean hasDrivingRecord   = Boolean.parseBoolean(body.getOrDefault("hasDrivingRecord", "true").toString());
 
         if (email == null || password == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "email and password required"));
         }
-
         if (userRepository.existsByEmail(email)) {
             return ResponseEntity.status(409).body(Map.of("error", "user exists"));
         }
 
+        // Run background check before creating account
+        BackgroundCheckRequest checkRequest = new BackgroundCheckRequest(
+            name, age, licenseNumber,
+            hasCriminalHistory, hasDUI, hasMinorOffenses, hasDrivingRecord
+        );
+        BackgroundCheckResult checkResult = backgroundCheckService.checkApplicant(checkRequest);
+
+        // Create and save user
         String hash = passwordEncoder.encode(password);
-        User user = new User(email, hash, java.util.List.of("CUSTOMER"), name, phone);
+        User user   = new User(email, hash, List.of("CUSTOMER"), name, phone);
+        user.setRiskScore(checkResult.getRiskScore());
+        user.setRiskBucket(checkResult.getRiskBucket());
+        user.setDepositAmount(checkResult.getDepositAmount());
+        user.setBookingRestricted(checkResult.isRestricted());
+        user.setBackgroundCheckNotes(checkResult.getNotes());
+        user.setBackgroundCheckedAt(Instant.now());
+        user.setEmailVerified(false);
         userRepository.save(user);
 
-        return ResponseEntity.ok(Map.of("status", "ok"));
+        // Generate and send verification email
+        String token = UUID.randomUUID().toString();
+        VerificationToken vt = new VerificationToken(token, user.getId(), email);
+        verificationTokenRepository.save(vt);
+        emailService.sendVerificationEmail(email, name, token);
+
+        return ResponseEntity.ok(Map.of(
+            "status",            "ok",
+            "riskScore",         checkResult.getRiskScore(),
+            "riskBucket",        checkResult.getRiskBucket(),
+            "depositAmount",     checkResult.getDepositAmount(),
+            "bookingRestricted", checkResult.isRestricted(),
+            "notes",             checkResult.getNotes()
+        ));
+    }
+
+    @GetMapping("/verify-email")
+    public ResponseEntity<?> verifyEmail(@RequestParam String token) {
+        Optional<VerificationToken> vtOpt = verificationTokenRepository.findByToken(token);
+        if (vtOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid or expired verification link."));
+        }
+        VerificationToken vt = vtOpt.get();
+        if (vt.isUsed()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "This link has already been used."));
+        }
+        if (vt.getExpiresAt().isBefore(Instant.now())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Verification link has expired."));
+        }
+        Optional<User> userOpt = userRepository.findById(vt.getUserId());
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "User not found."));
+        }
+        User user = userOpt.get();
+        user.setEmailVerified(true);
+        userRepository.save(user);
+        vt.setUsed(true);
+        verificationTokenRepository.save(vt);
+        return ResponseEntity.ok(Map.of("status", "ok", "message", "Email verified successfully."));
     }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> body) {
-        String email = body.get("email");
+        String email    = body.get("email");
         String password = body.get("password");
 
         if (email == null || password == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "email and password required"));
         }
-
         Optional<User> o = userRepository.findByEmail(email);
         if (o.isEmpty()) {
             return ResponseEntity.status(401).body(Map.of("error", "invalid credentials"));
         }
-
         User u = o.get();
         if (!passwordEncoder.matches(password, u.getPasswordHash())) {
             return ResponseEntity.status(401).body(Map.of("error", "invalid credentials"));
         }
 
         var claims = Map.<String, Object>of(
-            "roles", u.getRoles(),
-            "email", u.getEmail(),
-            "userId", u.getId()
+            "roles",             u.getRoles(),
+            "email",             u.getEmail(),
+            "userId",            u.getId(),
+            "riskBucket",        u.getRiskBucket(),
+            "depositAmount",     u.getDepositAmount(),
+            "bookingRestricted", u.isBookingRestricted()
         );
-        String access = jwtUtil.generateAccessToken(u.getId(), claims);
+        String access  = jwtUtil.generateAccessToken(u.getId(), claims);
         String refresh = jwtUtil.generateRefreshToken(u.getId());
 
-        return ResponseEntity.ok(Map.of("accessToken", access, "refreshToken", refresh));
+        return ResponseEntity.ok(Map.of(
+            "accessToken",       access,
+            "refreshToken",      refresh,
+            "riskBucket",        u.getRiskBucket(),
+            "depositAmount",     u.getDepositAmount(),
+            "bookingRestricted", u.isBookingRestricted(),
+            "emailVerified",     u.isEmailVerified()
+        ));
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(@RequestBody Map<String, String> body) {
         String token = body.get("refreshToken");
-
         if (token == null || !jwtUtil.validateToken(token)) {
             return ResponseEntity.status(401).body(Map.of("error", "invalid refresh token"));
         }
-
-        var claims = jwtUtil.parseToken(token).getBody();
+        var claims     = jwtUtil.parseToken(token).getBody();
         String subject = claims.getSubject();
-        String access = jwtUtil.generateAccessToken(subject, Map.of("userId", subject));
-
+        String access  = jwtUtil.generateAccessToken(subject, Map.of("userId", subject));
         return ResponseEntity.ok(Map.of("accessToken", access));
     }
 }
