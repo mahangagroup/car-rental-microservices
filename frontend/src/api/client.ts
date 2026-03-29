@@ -1,10 +1,6 @@
 import axios from "axios";
 
-const gatewayUrl = import.meta.env.VITE_GATEWAY_URL || window.location.origin;
-
-const api = axios.create({
-  baseURL: gatewayUrl,
-});
+const api = axios.create();
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("accessToken");

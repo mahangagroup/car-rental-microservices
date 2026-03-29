@@ -21,9 +21,17 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             MCR Car Rental
           </Typography>
+          <Button color="inherit" component={RouterLink} to="/">
+            Home
+          </Button>
           {isAdmin && (
             <Button color="inherit" component={RouterLink} to="/admin">
               Admin
+            </Button>
+          )}
+          {isAuthenticated && (
+            <Button color="inherit" component={RouterLink} to="/profile">
+              Profile
             </Button>
           )}
           {!isAuthenticated && (
