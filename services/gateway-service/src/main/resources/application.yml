@@ -5,27 +5,27 @@ spring:
     gateway:
       routes:
         - id: auth
-          uri: ${AUTH_SERVICE_URL:http://auth-service:8081}
+          uri: ${AUTH_SERVICE_URL}
           predicates:
             - Path=/api/auth/**
         - id: vehicles
-          uri: ${VEHICLE_SERVICE_URL:http://vehicle-service:8083}
+          uri: ${VEHICLE_SERVICE_URL}
           predicates:
             - Path=/api/vehicles/**
         - id: bookings
-          uri: ${BOOKING_SERVICE_URL:http://booking-service:8084}
+          uri: ${BOOKING_SERVICE_URL}
           predicates:
             - Path=/api/bookings/**
         - id: users
-          uri: ${USER_SERVICE_URL:http://user-service:8082}
+          uri: ${USER_SERVICE_URL}
           predicates:
             - Path=/api/users/**
         - id: reviews
-          uri: ${BOOKING_SERVICE_URL:http://booking-service:8084}
+          uri: ${BOOKING_SERVICE_URL}
           predicates:
             - Path=/api/reviews/**
         - id: frontend
-          uri: ${FRONTEND_SERVICE_URL:http://frontend:80}
+          uri: ${FRONTEND_SERVICE_URL}
           predicates:
             - Path=/**
       default-filters:
