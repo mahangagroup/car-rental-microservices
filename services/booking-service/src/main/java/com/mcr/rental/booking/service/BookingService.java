@@ -5,6 +5,7 @@ import com.mcr.rental.booking.repo.BookingRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 @Service
@@ -23,7 +24,9 @@ public class BookingService {
     List<Booking> bookings = bookingRepo.findByVehicleIdAndStatusIn(vehicleId, List.of("CONFIRMED"));
     for (Booking b : bookings) {
       // overlap if start <= b.end && end >= b.start
-      if (!(end.isBefore(b.getStartDate()) || start.isAfter(b.getEndDate()))) {
+      LocalDate bStart = b.getStartDate().atZone(ZoneOffset.UTC).toLocalDate();
+      LocalDate bEnd   = b.getEndDate().atZone(ZoneOffset.UTC).toLocalDate();
+      if (!(end.isBefore(bStart) || start.isAfter(bEnd))) {
         return false;
       }
     }
