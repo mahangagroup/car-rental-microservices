@@ -4,7 +4,9 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && ls -la /app/dist/assets/
+RUN npm run build || (echo "ERROR: npm run build failed" && exit 1)
+RUN test -d /app/dist && test -f /app/dist/index.html || (echo "ERROR: dist folder is empty or missing index.html" && exit 1)
+RUN echo "=== dist folder contents ===" && ls -la /app/dist/
 
 FROM nginx:alpine
 COPY --from=build /app/dist /usr/share/nginx/html
