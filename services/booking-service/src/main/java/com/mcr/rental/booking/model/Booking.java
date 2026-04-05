@@ -33,6 +33,9 @@ public class Booking {
     // ── Deposit ──
     private double  depositAmount;
 
+    // ── Stripe ──
+    private String  stripeSessionId;
+
     // ── Mileage ──
     private String  mileageOption; // UNLIMITED, LIMITED
     private Integer milesPerDay;
@@ -96,6 +99,9 @@ public class Booking {
 
     public double getDepositAmount() { return depositAmount; }
     public void setDepositAmount(double depositAmount) { this.depositAmount = depositAmount; }
+
+    public String getStripeSessionId() { return stripeSessionId; }
+    public void setStripeSessionId(String stripeSessionId) { this.stripeSessionId = stripeSessionId; }
 
     public String getMileageOption() { return mileageOption; }
     public void setMileageOption(String mileageOption) { this.mileageOption = mileageOption; }
