@@ -2,6 +2,7 @@ import React from "react";
 import { AppBar, Toolbar, Typography, Button, Container, Box } from "@mui/material";
 import { useAuth } from "../auth/AuthContext";
 import { Link as RouterLink } from "react-router-dom";
+import Footer from "../components/Footer";
 
 type Props = {
   children: React.ReactNode;
@@ -15,7 +16,7 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
   const isAdmin = roles?.includes("ADMIN");
 
   return (
-    <>
+    <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
       <AppBar position="static" color="primary">
         <Toolbar>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
@@ -51,23 +52,28 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
           )}
         </Toolbar>
       </AppBar>
-      {centered ? (
-        <Box sx={{
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          minHeight: 'calc(100vh - 64px)',
-          px: 2,
-          backgroundColor: '#f5f5f5',
-        }}>
-          {children}
-        </Box>
-      ) : (
-        <Box sx={{ py: 4 }}>
-          <Container maxWidth="lg">{children}</Container>
-        </Box>
-      )}
-    </>
+
+      <Box sx={{ flex: 1 }}>
+        {centered ? (
+          <Box sx={{
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            minHeight: "calc(100vh - 64px - 100px)",
+            px: 2,
+            backgroundColor: "#f5f5f5",
+          }}>
+            {children}
+          </Box>
+        ) : (
+          <Box sx={{ py: 4 }}>
+            <Container maxWidth="lg">{children}</Container>
+          </Box>
+        )}
+      </Box>
+
+      <Footer />
+    </Box>
   );
 };
 

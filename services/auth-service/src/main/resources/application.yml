@@ -13,8 +13,10 @@ jwt:
   refreshExpiration: 86400000
 
 sendgrid:
-  api-key: ${SENDGRID_API_KEY:your-sendgrid-api-key-here}
+  api-key: ${SENDGRID_API_KEY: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}
   from-email: noreply@yourdomain.com
+  support-email: your-support-email@yourdomain.com
+  
 
 app:
   base-url: ${APP_BASE_URL:http://localhost:5173}

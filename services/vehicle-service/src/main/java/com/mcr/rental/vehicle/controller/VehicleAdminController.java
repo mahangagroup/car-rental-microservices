@@ -1,0 +1,187 @@
+package com.mcr.rental.vehicle.controller;
+
+import com.mcr.rental.vehicle.model.Vehicle;
+import com.mcr.rental.vehicle.model.VehicleBlockedDate;
+import com.mcr.rental.vehicle.model.VehiclePriceOverride;
+import com.mcr.rental.vehicle.repo.VehicleBlockedDateRepository;
+import com.mcr.rental.vehicle.repo.VehiclePriceOverrideRepository;
+import com.mcr.rental.vehicle.repo.VehicleRepository;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/api/vehicles")
+public class VehicleAdminController {
+
+    private final VehicleRepository vehicleRepo;
+    private final VehicleBlockedDateRepository blockedRepo;
+    private final VehiclePriceOverrideRepository priceRepo;
+
+    public VehicleAdminController(VehicleRepository vehicleRepo,
+                                   VehicleBlockedDateRepository blockedRepo,
+                                   VehiclePriceOverrideRepository priceRepo) {
+        this.vehicleRepo = vehicleRepo;
+        this.blockedRepo = blockedRepo;
+        this.priceRepo   = priceRepo;
+    }
+
+    // -----------------------------------------------------------------------
+    // BLOCKED DATES
+    // -----------------------------------------------------------------------
+
+    @GetMapping("/{id}/blocked-dates")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<?> getBlockedDates(@PathVariable("id") String id) {
+        return ResponseEntity.ok(blockedRepo.findByVehicleId(id));
+    }
+
+    @PostMapping("/{id}/blocked-dates")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<?> blockDates(
+            @PathVariable("id") String id,
+            @RequestHeader("X-User-Id") String adminId,
+            @RequestBody Map<String, String> body) {
+
+        String start  = body.get("startDate");
+        String end    = body.get("endDate");
+        String reason = body.getOrDefault("reason", "MAINTENANCE");
+
+        if (start == null || end == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "startDate and endDate required"));
+        }
+
+        Instant startInst, endInst;
+        try {
+            startInst = Instant.parse(start);
+            endInst   = Instant.parse(end);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Dates must be ISO-8601, e.g. 2026-04-01T00:00:00Z"));
+        }
+
+        if (!endInst.isAfter(startInst)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "endDate must be after startDate"));
+        }
+
+        if (vehicleRepo.findById(id).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        VehicleBlockedDate blocked = new VehicleBlockedDate(id, startInst, endInst, reason, adminId);
+        blockedRepo.save(blocked);
+
+        if (reason.equalsIgnoreCase("UNAVAILABLE")) {
+            vehicleRepo.findById(id).ifPresent(v -> {
+                v.setStatus("UNAVAILABLE");
+                vehicleRepo.save(v);
+            });
+        }
+
+        return ResponseEntity.ok(blocked);
+    }
+
+    @DeleteMapping("/{id}/blocked-dates/{blockedId}")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<?> removeBlock(
+            @PathVariable("id") String id,
+            @PathVariable("blockedId") String blockedId) {
+
+        Optional<VehicleBlockedDate> opt = blockedRepo.findById(blockedId);
+        if (opt.isEmpty() || !opt.get().getVehicleId().equals(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        blockedRepo.deleteById(blockedId);
+
+        List<VehicleBlockedDate> remaining = blockedRepo.findByVehicleId(id);
+        if (remaining.isEmpty()) {
+            vehicleRepo.findById(id).ifPresent(v -> {
+                v.setStatus("AVAILABLE");
+                vehicleRepo.save(v);
+            });
+        }
+
+        return ResponseEntity.ok(Map.of("status", "removed"));
+    }
+
+    // -----------------------------------------------------------------------
+    // PRICE OVERRIDES
+    // -----------------------------------------------------------------------
+
+    @GetMapping("/{id}/price-overrides")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<?> getPriceOverrides(@PathVariable("id") String id) {
+        return ResponseEntity.ok(priceRepo.findByVehicleId(id));
+    }
+
+    @PostMapping("/{id}/price-overrides")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<?> addPriceOverride(
+            @PathVariable("id") String id,
+            @RequestHeader("X-User-Id") String adminId,
+            @RequestBody Map<String, Object> body) {
+
+        if (vehicleRepo.findById(id).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+
+        double newRate;
+        try {
+            newRate = Double.parseDouble(body.get("newDailyRate").toString());
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "newDailyRate must be a number"));
+        }
+
+        boolean permanent = Boolean.parseBoolean(body.getOrDefault("permanent", "false").toString());
+        String  note      = body.getOrDefault("note", "").toString();
+
+        VehiclePriceOverride override = new VehiclePriceOverride();
+        override.setVehicleId(id);
+        override.setNewDailyRate(newRate);
+        override.setPermanent(permanent);
+        override.setNote(note);
+        override.setCreatedBy(adminId);
+        override.setCreatedAt(Instant.now());
+
+        if (permanent) {
+            vehicleRepo.findById(id).ifPresent(v -> {
+                v.setDailyRate(java.math.BigDecimal.valueOf(newRate));
+                vehicleRepo.save(v);
+            });
+            priceRepo.findByVehicleIdAndPermanentTrue(id).ifPresent(priceRepo::delete);
+        } else {
+            String start = body.getOrDefault("startDate", "").toString();
+            String end   = body.getOrDefault("endDate", "").toString();
+            if (start.isBlank() || end.isBlank()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "startDate and endDate required for temporary override"));
+            }
+            try {
+                override.setStartDate(Instant.parse(start));
+                override.setEndDate(Instant.parse(end));
+            } catch (Exception e) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Dates must be ISO-8601"));
+            }
+        }
+
+        priceRepo.save(override);
+        return ResponseEntity.ok(override);
+    }
+
+    @DeleteMapping("/{id}/price-overrides/{overrideId}")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<?> removeOverride(
+            @PathVariable("id") String id,
+            @PathVariable("overrideId") String overrideId) {
+
+        Optional<VehiclePriceOverride> opt = priceRepo.findById(overrideId);
+        if (opt.isEmpty() || !opt.get().getVehicleId().equals(id)) {
+            return ResponseEntity.notFound().build();
+        }
+        priceRepo.deleteById(overrideId);
+        return ResponseEntity.ok(Map.of("status", "removed"));
+    }
+}

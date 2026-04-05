@@ -2,16 +2,52 @@ package com.mcr.rental.booking.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
-  @Bean
-  public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-    http.csrf().disable()
-        .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
-    return http.build();
-  }
+    private final JwtAuthFilter jwtAuthFilter;
+
+    public SecurityConfig(JwtAuthFilter jwtAuthFilter) {
+        this.jwtAuthFilter = jwtAuthFilter;
+    }
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http
+            .csrf(csrf -> csrf.disable())
+            .authorizeHttpRequests(auth -> auth
+                // Bookings — any authenticated user can create/view their own
+                .requestMatchers(HttpMethod.POST, "/api/bookings").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/bookings/user/**").authenticated()
+                .requestMatchers(HttpMethod.GET, "/api/bookings/{id}").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/bookings/{id}/cancel").authenticated()
+
+                // Booking management — admin or delegates
+                .requestMatchers(HttpMethod.GET, "/api/bookings").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER", "DELEGATE_FINANCIAL")
+                .requestMatchers(HttpMethod.POST, "/api/bookings/{id}/approve").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER", "DELEGATE_FINANCIAL")
+                .requestMatchers(HttpMethod.POST, "/api/bookings/{id}/reject").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER", "DELEGATE_FINANCIAL")
+
+                // Payments — create intent is authenticated, payouts are admin/financial only
+                .requestMatchers(HttpMethod.POST, "/api/payments/create-intent").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/payments/payout").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
+                .requestMatchers(HttpMethod.GET, "/api/payments/history").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
+                .requestMatchers(HttpMethod.GET, "/api/payments/balance").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
+
+                .anyRequest().authenticated()
+            )
+            .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+            .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+
+        return http.build();
+    }
 }

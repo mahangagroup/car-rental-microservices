@@ -142,13 +142,19 @@ public class AuthController {
             return ResponseEntity.status(401).body(Map.of("error", "invalid credentials"));
         }
 
+        // Null-safe defaults for older user documents created before risk fields were added
+        String  riskBucket    = u.getRiskBucket()    != null ? u.getRiskBucket()    : "LOW";
+        double  depositAmount = u.getDepositAmount();
+        boolean restricted    = u.isBookingRestricted();
+        List<String> roles    = u.getRoles()          != null ? u.getRoles()         : List.of("CUSTOMER");
+
         var claims = Map.<String, Object>of(
-            "roles",             u.getRoles(),
+            "roles",             roles,
             "email",             u.getEmail(),
             "userId",            u.getId(),
-            "riskBucket",        u.getRiskBucket(),
-            "depositAmount",     u.getDepositAmount(),
-            "bookingRestricted", u.isBookingRestricted()
+            "riskBucket",        riskBucket,
+            "depositAmount",     depositAmount,
+            "bookingRestricted", restricted
         );
         String access  = jwtUtil.generateAccessToken(u.getId(), claims);
         String refresh = jwtUtil.generateRefreshToken(u.getId());
@@ -156,9 +162,9 @@ public class AuthController {
         return ResponseEntity.ok(Map.of(
             "accessToken",       access,
             "refreshToken",      refresh,
-            "riskBucket",        u.getRiskBucket(),
-            "depositAmount",     u.getDepositAmount(),
-            "bookingRestricted", u.isBookingRestricted(),
+            "riskBucket",        riskBucket,
+            "depositAmount",     depositAmount,
+            "bookingRestricted", restricted,
             "emailVerified",     u.isEmailVerified()
         ));
     }

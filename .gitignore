@@ -226,6 +226,10 @@ node_modules
 
 *.sublime*
 
+**/.settings/
+**/org.eclipse.*
+**/org.springframework.ide.*
+
 psd
 thumb
 sketch

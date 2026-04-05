@@ -22,5 +22,12 @@ spring:
           uri: http://localhost:8084
           predicates:
             - Path=/api/reviews/**
+        - id: payments
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/payments/**
       default-filters:
         - RemoveRequestHeader=Cookie
+
+server:
+  port: 8080

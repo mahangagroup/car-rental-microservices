@@ -13,45 +13,49 @@ import reactor.core.publisher.Mono;
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter {
 
-  private final JwtUtil jwtUtil;
+    private final JwtUtil jwtUtil;
 
-  public JwtAuthenticationFilter(JwtUtil jwtUtil) {
-    this.jwtUtil = jwtUtil;
-  }
-
-  @Override
-  public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-    String path = exchange.getRequest().getURI().getPath();
-
-    // Allow public routes without token
-    if (isPublicPath(path)) {
-      return chain.filter(exchange);
+    public JwtAuthenticationFilter(JwtUtil jwtUtil) {
+        this.jwtUtil = jwtUtil;
     }
 
-    String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-    if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-      exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-      return exchange.getResponse().setComplete();
-    }
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
+        String path = exchange.getRequest().getURI().getPath();
 
-    String token = authHeader.substring(7);
-    if (!jwtUtil.isValid(token)) {
-      exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
-      return exchange.getResponse().setComplete();
-    }
+        if (isPublicPath(path)) {
+            return chain.filter(exchange);
+        }
 
-    Jws<Claims> claims = jwtUtil.parseToken(token);
-    String userId = claims.getBody().getSubject();
-    ServerWebExchange mutated = exchange.mutate()
+        String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+            return exchange.getResponse().setComplete();
+        }
+
+        String token = authHeader.substring(7);
+        if (!jwtUtil.isValid(token)) {
+            exchange.getResponse().setStatusCode(HttpStatus.UNAUTHORIZED);
+            return exchange.getResponse().setComplete();
+        }
+
+        Jws<Claims> claims = jwtUtil.parseToken(token);
+        String userId = claims.getBody().getSubject();
+
+        ServerWebExchange mutated = exchange.mutate()
             .request(r -> r.headers(h -> h.add("X-User-Id", userId)))
             .build();
 
-    return chain.filter(mutated);
-  }
+        return chain.filter(mutated);
+    }
 
-  private boolean isPublicPath(String path) {
-    return path.startsWith("/api/auth/")
-            || path.startsWith("/api/vehicles")
+    private boolean isPublicPath(String path) {
+        return path.startsWith("/api/auth/login")
+            || path.startsWith("/api/auth/register")
+            || path.startsWith("/api/auth/refresh")
+            || path.startsWith("/api/auth/verify-email")
+            || path.startsWith("/api/auth/delegates/accept")  // accept invite link
+            || path.startsWith("/api/vehicles")               // public vehicle listing
             || path.startsWith("/assets/")
             || path.equals("/")
             || path.equals("/index.html")
@@ -66,5 +70,5 @@ public class JwtAuthenticationFilter implements GlobalFilter {
             || path.endsWith(".woff2")
             || path.endsWith(".ttf")
             || !path.startsWith("/api/");
-  }
+    }
 }
