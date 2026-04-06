@@ -50,7 +50,7 @@ public class S3ImageService {
             .bucket(bucket)
             .key(key)
             .contentType(file.getContentType())
-            .acl(ObjectCannedACL.PUBLIC_READ)
+           // .acl(ObjectCannedACL.PUBLIC_READ)
             .build();
 
         s3Client.putObject(request, RequestBody.fromBytes(file.getBytes()));

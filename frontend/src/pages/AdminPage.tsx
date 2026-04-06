@@ -1,17 +1,19 @@
 import React, { useState } from "react";
 import { Box, Tabs, Tab, Typography } from "@mui/material";
-import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
 import BookOnlineIcon from "@mui/icons-material/BookOnline";
+import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
+import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
+import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
 import PeopleIcon from "@mui/icons-material/People";
 import PaymentsIcon from "@mui/icons-material/Payments";
-import AddCircleOutlineIcon from "@mui/icons-material/AddCircleOutline";
-import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
-import AdminVehicleForm from "../components/AdminVehicleForm";
-import AdminVehicleManagement from "../components/AdminVehicleManagement";
+import LocationOnIcon from "@mui/icons-material/LocationOn";
+import AdminBookings from "../components/AdminBookings";
 import AdminVehicleCalendar from "../components/AdminVehicleCalendar";
+import AdminVehicleManagement from "../components/AdminVehicleManagement";
+import AdminVehicleEditor from "../components/AdminVehicleEditor";
 import AdminDelegateManager from "../components/AdminDelegateManager";
 import AdminPayments from "../components/AdminPayments";
-import AdminBookings from "../components/AdminBookings";
+import AdminPickupLocations from "../components/AdminPickupLocations";
 import { useAuth } from "../auth/AuthContext";
 
 const TabPanel: React.FC<{ children?: React.ReactNode; index: number; value: number }> = ({
@@ -26,7 +28,6 @@ const AdminPage: React.FC = () => {
   const { roles } = useAuth();
   const isAdmin     = roles?.includes("ADMIN");
   const isFinancial = roles?.includes("ADMIN") || roles?.includes("DELEGATE_FINANCIAL");
-
   const [tab, setTab] = useState(0);
 
   return (
@@ -42,12 +43,13 @@ const AdminPage: React.FC = () => {
 
       <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable" scrollButtons="auto">
-          <Tab icon={<BookOnlineIcon />}        iconPosition="start" label="Bookings" />
-          {isAdmin && <Tab icon={<CalendarMonthIcon />}    iconPosition="start" label="Calendar" />}
-          {isAdmin && <Tab icon={<DirectionsCarIcon />}    iconPosition="start" label="Vehicle Management" />}
-          {isAdmin && <Tab icon={<AddCircleOutlineIcon />} iconPosition="start" label="Add Vehicle" />}
-          {isAdmin && <Tab icon={<PeopleIcon />}           iconPosition="start" label="Delegates" />}
-          {isFinancial && <Tab icon={<PaymentsIcon />}     iconPosition="start" label="Payments" />}
+          <Tab icon={<BookOnlineIcon />}        iconPosition="start" label="Bookings"           sx={{ textTransform: "none" }} />
+          {isAdmin && <Tab icon={<CalendarMonthIcon />}    iconPosition="start" label="Calendar"           sx={{ textTransform: "none" }} />}
+          {isAdmin && <Tab icon={<DirectionsCarIcon />}    iconPosition="start" label="Vehicle Management" sx={{ textTransform: "none" }} />}
+          {isAdmin && <Tab icon={<AddCircleOutlineIcon />} iconPosition="start" label="Add Vehicle"        sx={{ textTransform: "none" }} />}
+          {isAdmin && <Tab icon={<LocationOnIcon />}       iconPosition="start" label="Pickup Locations"   sx={{ textTransform: "none" }} />}
+          {isAdmin && <Tab icon={<PeopleIcon />}           iconPosition="start" label="Delegates"          sx={{ textTransform: "none" }} />}
+          {isFinancial && <Tab icon={<PaymentsIcon />}     iconPosition="start" label="Payments"           sx={{ textTransform: "none" }} />}
         </Tabs>
       </Box>
 
@@ -57,13 +59,14 @@ const AdminPage: React.FC = () => {
         <>
           <TabPanel value={tab} index={1}><AdminVehicleCalendar /></TabPanel>
           <TabPanel value={tab} index={2}><AdminVehicleManagement /></TabPanel>
-          <TabPanel value={tab} index={3}><AdminVehicleForm /></TabPanel>
-          <TabPanel value={tab} index={4}><AdminDelegateManager /></TabPanel>
+          <TabPanel value={tab} index={3}><AdminVehicleEditor mode="create" /></TabPanel>
+          <TabPanel value={tab} index={4}><AdminPickupLocations /></TabPanel>
+          <TabPanel value={tab} index={5}><AdminDelegateManager /></TabPanel>
         </>
       )}
 
       {isFinancial && (
-        <TabPanel value={tab} index={isAdmin ? 5 : 1}>
+        <TabPanel value={tab} index={isAdmin ? 6 : 1}>
           <AdminPayments />
         </TabPanel>
       )}
