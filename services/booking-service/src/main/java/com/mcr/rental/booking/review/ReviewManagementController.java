@@ -1,5 +1,7 @@
 package com.mcr.rental.booking.review;
 
+import com.mcr.rental.booking.model.Review;
+import com.mcr.rental.booking.repo.ReviewRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -96,6 +98,8 @@ public class ReviewManagementController {
 
     @GetMapping("/booking/{bookingId}")
     public List<Review> byBooking(@PathVariable String bookingId) {
-        return repo.findByBookingId(bookingId);
+        return repo.findByBookingId(bookingId)
+                   .map(List::of)
+                   .orElseGet(List::of);
     }
 }
