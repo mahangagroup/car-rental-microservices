@@ -1,5 +1,7 @@
 package com.mcr.rental.booking.review;
 
+import com.mcr.rental.booking.model.Review;
+import com.mcr.rental.booking.repo.ReviewRepository;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
