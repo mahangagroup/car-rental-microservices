@@ -98,6 +98,8 @@ public class ReviewManagementController {
 
     @GetMapping("/booking/{bookingId}")
     public List<Review> byBooking(@PathVariable String bookingId) {
-        return repo.findByBookingId(bookingId);
+        return repo.findByBookingId(bookingId)
+                   .map(List::of)
+                   .orElseGet(List::of);
     }
 }
