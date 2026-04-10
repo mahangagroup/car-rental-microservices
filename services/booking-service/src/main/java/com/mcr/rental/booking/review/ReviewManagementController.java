@@ -7,14 +7,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
-@RestController
+@RestController("reviewManagementController")
 @RequestMapping("/api/reviews")
-public class ReviewController {
+public class ReviewManagementController {
 
     private final ReviewRepository repo;
     private final VehicleRatingSummaryRepository summaryRepo;
 
-    public ReviewController(ReviewRepository repo, VehicleRatingSummaryRepository summaryRepo) {
+    public ReviewManagementController(ReviewRepository repo, VehicleRatingSummaryRepository summaryRepo) {
         this.repo = repo;
         this.summaryRepo = summaryRepo;
     }
@@ -68,26 +68,26 @@ public class ReviewController {
     }
 
     @GetMapping("/vehicle/{vehicleId}/summary")
- public Map<String, Object> vehicleSummary(@PathVariable String vehicleId) {
-   var opt = summaryRepo.findById(vehicleId);
-   Map<String, Object> result = new java.util.HashMap<>();
-   result.put("vehicleId", vehicleId);
+    public Map<String, Object> vehicleSummary(@PathVariable String vehicleId) {
+        var opt = summaryRepo.findById(vehicleId);
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("vehicleId", vehicleId);
 
-   if (opt.isPresent()) {
-    var s = opt.get();
-    long reviewCount = s.getReviewCount();
-    long ratingSum = s.getRatingSum();
-    Double average = reviewCount == 0 ? null : (double) ratingSum / reviewCount;
-    result.put("reviewCount", reviewCount);
-    result.put("ratingSum", ratingSum);
-    result.put("averageRating", average);
-  } else {
-    result.put("reviewCount", 0L);
-    result.put("ratingSum", 0L);
-    result.put("averageRating", null);
-  }
-  return result;
-}
+        if (opt.isPresent()) {
+            var s = opt.get();
+            long reviewCount = s.getReviewCount();
+            long ratingSum = s.getRatingSum();
+            Double average = reviewCount == 0 ? null : (double) ratingSum / reviewCount;
+            result.put("reviewCount", reviewCount);
+            result.put("ratingSum", ratingSum);
+            result.put("averageRating", average);
+        } else {
+            result.put("reviewCount", 0L);
+            result.put("ratingSum", 0L);
+            result.put("averageRating", null);
+        }
+        return result;
+    }
 
     @GetMapping("/vehicle/{vehicleId}")
     public List<Review> byVehicle(@PathVariable String vehicleId) {
