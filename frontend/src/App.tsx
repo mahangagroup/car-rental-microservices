@@ -7,6 +7,7 @@ import { AuthProvider, useAuth } from "./auth/AuthContext";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import VehiclesPage from "./pages/VehiclesPage";
+import VehicleDetailPage from "./pages/VehicleDetailPage";
 import AdminPage from "./pages/AdminPage";
 import ProfilePage from "./pages/ProfilePage";
 import AcceptInvitePage from "./pages/AcceptInvitePage";
@@ -26,18 +27,19 @@ const AppRoutes: React.FC = () => {
   return (
     <MainLayout isAuthenticated={isAuth} onLogout={logout} centered={isCentered}>
       <Routes>
-        <Route path="/"               element={<VehiclesPage />} />
-        <Route path="/vehicles"       element={<VehiclesPage />} />
-        <Route path="/login"          element={isAuth ? <Navigate to="/" /> : <LoginPage />} />
-        <Route path="/register"       element={isAuth ? <Navigate to="/" /> : <RegisterPage />} />
-        <Route path="/profile"        element={isAuth ? <ProfilePage /> : <Navigate to="/login" />} />
-        <Route path="/contact"        element={<ContactPage />} />
-        <Route path="/accept-invite"  element={<AcceptInvitePage />} />
-        <Route path="/verify-email"   element={<VerifyEmailPage />} />
-        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
-        <Route path="/terms"          element={<TermsPage />} />
-        <Route path="/admin"          element={<AdminRoute><AdminPage /></AdminRoute>} />
-        <Route path="*"               element={<Navigate to="/" />} />
+        <Route path="/"                    element={<VehiclesPage />} />
+        <Route path="/vehicles"            element={<VehiclesPage />} />
+        <Route path="/vehicles/:id"        element={<VehicleDetailPage />} />
+        <Route path="/login"               element={isAuth ? <Navigate to="/" /> : <LoginPage />} />
+        <Route path="/register"            element={isAuth ? <Navigate to="/" /> : <RegisterPage />} />
+        <Route path="/profile"             element={isAuth ? <ProfilePage /> : <Navigate to="/login" />} />
+        <Route path="/contact"             element={<ContactPage />} />
+        <Route path="/accept-invite"       element={<AcceptInvitePage />} />
+        <Route path="/verify-email"        element={<VerifyEmailPage />} />
+        <Route path="/privacy-policy"      element={<PrivacyPolicyPage />} />
+        <Route path="/terms"               element={<TermsPage />} />
+        <Route path="/admin"               element={<AdminRoute><AdminPage /></AdminRoute>} />
+        <Route path="*"                    element={<Navigate to="/" />} />
       </Routes>
     </MainLayout>
   );

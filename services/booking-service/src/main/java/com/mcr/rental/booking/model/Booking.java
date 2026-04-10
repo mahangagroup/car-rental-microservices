@@ -44,6 +44,9 @@ public class Booking {
     // ── Risk ──
     private int     riskScore;
     private String  riskBucket;
+    
+    // New field to store Stripe session ID
+    private String stripeSessionId;
 
     // ── Extensions ──
     private List<BookingExtension> extensions = new ArrayList<>();

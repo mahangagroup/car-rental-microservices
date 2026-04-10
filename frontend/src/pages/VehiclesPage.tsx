@@ -260,6 +260,10 @@ const VehiclesPage: React.FC = () => {
                           sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", py: 1 }}>
                           {v.status !== "AVAILABLE" && !onTrip ? "Unavailable" : "Book Now"}
                         </Button>
+						<Button variant="text" size="small" onClick={() => navigate(`/vehicles/${v.id}`)}
+						  sx={{ textTransform: "none" }}>
+						  View Details
+						</Button>
                         <Button variant="outlined" startIcon={<StarIcon />}
                           onClick={() => setReviewVehicle(v)}
                           sx={{ borderRadius: 2, textTransform: "none", minWidth: "auto", px: 1.5 }}>

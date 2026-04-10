@@ -1,9 +1,8 @@
-export function parseJwt(token: string | null): any | null {
-  if (!token) return null;
+export function parseJwt(token: string) {
   try {
-    const payload = token.split('.')[1];
-    const decoded = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    return JSON.parse(decodeURIComponent(escape(decoded)));
+    const base64 = token.split(".")[1];
+    const json = atob(base64.replace(/-/g, "+").replace(/_/g, "/"));
+    return JSON.parse(json);
   } catch {
     return null;
   }

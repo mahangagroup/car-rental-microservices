@@ -26,6 +26,14 @@ spring:
           uri: http://localhost:8084
           predicates:
             - Path=/api/payments/**
+        - id: account
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/auth/account/**
+        - id: admin-users
+          uri: http://localhost:8081
+          predicates:
+            - Path=/api/auth/admin/**
       default-filters:
         - RemoveRequestHeader=Cookie
 

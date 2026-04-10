@@ -14,6 +14,7 @@ public class Review {
     private String userId;
     private int    rating;     // 1-5
     private String comment;
+    private String bookingId;  // ADD THIS FIELD
     private Instant createdAt;
 
     public String getId() { return id; }
@@ -23,6 +24,8 @@ public class Review {
     public void setUserId(String userId) { this.userId = userId; }
     public int getRating() { return rating; }
     public void setRating(int rating) { this.rating = rating; }
+    public String getBookingId() { return bookingId; }
+    public void setBookingId(String bookingId) { this.bookingId = bookingId; }
     public String getComment() { return comment; }
     public void setComment(String comment) { this.comment = comment; }
     public Instant getCreatedAt() { return createdAt; }

@@ -8,7 +8,6 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.model.ObjectCannedACL;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
 import jakarta.annotation.PostConstruct;
@@ -43,14 +42,14 @@ public class S3ImageService {
     }
 
     public String uploadImage(MultipartFile file) throws IOException {
-        String ext      = getExtension(file.getOriginalFilename());
-        String key      = "vehicles/" + UUID.randomUUID() + ext;
+        String ext = getExtension(file.getOriginalFilename());
+        String key = "vehicles/" + UUID.randomUUID() + ext;
 
+        // No ACL set here — bucket policy handles public read
         PutObjectRequest request = PutObjectRequest.builder()
             .bucket(bucket)
             .key(key)
             .contentType(file.getContentType())
-           // .acl(ObjectCannedACL.PUBLIC_READ)
             .build();
 
         s3Client.putObject(request, RequestBody.fromBytes(file.getBytes()));
