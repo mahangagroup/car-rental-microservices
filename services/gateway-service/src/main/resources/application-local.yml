@@ -34,6 +34,10 @@ spring:
           uri: http://localhost:8081
           predicates:
             - Path=/api/auth/admin/**
+        - id: audit
+          uri: http://localhost:8084
+          predicates:
+            - Path=/api/bookings/*/audit/**
       default-filters:
         - RemoveRequestHeader=Cookie
 

@@ -16,6 +16,16 @@ logging:
 jwt:
   secret: your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production
 
+aws:
+  access-key-id: ${AWS_ACCESS_KEY_ID:your-key}
+  secret-access-key: ${AWS_SECRET_ACCESS_KEY:your-secret}
+  s3:
+   bucket: ${AWS_S3_BUCKET:mcr-vehicle-images}
+   region: ${AWS_REGION:us-east-1}
+
+app:
+   base-url: ${APP_BASE_URL:http://localhost:5173}
+
 stripe:
   secret-key: ${STRIPE_SECRET_KEY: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}
   connect-account-id: ${STRIPE_CONNECT_ACCOUNT_ID:acct_1NpNayEfIWnhA9dg}

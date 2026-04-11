@@ -298,6 +298,10 @@ const ProfilePage: React.FC = () => {
                       ${(b.grandTotal ?? b.totalPrice ?? 0).toFixed(2)}
                     </Typography>
                   </Stack>
+				  <Button size="small" onClick={() => navigate(`/bookings/${b.id}/audit`)}
+				    sx={{ textTransform: "none" }}>
+				    Trip Audit
+				  </Button>
                 </Stack>
               </Box>
             ))}

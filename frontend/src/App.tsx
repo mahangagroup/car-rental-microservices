@@ -14,6 +14,7 @@ import AcceptInvitePage from "./pages/AcceptInvitePage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
 import TermsPage from "./pages/TermsPage";
 import ContactPage from "./pages/ContactPage";
+import TripAuditPage from "./pages/TripAuditPage";
 import { AdminRoute } from "./auth/AdminRoute";
 
 const AppRoutes: React.FC = () => {
@@ -27,19 +28,20 @@ const AppRoutes: React.FC = () => {
   return (
     <MainLayout isAuthenticated={isAuth} onLogout={logout} centered={isCentered}>
       <Routes>
-        <Route path="/"                    element={<VehiclesPage />} />
-        <Route path="/vehicles"            element={<VehiclesPage />} />
-        <Route path="/vehicles/:id"        element={<VehicleDetailPage />} />
-        <Route path="/login"               element={isAuth ? <Navigate to="/" /> : <LoginPage />} />
-        <Route path="/register"            element={isAuth ? <Navigate to="/" /> : <RegisterPage />} />
-        <Route path="/profile"             element={isAuth ? <ProfilePage /> : <Navigate to="/login" />} />
-        <Route path="/contact"             element={<ContactPage />} />
-        <Route path="/accept-invite"       element={<AcceptInvitePage />} />
-        <Route path="/verify-email"        element={<VerifyEmailPage />} />
-        <Route path="/privacy-policy"      element={<PrivacyPolicyPage />} />
-        <Route path="/terms"               element={<TermsPage />} />
-        <Route path="/admin"               element={<AdminRoute><AdminPage /></AdminRoute>} />
-        <Route path="*"                    element={<Navigate to="/" />} />
+        <Route path="/"                              element={<VehiclesPage />} />
+        <Route path="/vehicles"                      element={<VehiclesPage />} />
+        <Route path="/vehicles/:id"                  element={<VehicleDetailPage />} />
+        <Route path="/login"                         element={isAuth ? <Navigate to="/" /> : <LoginPage />} />
+        <Route path="/register"                      element={isAuth ? <Navigate to="/" /> : <RegisterPage />} />
+        <Route path="/profile"                       element={isAuth ? <ProfilePage /> : <Navigate to="/login" />} />
+        <Route path="/bookings/:bookingId/audit"     element={isAuth ? <TripAuditPage /> : <Navigate to="/login" />} />
+        <Route path="/contact"                       element={<ContactPage />} />
+        <Route path="/accept-invite"                 element={<AcceptInvitePage />} />
+        <Route path="/verify-email"                  element={<VerifyEmailPage />} />
+        <Route path="/privacy-policy"                element={<PrivacyPolicyPage />} />
+        <Route path="/terms"                         element={<TermsPage />} />
+        <Route path="/admin"                         element={<AdminRoute><AdminPage /></AdminRoute>} />
+        <Route path="*"                              element={<Navigate to="/" />} />
       </Routes>
     </MainLayout>
   );
@@ -48,27 +50,18 @@ const AppRoutes: React.FC = () => {
 const VerifyEmailPage: React.FC = () => {
   const [status, setStatus]   = React.useState<"loading" | "success" | "error">("loading");
   const [message, setMessage] = React.useState("");
-
   React.useEffect(() => {
     const token = new URLSearchParams(window.location.search).get("token");
-    if (!token) { setStatus("error"); setMessage("No token found in link."); return; }
+    if (!token) { setStatus("error"); setMessage("No token found."); return; }
     import("./api/client").then(({ default: api }) => {
       api.get(`/api/auth/verify-email?token=${token}`)
-        .then(() => {
-          setStatus("success");
-          setMessage("Email verified! Redirecting to login...");
-          setTimeout(() => (window.location.href = "/login"), 2500);
-        })
-        .catch(err => {
-          setStatus("error");
-          setMessage(err?.response?.data?.error || "Verification failed.");
-        });
+        .then(() => { setStatus("success"); setMessage("Verified! Redirecting..."); setTimeout(() => (window.location.href = "/login"), 2500); })
+        .catch(err => { setStatus("error"); setMessage(err?.response?.data?.error || "Verification failed."); });
     });
   }, []);
-
   return (
     <div style={{ textAlign: "center", padding: 32 }}>
-      {status === "loading" && <p>Verifying your email...</p>}
+      {status === "loading" && <p>Verifying...</p>}
       {status === "success" && <p style={{ color: "green" }}>{message}</p>}
       {status === "error"   && <p style={{ color: "red" }}>{message}</p>}
     </div>
