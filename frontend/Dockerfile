@@ -1,4 +1,4 @@
-# cache bust - v5
+# cache bust - v6
 FROM node:20-alpine AS build
 WORKDIR /app
 COPY package*.json ./
@@ -14,14 +14,13 @@ FROM nginx:alpine
 # Remove the default nginx config to avoid conflicts
 RUN rm -f /etc/nginx/conf.d/default.conf
 
-# Copy built assets and custom nginx config
-COPY --from=build /app/dist /usr/share/nginx/html
+# Copy built assets — trailing slash on source ensures directory contents
+# are copied rather than the directory itself
+COPY --from=build /app/dist/ /usr/share/nginx/html/
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Ensure the assets directory exists, set ownership and permissions
-# nginx worker runs as the 'nginx' user inside the container
-RUN mkdir -p /usr/share/nginx/html/assets \
-    && chown -R nginx:nginx /usr/share/nginx/html \
+# Set ownership and permissions, then verify the copy succeeded
+RUN chown -R nginx:nginx /usr/share/nginx/html \
     && find /usr/share/nginx/html -type d -exec chmod 755 {} \; \
     && find /usr/share/nginx/html -type f -exec chmod 644 {} \; \
     && echo "=== html root ===" \
