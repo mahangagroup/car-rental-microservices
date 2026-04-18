@@ -28,6 +28,10 @@ spring:
           uri: http://frontend.railway.internal:80
           predicates:
             - Path=/**
+          filters:
+            - PreserveHostHeader
+            - DedupeResponseHeader=Access-Control-Allow-Credentials Access-Control-Allow-Origin, RETAIN_FIRST
+            - RemoveResponseHeader=X-Frame-Options
       default-filters:
         - RemoveRequestHeader=Cookie
 logging:
