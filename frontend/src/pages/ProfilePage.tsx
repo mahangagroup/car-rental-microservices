@@ -14,6 +14,7 @@ import LockIcon from "@mui/icons-material/Lock";
 import EmailIcon from "@mui/icons-material/Email";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+import { useNavigate } from "react-router-dom";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 
@@ -48,6 +49,7 @@ const statusColor = (s: string): "success" | "warning" | "error" | "default" => 
 
 const ProfilePage: React.FC = () => {
   const { userId, email: jwtEmail, roles, depositAmount: jwtDeposit, riskBucket: jwtRiskBucket, setTokens } = useAuth() as any;
+  const navigate = useNavigate();
 
   const [bookings, setBookings]         = useState<Booking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(true);
