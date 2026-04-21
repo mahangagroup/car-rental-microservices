@@ -31,20 +31,27 @@ public class DataInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        if (userRepository.existsByEmail(ADMIN_EMAIL)) {
-            return;
-        }
+        String encodedPassword = passwordEncoder.encode(ADMIN_PASSWORD);
 
-        User admin = new User(
-            ADMIN_EMAIL,
-            passwordEncoder.encode(ADMIN_PASSWORD),
-            List.of("ADMIN"),
-            ADMIN_NAME,
-            ""
+        userRepository.findByEmail(ADMIN_EMAIL).ifPresentOrElse(
+            existing -> {
+                existing.setPasswordHash(encodedPassword);
+                existing.setEmailVerified(true);
+                userRepository.save(existing);
+                System.out.println("[DataInitializer] Updated admin user credentials: " + ADMIN_EMAIL);
+            },
+            () -> {
+                User admin = new User(
+                    ADMIN_EMAIL,
+                    encodedPassword,
+                    List.of("ADMIN"),
+                    ADMIN_NAME,
+                    ""
+                );
+                admin.setEmailVerified(true);
+                userRepository.save(admin);
+                System.out.println("[DataInitializer] Seeded admin user: " + ADMIN_EMAIL);
+            }
         );
-        admin.setEmailVerified(true);
-
-        userRepository.save(admin);
-        System.out.println("[DataInitializer] Seeded admin user: " + ADMIN_EMAIL);
     }
 }
