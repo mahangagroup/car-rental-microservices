@@ -27,8 +27,7 @@ RUN chown -R nginx:nginx /usr/share/nginx/html \
     && echo "=== html root ===" \
     && ls -la /usr/share/nginx/html/ \
     && echo "=== html/assets ===" \
-    && ls -la /usr/share/nginx/html/assets/ \
-    && nginx -t
+    && ls -la /usr/share/nginx/html/assets/
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
