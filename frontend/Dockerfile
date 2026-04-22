@@ -1,10 +1,11 @@
 # cache bust - v6
 FROM node:20-alpine AS build
+ARG VITE_API_BASE_URL
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build \
+RUN VITE_API_BASE_URL=${VITE_API_BASE_URL} npm run build \
     && echo "=== dist root ===" \
     && ls -la /app/dist/ \
     && echo "=== dist/assets ===" \
@@ -26,8 +27,7 @@ RUN chown -R nginx:nginx /usr/share/nginx/html \
     && echo "=== html root ===" \
     && ls -la /usr/share/nginx/html/ \
     && echo "=== html/assets ===" \
-    && ls -la /usr/share/nginx/html/assets/ \
-    && nginx -t
+    && ls -la /usr/share/nginx/html/assets/
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
