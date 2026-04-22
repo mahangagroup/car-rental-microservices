@@ -20,6 +20,30 @@ const riskColor = (bucket: string): "success" | "warning" | "error" => {
   return "error";
 };
 
+// Calculate age from date of birth string
+const calcAge = (dob: string): number => {
+  const birth = new Date(dob);
+  const today = new Date();
+  let age = today.getFullYear() - birth.getFullYear();
+  const m = today.getMonth() - birth.getMonth();
+  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
+  return age;
+};
+
+// Max date: must be at least 18 years old
+const maxDob = (): string => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 18);
+  return d.toISOString().split("T")[0];
+};
+
+// Min date: no older than 100 years
+const minDob = (): string => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 100);
+  return d.toISOString().split("T")[0];
+};
+
 const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
 
@@ -28,10 +52,10 @@ const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState("");
   const [name, setName]         = useState("");
   const [phone, setPhone]       = useState("");
-  const [age, setAge]           = useState<number | "">("");
+  const [dob, setDob]           = useState("");
   const [licenseNumber, setLicenseNumber] = useState("");
 
-  // Privacy consent — replaces individual checkboxes
+  // Privacy consent
   const [privacyConsent, setPrivacyConsent] = useState(false);
 
   const [loading, setLoading]       = useState(false);
@@ -40,25 +64,39 @@ const RegisterPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!dob) {
+      setError("Date of birth is required.");
+      return;
+    }
+    if (!licenseNumber.trim()) {
+      setError("Driver's license number is required.");
+      return;
+    }
     if (!privacyConsent) {
       setError("You must consent to the background check and privacy policy to register.");
       return;
     }
+
+    const age = calcAge(dob);
+    if (age < 18) {
+      setError("You must be at least 18 years old to register.");
+      return;
+    }
+
     setError(null);
     setRiskResult(null);
     setLoading(true);
 
     try {
-      // We send consent=true and let the backend run its own verification
-      // Individual history flags are determined by the background check service
       const res = await api.post("/api/auth/register", {
         email,
         password,
         name,
         phone,
-        age:              age || 0,
+        dateOfBirth:        dob,
+        age,
         licenseNumber,
-        // Backend will determine actual risk factors via background check
         hasDrivingRecord:   true,
         hasDUI:             false,
         hasMinorOffenses:   false,
@@ -135,6 +173,7 @@ const RegisterPage: React.FC = () => {
 
       <Box component="form" onSubmit={handleSubmit}>
         <Stack spacing={2}>
+
           {/* Account details */}
           <Typography variant="subtitle2" color="text.secondary">Account Details</Typography>
           <TextField
@@ -170,21 +209,25 @@ const RegisterPage: React.FC = () => {
 
           {/* Driver info */}
           <Typography variant="subtitle2" color="text.secondary">Driver Information</Typography>
-          <Stack direction="row" spacing={2}>
-            <TextField
-              label="Age"
-              type="number"
-              value={age}
-              onChange={e => setAge(e.target.value ? Number(e.target.value) : "")}
-              fullWidth
-            />
-            <TextField
-              label="Driver's License #"
-              value={licenseNumber}
-              onChange={e => setLicenseNumber(e.target.value)}
-              fullWidth
-            />
-          </Stack>
+          <TextField
+            label="Date of Birth"
+            type="date"
+            value={dob}
+            onChange={e => setDob(e.target.value)}
+            fullWidth
+            required
+            inputProps={{ max: maxDob(), min: minDob() }}
+            InputLabelProps={{ shrink: true }}
+            helperText="Must be at least 18 years old"
+          />
+          <TextField
+            label="Driver's License Number"
+            value={licenseNumber}
+            onChange={e => setLicenseNumber(e.target.value)}
+            fullWidth
+            required
+            helperText="Required for background check"
+          />
 
           <Divider />
 
@@ -233,9 +276,7 @@ const RegisterPage: React.FC = () => {
             disabled={loading || !privacyConsent}
             sx={{ fontWeight: 600, textTransform: "none", borderRadius: 2 }}
           >
-            {loading
-              ? <CircularProgress size={24} color="inherit" />
-              : "Create Account"}
+            {loading ? <CircularProgress size={24} color="inherit" /> : "Create Account"}
           </Button>
 
           <Button
@@ -245,6 +286,7 @@ const RegisterPage: React.FC = () => {
           >
             Already have an account? Sign in
           </Button>
+
         </Stack>
       </Box>
     </Paper>

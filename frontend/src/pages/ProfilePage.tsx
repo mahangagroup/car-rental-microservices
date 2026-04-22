@@ -12,10 +12,12 @@ import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
 import EditIcon from "@mui/icons-material/Edit";
 import LockIcon from "@mui/icons-material/Lock";
 import EmailIcon from "@mui/icons-material/Email";
+import AssignmentIcon from "@mui/icons-material/Assignment";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 type Booking = {
   id: string;
@@ -38,48 +40,54 @@ const riskColor = (bucket: string): "success" | "warning" | "error" => {
 
 const statusColor = (s: string): "success" | "warning" | "error" | "default" => {
   switch (s) {
-    case "CONFIRMED": return "success";
-    case "REQUESTED": return "warning";
+    case "CONFIRMED":  return "success";
+    case "COMPLETED":  return "success";
+    case "REQUESTED":  return "warning";
     case "CANCELLED":
-    case "REJECTED":  return "error";
-    default:          return "default";
+    case "REJECTED":   return "error";
+    default:           return "default";
   }
 };
 
+// Show Trip Audit button for bookings that are active or completed
+const showAuditButton = (status: string) =>
+  ["CONFIRMED", "REQUESTED", "COMPLETED"].includes(status);
+
 const ProfilePage: React.FC = () => {
+  const navigate = useNavigate();
   const { userId, email: jwtEmail, roles, depositAmount: jwtDeposit, riskBucket: jwtRiskBucket, setTokens } = useAuth() as any;
 
-  const [bookings, setBookings]         = useState<Booking[]>([]);
+  const [bookings, setBookings]               = useState<Booking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(true);
-  const [success, setSuccess]           = useState<string | null>(null);
+  const [success, setSuccess]                 = useState<string | null>(null);
 
-  // Profile edit state
-  const [profileOpen, setProfileOpen]   = useState(false);
-  const [editName, setEditName]         = useState("");
-  const [editPhone, setEditPhone]       = useState("");
+  // Profile edit
+  const [profileOpen, setProfileOpen]     = useState(false);
+  const [editName, setEditName]           = useState("");
+  const [editPhone, setEditPhone]         = useState("");
   const [profileSaving, setProfileSaving] = useState(false);
-  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileError, setProfileError]   = useState<string | null>(null);
 
-  // Email change state
-  const [emailOpen, setEmailOpen]       = useState(false);
-  const [newEmail, setNewEmail]         = useState("");
-  const [emailPassword, setEmailPassword] = useState("");
-  const [emailSaving, setEmailSaving]   = useState(false);
-  const [emailError, setEmailError]     = useState<string | null>(null);
-  const [currentEmail, setCurrentEmail] = useState(jwtEmail ?? "");
+  // Email change
+  const [emailOpen, setEmailOpen]           = useState(false);
+  const [newEmail, setNewEmail]             = useState("");
+  const [emailPassword, setEmailPassword]   = useState("");
+  const [emailSaving, setEmailSaving]       = useState(false);
+  const [emailError, setEmailError]         = useState<string | null>(null);
+  const [currentEmail, setCurrentEmail]     = useState(jwtEmail ?? "");
 
-  // Password change state
-  const [pwOpen, setPwOpen]             = useState(false);
-  const [currentPw, setCurrentPw]       = useState("");
-  const [newPw, setNewPw]               = useState("");
-  const [confirmPw, setConfirmPw]       = useState("");
-  const [showPw, setShowPw]             = useState(false);
-  const [pwSaving, setPwSaving]         = useState(false);
-  const [pwError, setPwError]           = useState<string | null>(null);
+  // Password change
+  const [pwOpen, setPwOpen]       = useState(false);
+  const [currentPw, setCurrentPw] = useState("");
+  const [newPw, setNewPw]         = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [showPw, setShowPw]       = useState(false);
+  const [pwSaving, setPwSaving]   = useState(false);
+  const [pwError, setPwError]     = useState<string | null>(null);
 
-  const isAdmin      = roles?.includes("ADMIN");
-  const riskBucket   = jwtRiskBucket ?? "LOW";
-  const depositAmount = jwtDeposit   ?? 100;
+  const isAdmin       = roles?.includes("ADMIN");
+  const riskBucket    = jwtRiskBucket ?? "LOW";
+  const depositAmount = jwtDeposit    ?? 100;
 
   useEffect(() => {
     if (!userId) return;
@@ -89,12 +97,8 @@ const ProfilePage: React.FC = () => {
       .finally(() => setLoadingBookings(false));
   }, [userId]);
 
-  // ── Profile (name/phone) ──
-  const openProfile = () => {
-    setEditName(""); setEditPhone(""); setProfileError(null);
-    setProfileOpen(true);
-  };
-
+  // ── Profile ──
+  const openProfile = () => { setEditName(""); setEditPhone(""); setProfileError(null); setProfileOpen(true); };
   const saveProfile = async () => {
     setProfileSaving(true); setProfileError(null);
     try {
@@ -106,12 +110,8 @@ const ProfilePage: React.FC = () => {
     } finally { setProfileSaving(false); }
   };
 
-  // ── Email change ──
-  const openEmail = () => {
-    setNewEmail(""); setEmailPassword(""); setEmailError(null);
-    setEmailOpen(true);
-  };
-
+  // ── Email ──
+  const openEmail = () => { setNewEmail(""); setEmailPassword(""); setEmailError(null); setEmailOpen(true); };
   const saveEmail = async () => {
     if (!newEmail.trim()) { setEmailError("New email is required."); return; }
     if (!emailPassword)   { setEmailError("Current password is required."); return; }
@@ -120,25 +120,17 @@ const ProfilePage: React.FC = () => {
       await api.put("/api/auth/account/email", { newEmail, currentPassword: emailPassword });
       setCurrentEmail(newEmail);
       setEmailOpen(false);
-      setSuccess("Email updated. Please check your inbox to verify your new email, then log back in.");
-      // Force logout since token still has old email
-      setTimeout(() => {
-        setTokens(null, null);
-        window.location.href = "/login";
-      }, 3000);
+      setSuccess("Email updated. You will be logged out to re-authenticate.");
+      setTimeout(() => { setTokens(null, null); window.location.href = "/login"; }, 3000);
     } catch (err: any) {
       setEmailError(err?.response?.data?.error || "Failed to update email.");
     } finally { setEmailSaving(false); }
   };
 
-  // ── Password change ──
-  const openPw = () => {
-    setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwError(null);
-    setPwOpen(true);
-  };
-
+  // ── Password ──
+  const openPw = () => { setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwError(null); setPwOpen(true); };
   const savePw = async () => {
-    if (newPw.length < 8) { setPwError("Password must be at least 8 characters."); return; }
+    if (newPw.length < 8)   { setPwError("Password must be at least 8 characters."); return; }
     if (newPw !== confirmPw) { setPwError("Passwords do not match."); return; }
     setPwSaving(true); setPwError(null);
     try {
@@ -178,7 +170,7 @@ const ProfilePage: React.FC = () => {
         <Divider sx={{ mb: 2 }} />
 
         <Stack spacing={1.5}>
-          {/* Email row */}
+          {/* Email */}
           <Stack direction="row" justifyContent="space-between" alignItems="center"
             sx={{ p: 1.5, borderRadius: 2, backgroundColor: "grey.50" }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
@@ -188,13 +180,12 @@ const ProfilePage: React.FC = () => {
                 <Typography variant="body2" fontWeight={600}>{currentEmail}</Typography>
               </Box>
             </Stack>
-            <Button size="small" startIcon={<EditIcon />} onClick={openEmail}
-              sx={{ textTransform: "none" }}>
+            <Button size="small" startIcon={<EditIcon />} onClick={openEmail} sx={{ textTransform: "none" }}>
               Change
             </Button>
           </Stack>
 
-          {/* Password row */}
+          {/* Password */}
           <Stack direction="row" justifyContent="space-between" alignItems="center"
             sx={{ p: 1.5, borderRadius: 2, backgroundColor: "grey.50" }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
@@ -204,13 +195,12 @@ const ProfilePage: React.FC = () => {
                 <Typography variant="body2">••••••••</Typography>
               </Box>
             </Stack>
-            <Button size="small" startIcon={<EditIcon />} onClick={openPw}
-              sx={{ textTransform: "none" }}>
+            <Button size="small" startIcon={<EditIcon />} onClick={openPw} sx={{ textTransform: "none" }}>
               Change
             </Button>
           </Stack>
 
-          {/* Name/Phone row */}
+          {/* Name/Phone */}
           <Stack direction="row" justifyContent="space-between" alignItems="center"
             sx={{ p: 1.5, borderRadius: 2, backgroundColor: "grey.50" }}>
             <Stack direction="row" spacing={1.5} alignItems="center">
@@ -220,8 +210,7 @@ const ProfilePage: React.FC = () => {
                 <Typography variant="body2">Update your display name and phone number</Typography>
               </Box>
             </Stack>
-            <Button size="small" startIcon={<EditIcon />} onClick={openProfile}
-              sx={{ textTransform: "none" }}>
+            <Button size="small" startIcon={<EditIcon />} onClick={openProfile} sx={{ textTransform: "none" }}>
               Edit
             </Button>
           </Stack>
@@ -270,6 +259,7 @@ const ProfilePage: React.FC = () => {
           <Typography variant="h6" fontWeight={600}>Booking History</Typography>
         </Stack>
         <Divider sx={{ mb: 2 }} />
+
         {loadingBookings ? (
           <Box display="flex" justifyContent="center" p={3}><CircularProgress /></Box>
         ) : bookings.length === 0 ? (
@@ -277,10 +267,14 @@ const ProfilePage: React.FC = () => {
         ) : (
           <Stack spacing={2}>
             {bookings.map(b => (
-              <Box key={b.id} sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: 2, backgroundColor: "grey.50" }}>
+              <Box key={b.id} sx={{
+                p: 2, border: "1px solid", borderColor: "divider",
+                borderRadius: 2, backgroundColor: "grey.50",
+              }}>
                 <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                  <Box>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}>
+                  <Box flex={1}>
+                    <Typography variant="caption" color="text.secondary"
+                      sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}>
                       #{b.id.slice(-8).toUpperCase()}
                     </Typography>
                     <Typography variant="body1" fontWeight={600} mt={0.5}>
@@ -292,16 +286,33 @@ const ProfilePage: React.FC = () => {
                       {" · "}Deposit: ${b.depositAmount?.toFixed(2) ?? "—"}
                     </Typography>
                   </Box>
-                  <Stack alignItems="flex-end" spacing={0.5}>
-                    <Chip label={b.status} color={statusColor(b.status)} size="small" sx={{ fontWeight: 600 }} />
-                    <Typography variant="body1" fontWeight={700} color="primary.main">
-                      ${(b.grandTotal ?? b.totalPrice ?? 0).toFixed(2)}
-                    </Typography>
+
+                  <Stack alignItems="flex-end" spacing={1}>
+                    <Stack alignItems="flex-end" spacing={0.5}>
+                      <Chip label={b.status} color={statusColor(b.status)} size="small" sx={{ fontWeight: 600 }} />
+                      <Typography variant="body1" fontWeight={700} color="primary.main">
+                        ${(b.grandTotal ?? b.totalPrice ?? 0).toFixed(2)}
+                      </Typography>
+                    </Stack>
+
+                    {/* Trip Audit Button */}
+                    {showAuditButton(b.status) && (
+                      <Button
+                        size="small"
+                        variant={b.status === "CONFIRMED" ? "contained" : "outlined"}
+                        startIcon={<AssignmentIcon />}
+                        onClick={() => navigate(`/bookings/${b.id}/audit`)}
+                        sx={{
+                          textTransform: "none",
+                          fontWeight: 600,
+                          fontSize: "0.75rem",
+                          borderRadius: 2,
+                        }}
+                      >
+                        {b.status === "COMPLETED" ? "View Trip Audit" : "Trip Audit"}
+                      </Button>
+                    )}
                   </Stack>
-				  <Button size="small" onClick={() => navigate(`/bookings/${b.id}/audit`)}
-				    sx={{ textTransform: "none" }}>
-				    Trip Audit
-				  </Button>
                 </Stack>
               </Box>
             ))}
@@ -336,7 +347,7 @@ const ProfilePage: React.FC = () => {
         <DialogContent>
           <Stack spacing={2} mt={0.5}>
             <Alert severity="info">
-              Changing your email will update your login username. You will be logged out and need to verify your new email.
+              Changing your email updates your login. You will be logged out to re-authenticate.
             </Alert>
             <TextField label="New Email Address" type="email" value={newEmail}
               onChange={e => setNewEmail(e.target.value)} fullWidth autoFocus />

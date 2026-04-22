@@ -26,9 +26,9 @@ public class Booking {
     private double  basePrice;
     private double  discountPercent;
     private double  totalPrice;
-    private double  taxRate;       // e.g. 8.25
+    private double  taxRate;
     private double  taxAmount;
-    private double  grandTotal;    // totalPrice + taxAmount
+    private double  grandTotal;    // totalPrice + taxAmount + insurance cost
 
     // ── Deposit ──
     private double  depositAmount;
@@ -39,14 +39,19 @@ public class Booking {
     private Double  extraMileRate;
 
     // ── Rideshare ──
-    private boolean rideshareBooking; // Uber/Lyft/DoorDash
+    private boolean rideshareBooking;
 
     // ── Risk ──
     private int     riskScore;
     private String  riskBucket;
-    
-    // New field to store Stripe session ID
+
+    // ── Stripe ──
     private String stripeSessionId;
+
+    // ── Insurance ──
+    // INSURANCE_CONFIRMED | INSURANCE_UPLOADED | INSURANCE_PENDING
+    private String            insuranceCheckInStatus;
+    private InsuranceSelection insurance;
 
     // ── Extensions ──
     private List<BookingExtension> extensions = new ArrayList<>();
@@ -117,6 +122,25 @@ public class Booking {
 
     public String getRiskBucket() { return riskBucket; }
     public void setRiskBucket(String riskBucket) { this.riskBucket = riskBucket; }
+
+    public String getStripeSessionId() { return stripeSessionId; }
+    public void setStripeSessionId(String stripeSessionId) { this.stripeSessionId = stripeSessionId; }
+
+    public String getInsuranceCheckInStatus() { return insuranceCheckInStatus; }
+    public void setInsuranceCheckInStatus(String insuranceCheckInStatus) { this.insuranceCheckInStatus = insuranceCheckInStatus; }
+
+    public InsuranceSelection getInsurance() { return insurance; }
+    public void setInsurance(InsuranceSelection insurance) {
+        this.insurance = insurance;
+        // Sync check-in status from the insurance selection
+        if (insurance != null) {
+            this.insuranceCheckInStatus = insurance.getCheckInStatus();
+            // Add insurance cost to grand total
+            if ("PROVIDER".equals(insurance.getType())) {
+                this.grandTotal = this.totalPrice + this.taxAmount + insurance.getTotalCost();
+            }
+        }
+    }
 
     public List<BookingExtension> getExtensions() { return extensions; }
     public void setExtensions(List<BookingExtension> extensions) { this.extensions = extensions; }

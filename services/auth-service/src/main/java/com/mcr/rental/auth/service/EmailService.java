@@ -60,11 +60,46 @@ public class EmailService {
     }
 
     // -----------------------------------------------------------------------
+    // Password reset OTP email
+    // -----------------------------------------------------------------------
+    public void sendPasswordResetEmail(String toEmail, String name, String otp) {
+        String html = """
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+              <div style="background-color: #1976d2; padding: 24px; text-align: center;">
+                <h1 style="color: white; margin: 0;">MCR Car Rental</h1>
+              </div>
+              <div style="padding: 32px; background-color: #f9f9f9;">
+                <h2 style="color: #333;">Password Reset Request</h2>
+                <p style="color: #555; font-size: 16px;">
+                  Hi %s, use the code below to reset your password. It expires in <strong>10 minutes</strong>.
+                </p>
+                <div style="text-align: center; margin: 32px 0;">
+                  <div style="display: inline-block; background: #1976d2; color: white;
+                       font-size: 36px; font-weight: bold; letter-spacing: 10px;
+                       padding: 16px 32px; border-radius: 8px;">
+                    %s
+                  </div>
+                </div>
+                <p style="color: #888; font-size: 14px;">
+                  If you did not request a password reset, you can safely ignore this email.
+                  Your password will not be changed unless you enter this code.
+                </p>
+              </div>
+              <div style="padding: 16px; text-align: center; color: #aaa; font-size: 12px;">
+                © 2026 MCR Car Rental. All rights reserved.
+              </div>
+            </div>
+            """.formatted(name.isBlank() ? "there" : name, otp);
+
+        sendEmail(toEmail, "Your MCR Car Rental password reset code", html);
+    }
+
+    // -----------------------------------------------------------------------
     // Delegate invite email
     // -----------------------------------------------------------------------
     public void sendDelegateInviteEmail(String toEmail, String token, List<String> roles) {
-        String acceptUrl   = baseUrl + "/accept-invite?token=" + token;
-        String roleLabels  = roles.contains("DELEGATE_FINANCIAL")
+        String acceptUrl  = baseUrl + "/accept-invite?token=" + token;
+        String roleLabels = roles.contains("DELEGATE_FINANCIAL")
             ? "Delegate Manager + Financial Access"
             : "Delegate Manager";
 
@@ -152,7 +187,7 @@ public class EmailService {
         Content content = new Content("text/html", htmlContent);
         Mail mail       = new Mail(from, subject, to, content);
 
-        SendGrid sg = new SendGrid(sendGridApiKey);
+        SendGrid sg     = new SendGrid(sendGridApiKey);
         Request request = new Request();
         try {
             request.setMethod(Method.POST);

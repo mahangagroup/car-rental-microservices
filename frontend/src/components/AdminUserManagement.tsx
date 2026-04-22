@@ -73,7 +73,7 @@ const AdminUserManagement: React.FC = () => {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const res = await api.get("/api/auth/admin/users");
+      const res = await api.get("/api/users");                          // ✅ fixed
       setUsers(Array.isArray(res.data) ? res.data : []);
     } catch (err: any) {
       setError(err?.response?.data?.error || "Failed to load users.");
@@ -96,7 +96,7 @@ const AdminUserManagement: React.FC = () => {
     if (!roleUser) return;
     setRoleSaving(true);
     try {
-      await api.put(`/api/auth/admin/users/${roleUser.id}/roles`, { roles: editRoles });
+      await api.put(`/api/users/${roleUser.id}/roles`, { roles: editRoles });   // ✅ fixed
       setUsers(prev => prev.map(u => u.id === roleUser.id ? { ...u, roles: editRoles } : u));
       setRoleOpen(false);
       setSuccess(`Roles updated for ${roleUser.email}`);
@@ -109,7 +109,7 @@ const AdminUserManagement: React.FC = () => {
     if (!deleteUser) return;
     setDeleting(true);
     try {
-      await api.delete(`/api/auth/admin/users/${deleteUser.id}`);
+      await api.delete(`/api/users/${deleteUser.id}`);                          // ✅ fixed
       setUsers(prev => prev.filter(u => u.id !== deleteUser.id));
       setDeleteUser(null);
       setSuccess(`User ${deleteUser.email} deleted.`);
@@ -120,7 +120,7 @@ const AdminUserManagement: React.FC = () => {
 
   const toggleRestriction = async (u: User) => {
     try {
-      await api.patch(`/api/auth/admin/users/${u.id}/restriction`, {
+      await api.patch(`/api/users/${u.id}/restriction`, {                       // ✅ fixed
         bookingRestricted: !u.bookingRestricted
       });
       setUsers(prev => prev.map(x =>
@@ -158,10 +158,10 @@ const AdminUserManagement: React.FC = () => {
       {/* Stats */}
       <Stack direction="row" spacing={2} mb={2} flexWrap="wrap">
         {[
-          { label: "Total Users",     value: users.length },
-          { label: "Admins",          value: users.filter(u => u.roles?.includes("ADMIN")).length },
-          { label: "Restricted",      value: users.filter(u => u.bookingRestricted).length },
-          { label: "Unverified Email",value: users.filter(u => !u.emailVerified).length },
+          { label: "Total Users",      value: users.length },
+          { label: "Admins",           value: users.filter(u => u.roles?.includes("ADMIN")).length },
+          { label: "Restricted",       value: users.filter(u => u.bookingRestricted).length },
+          { label: "Unverified Email", value: users.filter(u => !u.emailVerified).length },
         ].map(s => (
           <Paper key={s.label} sx={{ px: 2, py: 1, borderRadius: 2 }}>
             <Typography variant="h6" fontWeight={700}>{s.value}</Typography>
@@ -187,7 +187,13 @@ const AdminUserManagement: React.FC = () => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {filtered.map(u => (
+                {filtered.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center" sx={{ py: 4 }}>
+                      <Typography variant="body2" color="text.secondary">No users found.</Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : filtered.map(u => (
                   <TableRow key={u.id} hover>
                     <TableCell>
                       <Stack direction="row" spacing={1.5} alignItems="center">
