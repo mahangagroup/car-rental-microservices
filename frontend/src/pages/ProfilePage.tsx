@@ -19,7 +19,6 @@ import { useNavigate } from "react-router-dom";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 
-
 type Booking = {
   id: string;
   vehicleId: string;
@@ -50,14 +49,12 @@ const statusColor = (s: string): "success" | "warning" | "error" | "default" => 
   }
 };
 
-// Show Trip Audit button for bookings that are active or completed
 const showAuditButton = (status: string) =>
   ["CONFIRMED", "REQUESTED", "COMPLETED"].includes(status);
 
 const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const { userId, email: jwtEmail, roles, depositAmount: jwtDeposit, riskBucket: jwtRiskBucket, setTokens } = useAuth() as any;
-  const navigate = useNavigate();
 
   const [bookings, setBookings]               = useState<Booking[]>([]);
   const [loadingBookings, setLoadingBookings] = useState(true);
@@ -71,12 +68,12 @@ const ProfilePage: React.FC = () => {
   const [profileError, setProfileError]   = useState<string | null>(null);
 
   // Email change
-  const [emailOpen, setEmailOpen]           = useState(false);
-  const [newEmail, setNewEmail]             = useState("");
-  const [emailPassword, setEmailPassword]   = useState("");
-  const [emailSaving, setEmailSaving]       = useState(false);
-  const [emailError, setEmailError]         = useState<string | null>(null);
-  const [currentEmail, setCurrentEmail]     = useState(jwtEmail ?? "");
+  const [emailOpen, setEmailOpen]         = useState(false);
+  const [newEmail, setNewEmail]           = useState("");
+  const [emailPassword, setEmailPassword] = useState("");
+  const [emailSaving, setEmailSaving]     = useState(false);
+  const [emailError, setEmailError]       = useState<string | null>(null);
+  const [currentEmail, setCurrentEmail]   = useState(jwtEmail ?? "");
 
   // Password change
   const [pwOpen, setPwOpen]       = useState(false);
@@ -132,7 +129,7 @@ const ProfilePage: React.FC = () => {
   // ── Password ──
   const openPw = () => { setCurrentPw(""); setNewPw(""); setConfirmPw(""); setPwError(null); setPwOpen(true); };
   const savePw = async () => {
-    if (newPw.length < 8)   { setPwError("Password must be at least 8 characters."); return; }
+    if (newPw.length < 8)    { setPwError("Password must be at least 8 characters."); return; }
     if (newPw !== confirmPw) { setPwError("Passwords do not match."); return; }
     setPwSaving(true); setPwError(null);
     try {
@@ -297,19 +294,13 @@ const ProfilePage: React.FC = () => {
                       </Typography>
                     </Stack>
 
-                    {/* Trip Audit Button */}
                     {showAuditButton(b.status) && (
                       <Button
                         size="small"
                         variant={b.status === "CONFIRMED" ? "contained" : "outlined"}
                         startIcon={<AssignmentIcon />}
                         onClick={() => navigate(`/bookings/${b.id}/audit`)}
-                        sx={{
-                          textTransform: "none",
-                          fontWeight: 600,
-                          fontSize: "0.75rem",
-                          borderRadius: 2,
-                        }}
+                        sx={{ textTransform: "none", fontWeight: 600, fontSize: "0.75rem", borderRadius: 2 }}
                       >
                         {b.status === "COMPLETED" ? "View Trip Audit" : "Trip Audit"}
                       </Button>
