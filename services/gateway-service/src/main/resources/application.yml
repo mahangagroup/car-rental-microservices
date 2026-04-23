@@ -24,6 +24,10 @@ spring:
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
             - Path=/api/reviews/**
+        - id: frontend
+          uri: ${FRONTEND_URL:http://frontend.railway.internal:80}
+          predicates:
+            - Path=/**
       default-filters:
         - RemoveRequestHeader=Cookie
 logging:

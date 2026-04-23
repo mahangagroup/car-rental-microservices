@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "start": "npx serve -s dist -l 3000"
   },
   "dependencies": {
     "@date-io/dayjs": "^3.2.0",
