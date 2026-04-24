@@ -38,6 +38,7 @@ spring:
           uri: ${FRONTEND_URL:http://frontend.railway.internal:80}
           predicates:
             - Path=/**
+            - not Path=/api/**
           filters:
             - PreserveHostHeader
       default-filters:
