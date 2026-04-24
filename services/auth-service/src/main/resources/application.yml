@@ -13,13 +13,12 @@ jwt:
   refreshExpiration: 86400000
 
 sendgrid:
-  api-key: ${SENDGRID_API_KEY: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}
-  from-email: noreply@yourdomain.com
-  support-email: your-support-email@yourdomain.com
-  
+  api-key: ${SENDGRID_API_KEY:}
+  from-email: noreply@drivemcr.com
+  support-email: support@drivemcr.com
 
 app:
-  base-url: ${APP_BASE_URL:http://localhost:5173}
+  base-url: ${APP_BASE_URL:https://drivemcr.com}
 
 logging:
   level:
