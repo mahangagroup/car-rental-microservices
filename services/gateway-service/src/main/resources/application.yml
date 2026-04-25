@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080}
   address: 0.0.0.0
 
 spring:
@@ -7,45 +7,39 @@ spring:
     gateway:
       routes:
         - id: auth
-          uri: ${AUTH_SERVICE_URL:http://auth-service-production-399d.up.railway.app:80}
+          uri: ${AUTH_SERVICE_URL:http://auth-service.railway.internal:80}
           predicates:
             - Path=/api/auth/**
           filters:
             - PreserveHostHeader
         - id: vehicles
-          uri: ${VEHICLE_SERVICE_URL:http://vehicle-service-production-xxxx.up.railway.app:80}
+          uri: ${VEHICLE_SERVICE_URL:http://vehicle-service.railway.internal:80}
           predicates:
             - Path=/api/vehicles/**
           filters:
             - PreserveHostHeader
         - id: bookings
-          uri: ${BOOKING_SERVICE_URL:http://booking-service-production-xxxx.up.railway.app:80}
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
             - Path=/api/bookings/**
           filters:
             - PreserveHostHeader
         - id: users
-          uri: ${USER_SERVICE_URL:http://user-service-production-xxxx.up.railway.app:80}
+          uri: ${USER_SERVICE_URL:http://user-service.railway.internal:80}
           predicates:
             - Path=/api/users/**
           filters:
             - PreserveHostHeader
         - id: reviews
-          uri: ${BOOKING_SERVICE_URL:http://booking-service-production-xxxx.up.railway.app:80}
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
             - Path=/api/reviews/**
-          filters:
-            - PreserveHostHeader
-        - id: frontend
-          uri: ${FRONTEND_URL:http://frontend.railway.internal:80}
-          predicates:
-            - Path=/**
           filters:
             - PreserveHostHeader
       default-filters:
         - RemoveRequestHeader=Cookie
 logging:
   level:
-    org.springframework.cloud.gateway: DEBUG
+    org.springframework.cloud.gateway: INFO
 jwt:
   secret: ${JWT_SECRET:your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production}
