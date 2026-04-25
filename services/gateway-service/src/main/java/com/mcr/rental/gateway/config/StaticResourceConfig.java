@@ -8,6 +8,10 @@ import org.springframework.web.reactive.config.WebFluxConfigurer;
 public class StaticResourceConfig implements WebFluxConfigurer {
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations("classpath:/static/assets/");
+        registry.addResourceHandler("/*.js", "/*.css", "/*.ico", "/*.png", "/*.svg")
+                .addResourceLocations("classpath:/static/");
         registry.addResourceHandler("/**")
                 .addResourceLocations("classpath:/static/");
     }
