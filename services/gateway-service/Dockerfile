@@ -1,6 +1,15 @@
+FROM node:20-alpine AS frontend-build
+ARG VITE_API_BASE_URL
+WORKDIR /app/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ .
+RUN VITE_API_BASE_URL=${VITE_API_BASE_URL} npm run build
+
 FROM maven:3.9.5-eclipse-temurin-17 AS build
 WORKDIR /app
 COPY . .
+COPY --from=frontend-build /app/frontend/dist ./services/gateway-service/src/main/resources/static/
 RUN mvn -B -DskipTests clean install
 RUN mvn -B -DskipTests package -pl services/gateway-service
 
