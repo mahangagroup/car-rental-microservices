@@ -10,6 +10,8 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
+
 @Component
 public class JwtAuthenticationFilter implements GlobalFilter {
 
@@ -39,11 +41,16 @@ public class JwtAuthenticationFilter implements GlobalFilter {
             return exchange.getResponse().setComplete();
         }
 
-        Jws<Claims> claims = jwtUtil.parseToken(token);
-        String userId = claims.getBody().getSubject();
+        Jws<Claims> jws = jwtUtil.parseToken(token);
+        String userId = jws.getBody().getSubject();
+        List<String> roles = jws.getBody().get("roles", List.class);
+        String primaryRole = (roles != null && !roles.isEmpty()) ? roles.get(0) : null;
 
         ServerWebExchange mutated = exchange.mutate()
-            .request(r -> r.headers(h -> h.add("X-User-Id", userId)))
+            .request(r -> r.headers(h -> {
+                h.add("X-User-Id", userId);
+                if (primaryRole != null) h.add("X-User-Role", primaryRole);
+            }))
             .build();
 
         return chain.filter(mutated);
@@ -54,8 +61,8 @@ public class JwtAuthenticationFilter implements GlobalFilter {
             || path.startsWith("/api/auth/register")
             || path.startsWith("/api/auth/refresh")
             || path.startsWith("/api/auth/verify-email")
-            || path.startsWith("/api/auth/delegates/accept")  // accept invite link
-            || path.startsWith("/api/vehicles")               // public vehicle listing
+            || path.startsWith("/api/auth/delegates/accept")
+            || path.startsWith("/api/vehicles")
             || path.startsWith("/assets/")
             || path.equals("/")
             || path.equals("/index.html")
