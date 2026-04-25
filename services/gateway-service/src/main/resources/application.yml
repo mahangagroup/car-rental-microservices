@@ -7,31 +7,31 @@ spring:
     gateway:
       routes:
         - id: auth
-          uri: ${AUTH_SERVICE_URL:http://auth-service.railway.internal:80}
+          uri: ${AUTH_SERVICE_URL:http://auth-service-production-399d.up.railway.app:80}
           predicates:
             - Path=/api/auth/**
           filters:
             - PreserveHostHeader
         - id: vehicles
-          uri: ${VEHICLE_SERVICE_URL:http://vehicle-service.railway.internal:80}
+          uri: ${VEHICLE_SERVICE_URL:http://vehicle-service-production-xxxx.up.railway.app:80}
           predicates:
             - Path=/api/vehicles/**
           filters:
             - PreserveHostHeader
         - id: bookings
-          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          uri: ${BOOKING_SERVICE_URL:http://booking-service-production-xxxx.up.railway.app:80}
           predicates:
             - Path=/api/bookings/**
           filters:
             - PreserveHostHeader
         - id: users
-          uri: ${USER_SERVICE_URL:http://user-service.railway.internal:80}
+          uri: ${USER_SERVICE_URL:http://user-service-production-xxxx.up.railway.app:80}
           predicates:
             - Path=/api/users/**
           filters:
             - PreserveHostHeader
         - id: reviews
-          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          uri: ${BOOKING_SERVICE_URL:http://booking-service-production-xxxx.up.railway.app:80}
           predicates:
             - Path=/api/reviews/**
           filters:
