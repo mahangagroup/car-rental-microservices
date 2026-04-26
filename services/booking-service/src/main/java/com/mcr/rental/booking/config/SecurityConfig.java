@@ -43,7 +43,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/payments/history").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
                 .requestMatchers(HttpMethod.GET, "/api/payments/balance").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
 
-                .anyRequest().authenticated()
+                .anyRequest().permitAll()
             )
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

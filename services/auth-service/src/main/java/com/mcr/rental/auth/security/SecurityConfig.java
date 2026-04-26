@@ -42,7 +42,7 @@ public class SecurityConfig {
                     "/api/auth/support/**",
                     "/actuator/**"
                 ).permitAll()
-                .anyRequest().authenticated()
+                .anyRequest().permitAll()
             )
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
