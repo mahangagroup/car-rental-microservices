@@ -30,3 +30,15 @@ app:
 stripe:
   secret-key: ${STRIPE_SECRET_KEY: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}
   connect-account-id: ${STRIPE_CONNECT_ACCOUNT_ID:acct_1NpNayEfIWnhA9dg}
+
+sendgrid:
+  api-key: ${SENDGRID_API_KEY:}
+  from-email: ${SENDGRID_FROM_EMAIL:noreply@drivemcr.com}
+
+vehicle:
+  service:
+    url: ${VEHICLE_SERVICE_URL:http://vehicle-service.railway.internal:80}
+
+auth:
+  service:
+    url: ${AUTH_SERVICE_URL:http://auth-service.railway.internal:80}
