@@ -16,12 +16,6 @@ public class DataInitializer implements ApplicationRunner {
     @Value("${admin.email:admin@example.com}")
     private String adminEmail;
 
-    @Value("${admin.password:Password123!}")
-    private String adminPassword;
-
-    @Value("${admin.name:Admin}")
-    private String adminName;
-
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder;
 
@@ -32,26 +26,27 @@ public class DataInitializer implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        String encodedPassword = passwordEncoder.encode(adminPassword);
-
-        // First check if any ADMIN user exists
+        // Only create admin if NO admin exists at all — never overwrite
         boolean adminExists = userRepository.findAll().stream()
             .anyMatch(u -> u.getRoles() != null && u.getRoles().contains("ADMIN"));
 
-        if (adminExists) {
-            // Update the existing admin by email
-            userRepository.findByEmail(adminEmail).ifPresent(existing -> {
-                existing.setPasswordHash(encodedPassword);
-                existing.setEmailVerified(true);
-                userRepository.save(existing);
-                System.out.println("[DataInitializer] Updated admin user: " + adminEmail);
-            });
-        } else {
-            // No admin exists — create one
-            User admin = new User(adminEmail, encodedPassword, List.of("ADMIN"), adminName, "");
+        if (!adminExists) {
+            // Generate a random secure password on first boot
+            String tempPassword = java.util.UUID.randomUUID().toString();
+            User admin = new User(
+                adminEmail,
+                passwordEncoder.encode(tempPassword),
+                List.of("ADMIN"),
+                "Admin",
+                ""
+            );
             admin.setEmailVerified(true);
             userRepository.save(admin);
-            System.out.println("[DataInitializer] Seeded admin user: " + adminEmail);
+            System.out.println("[DataInitializer] Created admin: " + adminEmail);
+            System.out.println("[DataInitializer] Temp password: " + tempPassword);
+            System.out.println("[DataInitializer] Change this immediately via the profile page!");
+        } else {
+            System.out.println("[DataInitializer] Admin already exists — skipping.");
         }
     }
 }
