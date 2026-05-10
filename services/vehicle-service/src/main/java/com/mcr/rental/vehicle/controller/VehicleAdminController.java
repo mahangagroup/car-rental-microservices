@@ -45,7 +45,7 @@ public class VehicleAdminController {
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> blockDates(
             @PathVariable("id") String id,
-            @RequestHeader("X-User-Id") String adminId,
+            @RequestHeader(value = "X-User-Id", required = false) String adminId,
             @RequestBody Map<String, String> body) {
 
         String start  = body.get("startDate");
@@ -122,7 +122,7 @@ public class VehicleAdminController {
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> addPriceOverride(
             @PathVariable("id") String id,
-            @RequestHeader("X-User-Id") String adminId,
+            @RequestHeader(value = "X-User-Id", required = false) String adminId,
             @RequestBody Map<String, Object> body) {
 
         if (vehicleRepo.findById(id).isEmpty()) {
