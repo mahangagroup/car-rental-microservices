@@ -30,6 +30,12 @@ spring:
             - Path=/api/users/**
           filters:
             - PreserveHostHeader
+        - id: promo-codes
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/promo-codes/**
+          filters:
+           - PreserveHostHeader
         - id: reviews
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
