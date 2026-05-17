@@ -1,5 +1,6 @@
 FROM node:20-alpine AS frontend-build
 ARG VITE_API_BASE_URL
+ARG VITE_STRIPE_PUBLISHABLE_KEY
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
