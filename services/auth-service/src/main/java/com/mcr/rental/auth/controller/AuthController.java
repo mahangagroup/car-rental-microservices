@@ -65,7 +65,7 @@ public class AuthController {
             return ResponseEntity.status(409).body(Map.of("error", "user exists"));
         }
 
-        // Run background check before creating account
+        // Run background check
         BackgroundCheckRequest checkRequest = new BackgroundCheckRequest(
             name, age, licenseNumber,
             hasCriminalHistory, hasDUI, hasMinorOffenses, hasDrivingRecord
@@ -84,11 +84,24 @@ public class AuthController {
         user.setEmailVerified(false);
         userRepository.save(user);
 
-        // Generate and send verification email
+        // Generate and send verification email to user
         String token = UUID.randomUUID().toString();
         VerificationToken vt = new VerificationToken(token, user.getId(), email);
         verificationTokenRepository.save(vt);
-        emailService.sendVerificationEmail(email, name, token);
+
+        try {
+            emailService.sendVerificationEmail(email, name, token);
+        } catch (Exception e) {
+            System.err.println("Failed to send verification email: " + e.getMessage());
+        }
+
+        // Notify admin of new registration
+        try {
+            emailService.sendNewUserNotification(name, email, phone,
+                checkResult.getRiskBucket(), checkResult.getNotes());
+        } catch (Exception e) {
+            System.err.println("Failed to send admin notification: " + e.getMessage());
+        }
 
         return ResponseEntity.ok(Map.of(
             "status",            "ok",
@@ -102,27 +115,40 @@ public class AuthController {
 
     @GetMapping("/verify-email")
     public ResponseEntity<?> verifyEmail(@RequestParam String token) {
-        Optional<VerificationToken> vtOpt = verificationTokenRepository.findByToken(token);
-        if (vtOpt.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Invalid or expired verification link."));
+        try {
+            Optional<VerificationToken> vtOpt = verificationTokenRepository.findByToken(token);
+            if (vtOpt.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Invalid or expired verification link."));
+            }
+            VerificationToken vt = vtOpt.get();
+            if (vt.isUsed()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "This link has already been used."));
+            }
+            if (vt.getExpiresAt() != null && vt.getExpiresAt().isBefore(Instant.now())) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Verification link has expired. Please register again."));
+            }
+            Optional<User> userOpt = userRepository.findById(vt.getUserId());
+            if (userOpt.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "User not found."));
+            }
+            User user = userOpt.get();
+            user.setEmailVerified(true);
+            userRepository.save(user);
+            vt.setUsed(true);
+            verificationTokenRepository.save(vt);
+
+            // Send welcome email
+            try {
+                emailService.sendWelcomeEmail(user.getEmail(), user.getName() != null ? user.getName() : "");
+            } catch (Exception e) {
+                System.err.println("Failed to send welcome email: " + e.getMessage());
+            }
+
+            return ResponseEntity.ok(Map.of("status", "ok", "message", "Email verified successfully."));
+        } catch (Exception e) {
+            System.err.println("Error verifying email token: " + e.getMessage());
+            return ResponseEntity.status(500).body(Map.of("error", "Verification failed. Please try again or contact support."));
         }
-        VerificationToken vt = vtOpt.get();
-        if (vt.isUsed()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "This link has already been used."));
-        }
-        if (vt.getExpiresAt().isBefore(Instant.now())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Verification link has expired."));
-        }
-        Optional<User> userOpt = userRepository.findById(vt.getUserId());
-        if (userOpt.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("error", "User not found."));
-        }
-        User user = userOpt.get();
-        user.setEmailVerified(true);
-        userRepository.save(user);
-        vt.setUsed(true);
-        verificationTokenRepository.save(vt);
-        return ResponseEntity.ok(Map.of("status", "ok", "message", "Email verified successfully."));
     }
 
     @PostMapping("/login")
@@ -142,7 +168,6 @@ public class AuthController {
             return ResponseEntity.status(401).body(Map.of("error", "invalid credentials"));
         }
 
-        // Null-safe defaults for older user documents created before risk fields were added
         String  riskBucket    = u.getRiskBucket()    != null ? u.getRiskBucket()    : "LOW";
         double  depositAmount = u.getDepositAmount();
         boolean restricted    = u.isBookingRestricted();
