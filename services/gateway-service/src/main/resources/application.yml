@@ -12,46 +12,55 @@ spring:
             - Path=/api/auth/**
           filters:
             - PreserveHostHeader
+
         - id: vehicles
           uri: ${VEHICLE_SERVICE_URL:http://vehicle-service.railway.internal:80}
           predicates:
             - Path=/api/vehicles/**
           filters:
             - PreserveHostHeader
+
         - id: bookings
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
             - Path=/api/bookings/**
           filters:
             - PreserveHostHeader
-        - id: users
-          uri: ${USER_SERVICE_URL:http://user-service.railway.internal:80}
+
+        - id: payments
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
-            - Path=/api/users/**
+            - Path=/api/payments/**
           filters:
             - PreserveHostHeader
+
         - id: promo-codes
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
             - Path=/api/promo-codes/**
           filters:
-           - PreserveHostHeader
+            - PreserveHostHeader
+
         - id: reviews
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
             - Path=/api/reviews/**
           filters:
             - PreserveHostHeader
-        - id: promo-codes
-          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+
+        - id: users
+          uri: ${USER_SERVICE_URL:http://user-service.railway.internal:80}
           predicates:
-            - Path=/api/promo-codes/**
+            - Path=/api/users/**
           filters:
-           - PreserveHostHeader
+            - PreserveHostHeader
+
       default-filters:
         - RemoveRequestHeader=Cookie
+
 logging:
   level:
     org.springframework.cloud.gateway: INFO
+
 jwt:
   secret: ${JWT_SECRET:your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production}
