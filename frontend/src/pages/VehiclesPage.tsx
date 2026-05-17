@@ -2,10 +2,11 @@ import React, { useEffect, useState } from "react";
 import api from "../api/client";
 import BookingDialog from "../components/BookingDialog";
 import VehicleReviews from "../components/VehicleReviews";
+import TuroBanner from "../components/TuroBanner";
 import {
   Grid, Card, CardContent, CardMedia, Typography, CardActions,
   Button, Rating, Stack, Box, Chip, Skeleton, Dialog,
-  DialogTitle, DialogContent, IconButton, Divider, Tooltip
+  DialogTitle, DialogContent, IconButton, Divider
 } from "@mui/material";
 import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
 import LocationOnIcon from "@mui/icons-material/LocationOn";
@@ -37,12 +38,12 @@ type Vehicle = {
 const CAR_FALLBACK = "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80";
 
 const VehiclesPage: React.FC = () => {
-  const [vehicles, setVehicles]               = useState<Vehicle[]>([]);
+  const [vehicles, setVehicles]                 = useState<Vehicle[]>([]);
   const [activeVehicleIds, setActiveVehicleIds] = useState<string[]>([]);
-  const [loading, setLoading]                 = useState(true);
-  const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
-  const [dialogOpen, setDialogOpen]           = useState(false);
-  const [reviewVehicle, setReviewVehicle]     = useState<Vehicle | null>(null);
+  const [loading, setLoading]                   = useState(true);
+  const [selectedVehicle, setSelectedVehicle]   = useState<Vehicle | null>(null);
+  const [dialogOpen, setDialogOpen]             = useState(false);
+  const [reviewVehicle, setReviewVehicle]       = useState<Vehicle | null>(null);
   const { accessToken } = useAuth();
   const navigate = useNavigate();
 
@@ -115,7 +116,11 @@ const VehiclesPage: React.FC = () => {
         )}
       </Box>
 
-      <Box mt={6} mb={3}>
+      {/* Turo Banner */}
+      <TuroBanner />
+
+      {/* Vehicles heading */}
+      <Box mt={4} mb={3}>
         <Typography variant="h5" fontWeight={600}>Available Vehicles</Typography>
         <Box sx={{ width: 48, height: 3, backgroundColor: "primary.main", mt: 1, borderRadius: 2 }} />
       </Box>
