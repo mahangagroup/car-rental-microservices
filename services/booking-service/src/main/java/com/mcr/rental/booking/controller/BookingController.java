@@ -391,4 +391,19 @@ public class BookingController {
     private double depositMultiplierForBucket(String bucket) {
         return switch (bucket) { case "LOW" -> 0.3; case "MEDIUM" -> 0.5; case "HIGH" -> 0.8; default -> 0.5; };
     }
+
+    // DELETE /api/bookings/{id} — admin only, for test/cancelled bookings cleanup
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
+    public ResponseEntity<?> delete(@PathVariable("id") String id) {
+        Optional<Booking> opt = repo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+        if ("CONFIRMED".equals(b.getStatus())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Cannot delete a confirmed booking. Cancel it first."));
+        }
+        repo.deleteById(id);
+        return ResponseEntity.ok(Map.of("status", "deleted"));
+    }
+
 }

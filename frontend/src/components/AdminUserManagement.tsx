@@ -4,13 +4,12 @@ import {
   Table, TableBody, TableCell, TableHead, TableRow, TableContainer,
   Dialog, DialogTitle, DialogContent, DialogActions, Alert,
   CircularProgress, IconButton, Tooltip, FormControlLabel,
-  Checkbox, Divider, Avatar, InputAdornment
+  Checkbox, Avatar, InputAdornment
 } from "@mui/material";
-import SearchIcon from "@mui/icons-material/Search";
-import DeleteIcon from "@mui/icons-material/Delete";
+import SearchIcon        from "@mui/icons-material/Search";
+import DeleteIcon        from "@mui/icons-material/Delete";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
-import PersonIcon from "@mui/icons-material/Person";
-import ShieldIcon from "@mui/icons-material/Shield";
+import ShieldIcon        from "@mui/icons-material/Shield";
 import api from "../api/client";
 
 type User = {
@@ -27,15 +26,15 @@ type User = {
 };
 
 const ALL_ROLES = [
-  { key: "CUSTOMER",           label: "Customer",            color: "default"  as const, desc: "Standard rental customer" },
-  { key: "ADMIN",              label: "Admin",               color: "warning"  as const, desc: "Full platform access" },
-  { key: "DELEGATE_MANAGER",   label: "Delegate Manager",    color: "primary"  as const, desc: "Manage bookings, view risk profiles" },
-  { key: "DELEGATE_FINANCIAL", label: "Delegate Financial",  color: "secondary"as const, desc: "Manage bookings + financials and payouts" },
+  { key: "CUSTOMER",           label: "Customer",           color: "default"   as const, desc: "Standard rental customer" },
+  { key: "ADMIN",              label: "Admin",              color: "warning"   as const, desc: "Full platform access" },
+  { key: "DELEGATE_MANAGER",   label: "Delegate Manager",   color: "primary"   as const, desc: "Manage bookings, view risk profiles" },
+  { key: "DELEGATE_FINANCIAL", label: "Delegate Financial", color: "secondary" as const, desc: "Manage bookings + financials and payouts" },
 ];
 
 const riskColor = (b: string): "success" | "warning" | "error" => {
-  if (b === "LOW") return "success";
-  if (b === "MEDIUM" || b === "HIGH") return "warning";
+  if (b === "LOW")    return "success";
+  if (b === "MEDIUM") return "warning";
   return "error";
 };
 
@@ -73,7 +72,7 @@ const AdminUserManagement: React.FC = () => {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const res = await api.get("/api/users");                          // ✅ fixed
+      const res = await api.get("/api/auth/admin/users");
       setUsers(Array.isArray(res.data) ? res.data : []);
     } catch (err: any) {
       setError(err?.response?.data?.error || "Failed to load users.");
@@ -96,7 +95,7 @@ const AdminUserManagement: React.FC = () => {
     if (!roleUser) return;
     setRoleSaving(true);
     try {
-      await api.put(`/api/users/${roleUser.id}/roles`, { roles: editRoles });   // ✅ fixed
+      await api.put(`/api/auth/admin/users/${roleUser.id}/roles`, { roles: editRoles });
       setUsers(prev => prev.map(u => u.id === roleUser.id ? { ...u, roles: editRoles } : u));
       setRoleOpen(false);
       setSuccess(`Roles updated for ${roleUser.email}`);
@@ -109,7 +108,7 @@ const AdminUserManagement: React.FC = () => {
     if (!deleteUser) return;
     setDeleting(true);
     try {
-      await api.delete(`/api/users/${deleteUser.id}`);                          // ✅ fixed
+      await api.delete(`/api/auth/admin/users/${deleteUser.id}`);
       setUsers(prev => prev.filter(u => u.id !== deleteUser.id));
       setDeleteUser(null);
       setSuccess(`User ${deleteUser.email} deleted.`);
@@ -120,7 +119,7 @@ const AdminUserManagement: React.FC = () => {
 
   const toggleRestriction = async (u: User) => {
     try {
-      await api.patch(`/api/users/${u.id}/restriction`, {                       // ✅ fixed
+      await api.patch(`/api/auth/admin/users/${u.id}/restriction`, {
         bookingRestricted: !u.bookingRestricted
       });
       setUsers(prev => prev.map(x =>
@@ -148,10 +147,8 @@ const AdminUserManagement: React.FC = () => {
       {success && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>{success}</Alert>}
 
       {/* Search */}
-      <TextField
-        fullWidth size="small" placeholder="Search by email, name, or role..."
-        value={search} onChange={e => setSearch(e.target.value)}
-        sx={{ mb: 2 }}
+      <TextField fullWidth size="small" placeholder="Search by email, name, or role..."
+        value={search} onChange={e => setSearch(e.target.value)} sx={{ mb: 2 }}
         InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
       />
 
@@ -203,9 +200,14 @@ const AdminUserManagement: React.FC = () => {
                         <Box>
                           <Typography variant="body2" fontWeight={600}>{u.name || "—"}</Typography>
                           <Typography variant="caption" color="text.secondary">{u.email}</Typography>
+                          {u.phone && (
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              {u.phone}
+                            </Typography>
+                          )}
                           {!u.emailVerified && (
                             <Chip label="Unverified" size="small" color="warning"
-                              sx={{ ml: 0.5, fontSize: "0.6rem", height: 16 }} />
+                              sx={{ mt: 0.25, fontSize: "0.6rem", height: 16 }} />
                           )}
                         </Box>
                       </Stack>
@@ -271,31 +273,22 @@ const AdminUserManagement: React.FC = () => {
         <DialogTitle>
           <Stack direction="row" alignItems="center" spacing={1}>
             <ShieldIcon color="primary" />
-            <Typography fontWeight={700}>Manage Roles</Typography>
+            <Typography fontWeight={700}>Manage Roles — {roleUser?.name || roleUser?.email}</Typography>
           </Stack>
         </DialogTitle>
         <DialogContent>
-          <Stack spacing={0.5} mt={0.5}>
-            <Typography variant="body2" color="text.secondary" mb={1}>
-              {roleUser?.email}
-            </Typography>
+          <Stack spacing={1} mt={0.5}>
             {ALL_ROLES.map(r => (
               <Box key={r.key} sx={{ p: 1.5, borderRadius: 2, border: "1px solid",
                 borderColor: editRoles.includes(r.key) ? "primary.main" : "divider",
                 backgroundColor: editRoles.includes(r.key) ? "primary.50" : "transparent" }}>
                 <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={editRoles.includes(r.key)}
-                      onChange={() => toggleRole(r.key)}
-                    />
-                  }
+                  control={<Checkbox checked={editRoles.includes(r.key)} onChange={() => toggleRole(r.key)} />}
                   label={
                     <Box>
-                      <Stack direction="row" spacing={1} alignItems="center">
-                        <Chip label={r.label} size="small" color={r.color} sx={{ fontWeight: 700, fontSize: "0.7rem" }} />
-                      </Stack>
-                      <Typography variant="caption" color="text.secondary">{r.desc}</Typography>
+                      <Chip label={r.label} size="small" color={r.color}
+                        sx={{ fontWeight: 700, fontSize: "0.7rem", mb: 0.25 }} />
+                      <Typography variant="caption" color="text.secondary" display="block">{r.desc}</Typography>
                     </Box>
                   }
                 />
@@ -316,10 +309,13 @@ const AdminUserManagement: React.FC = () => {
       <Dialog open={!!deleteUser} onClose={() => setDeleteUser(null)} maxWidth="xs" fullWidth>
         <DialogTitle fontWeight={700}>Delete User</DialogTitle>
         <DialogContent>
-          <Alert severity="error" sx={{ mb: 1 }}>This permanently deletes the account and cannot be undone.</Alert>
+          <Alert severity="error" sx={{ mb: 1.5 }}>
+            This permanently deletes the account and all associated data. Cannot be undone.
+          </Alert>
           <Typography variant="body2">
-            Delete user <strong>{deleteUser?.email}</strong>?
+            Delete user <strong>{deleteUser?.name || deleteUser?.email}</strong>?
           </Typography>
+          <Typography variant="caption" color="text.secondary">{deleteUser?.email}</Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setDeleteUser(null)} sx={{ textTransform: "none" }}>Cancel</Button>

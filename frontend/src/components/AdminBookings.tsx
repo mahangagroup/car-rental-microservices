@@ -9,6 +9,7 @@ import CheckIcon     from "@mui/icons-material/Check";
 import CloseIcon     from "@mui/icons-material/Close";
 import CancelIcon    from "@mui/icons-material/Cancel";
 import ExtensionIcon from "@mui/icons-material/Extension";
+import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import PersonIcon    from "@mui/icons-material/Person";
 import EmailIcon     from "@mui/icons-material/Email";
 import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
@@ -78,6 +79,8 @@ const AdminBookings: React.FC = () => {
   const [cancelId, setCancelId]           = useState<string | null>(null);
   const [extendBooking, setExtendBooking] = useState<Booking | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [deleteId, setDeleteId]           = useState<string | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   useEffect(() => { fetchAll(); }, []);
 
@@ -155,6 +158,16 @@ const AdminBookings: React.FC = () => {
     confirmed: bookings.filter(b => b.status === "CONFIRMED").length,
     revenue:   bookings.filter(b => b.status === "CONFIRMED" || b.status === "COMPLETED")
                         .reduce((sum, b) => sum + (b.grandTotal ?? 0), 0),
+  };
+
+  const deleteBooking = async (id: string) => {
+    setDeleteLoading(true);
+    try {
+      await api.delete(`/api/bookings/${id}`);
+      setSuccessMsg("Booking deleted."); setDeleteId(null); fetchAll();
+    } catch (err: any) {
+      setError(err?.response?.data?.error || "Failed to delete booking.");
+    } finally { setDeleteLoading(false); }
   };
 
   return (
@@ -388,6 +401,26 @@ const AdminBookings: React.FC = () => {
             onClick={() => cancelId && cancel(cancelId)}
             disabled={!!actionLoading} sx={{ textTransform: "none" }}>
             {actionLoading ? <CircularProgress size={20} color="inherit" /> : "Yes, Cancel"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Booking Dialog */}
+      <Dialog open={!!deleteId} onClose={() => setDeleteId(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Delete Booking</DialogTitle>
+        <DialogContent>
+          <Alert severity="warning" sx={{ mb: 1 }}>
+            This permanently removes the booking record. Use for test bookings only.
+          </Alert>
+          <Typography variant="body2">
+            Delete booking <strong>#{deleteId?.slice(-8).toUpperCase()}</strong>?
+          </Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteId(null)} sx={{ textTransform: "none" }}>Cancel</Button>
+          <Button variant="contained" color="error" onClick={() => deleteId && deleteBooking(deleteId)}
+            disabled={deleteLoading} sx={{ textTransform: "none" }}>
+            {deleteLoading ? <CircularProgress size={20} color="inherit" /> : "Delete"}
           </Button>
         </DialogActions>
       </Dialog>
