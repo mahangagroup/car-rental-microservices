@@ -45,6 +45,24 @@ public class BookingController {
         this.userClient       = userClient;
     }
 
+    // -----------------------------------------------------------------------
+    // GET /api/bookings/active-vehicle-ids — PUBLIC
+    // Returns vehicle IDs that are currently on an active trip
+    // Used by VehiclesPage to show On Trip status to all users
+    // -----------------------------------------------------------------------
+    @GetMapping("/active-vehicle-ids")
+    public ResponseEntity<?> getActiveVehicleIds() {
+        Instant now = Instant.now();
+        List<String> activeIds = repo.findAll().stream()
+            .filter(b -> "CONFIRMED".equals(b.getStatus()) || "REQUESTED".equals(b.getStatus()))
+            .filter(b -> b.getStartDate() != null && b.getEndDate() != null)
+            .filter(b -> b.getStartDate().isBefore(now) && b.getEndDate().isAfter(now))
+            .map(Booking::getVehicleId)
+            .distinct()
+            .collect(Collectors.toList());
+        return ResponseEntity.ok(activeIds);
+    }
+
     @GetMapping("/insurance/plans")
     public ResponseEntity<?> getInsurancePlans(@RequestParam("days") int days) {
         if (days < 1) return ResponseEntity.badRequest().body(Map.of("error", "days must be at least 1"));
@@ -162,7 +180,7 @@ public class BookingController {
 
         // Send booking requested email
         try {
-            String userEmail = userClient.getUserEmail(userId);
+            String userEmail   = userClient.getUserEmail(userId);
             String vehicleName = vehicle.getMake() + " " + vehicle.getModel();
             emailService.sendBookingRequested(userEmail, b.getId(), vehicleName,
                 startDate, endDate, grandTotal, deposit);
@@ -223,7 +241,7 @@ public class BookingController {
 
         // Send extension email
         try {
-            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userEmail   = userClient.getUserEmail(b.getUserId());
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             emailService.sendBookingExtended(userEmail, b.getId(), vehicleName, newEndDate, totalCost);
@@ -298,15 +316,12 @@ public class BookingController {
         b.setStatus("CANCELLED");
         repo.save(b);
 
-        // Send cancellation email
         try {
-            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userEmail   = userClient.getUserEmail(b.getUserId());
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             emailService.sendBookingCancelled(userEmail, b.getId(), vehicleName, b.getStartDate(), b.getEndDate());
-        } catch (Exception e) {
-            System.err.println("Email error on cancel: " + e.getMessage());
-        }
+        } catch (Exception e) { System.err.println("Email error on cancel: " + e.getMessage()); }
 
         return ResponseEntity.ok(b);
     }
@@ -322,16 +337,13 @@ public class BookingController {
         b.setStatus("CONFIRMED");
         repo.save(b);
 
-        // Send confirmation email
         try {
-            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userEmail   = userClient.getUserEmail(b.getUserId());
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             emailService.sendBookingConfirmed(userEmail, b.getId(), vehicleName,
                 b.getStartDate(), b.getEndDate(), b.getGrandTotal(), b.getDepositAmount());
-        } catch (Exception e) {
-            System.err.println("Email error on approve: " + e.getMessage());
-        }
+        } catch (Exception e) { System.err.println("Email error on approve: " + e.getMessage()); }
 
         return ResponseEntity.ok(b);
     }
@@ -347,15 +359,12 @@ public class BookingController {
         b.setStatus("REJECTED");
         repo.save(b);
 
-        // Send rejection email
         try {
-            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userEmail   = userClient.getUserEmail(b.getUserId());
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             emailService.sendBookingRejected(userEmail, b.getId(), vehicleName, b.getStartDate(), b.getEndDate());
-        } catch (Exception e) {
-            System.err.println("Email error on reject: " + e.getMessage());
-        }
+        } catch (Exception e) { System.err.println("Email error on reject: " + e.getMessage()); }
 
         return ResponseEntity.ok(b);
     }

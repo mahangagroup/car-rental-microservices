@@ -15,7 +15,6 @@ import LocalTaxiIcon from "@mui/icons-material/LocalTaxi";
 import CloseIcon from "@mui/icons-material/Close";
 import { useAuth } from "../auth/AuthContext";
 import { useNavigate } from "react-router-dom";
-import dayjs from "dayjs";
 
 type Vehicle = {
   id: string;
@@ -35,19 +34,11 @@ type Vehicle = {
   rideshareEligible?: boolean;
 };
 
-type Booking = {
-  id: string;
-  vehicleId: string;
-  startDate: string;
-  endDate: string;
-  status: string;
-};
-
 const CAR_FALLBACK = "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80";
 
 const VehiclesPage: React.FC = () => {
   const [vehicles, setVehicles]               = useState<Vehicle[]>([]);
-  const [activeBookings, setActiveBookings]   = useState<Booking[]>([]);
+  const [activeVehicleIds, setActiveVehicleIds] = useState<string[]>([]);
   const [loading, setLoading]                 = useState(true);
   const [selectedVehicle, setSelectedVehicle] = useState<Vehicle | null>(null);
   const [dialogOpen, setDialogOpen]           = useState(false);
@@ -62,23 +53,19 @@ const VehiclesPage: React.FC = () => {
         const data = res.data;
         setVehicles(Array.isArray(data) ? data : (data.content ?? data.vehicles ?? data.data ?? []));
 
+        // Public endpoint — works for all users including unauthenticated
         try {
-          const bookingRes = await api.get("/api/bookings");
-          const bookings   = Array.isArray(bookingRes.data) ? bookingRes.data : [];
-          const now        = dayjs();
-          setActiveBookings(bookings.filter((b: Booking) =>
-            (b.status === "CONFIRMED" || b.status === "REQUESTED") &&
-            dayjs(b.startDate).isBefore(now) &&
-            dayjs(b.endDate).isAfter(now)
-          ));
-        } catch { /* bookings require auth */ }
+          const bookingRes = await api.get("/api/bookings/active-vehicle-ids");
+          const ids = Array.isArray(bookingRes.data) ? bookingRes.data : [];
+          setActiveVehicleIds(ids);
+        } catch { /* ignore */ }
       } finally {
         setLoading(false);
       }
     })();
   }, []);
 
-  const isOnTrip = (vehicleId: string) => activeBookings.some(b => b.vehicleId === vehicleId);
+  const isOnTrip = (vehicleId: string) => activeVehicleIds.includes(vehicleId);
 
   const getStatus = (v: Vehicle) => {
     if (isOnTrip(v.id)) return { label: "On Trip", color: "warning" as const };
@@ -145,7 +132,6 @@ const VehiclesPage: React.FC = () => {
           : vehicles.map(v => {
               const statusInfo = getStatus(v);
               const onTrip     = isOnTrip(v.id);
-              // Allow booking even if on trip (advance booking for future dates)
               const canBook    = v.status === "AVAILABLE" || onTrip;
 
               return (
@@ -202,7 +188,6 @@ const VehiclesPage: React.FC = () => {
                         <Typography variant="body2" color="text.secondary">{v.location}</Typography>
                       </Stack>
 
-                      {/* Mileage badge */}
                       <Stack direction="row" alignItems="center" spacing={0.5} mt={0.5}>
                         <SpeedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
                         <Typography variant="caption" color="text.secondary">
@@ -221,7 +206,6 @@ const VehiclesPage: React.FC = () => {
                         </Typography>
                       </Stack>
 
-                      {/* Pricing tiers */}
                       <Stack direction="row" spacing={1} mt={1} flexWrap="wrap">
                         <Typography variant="h6" fontWeight={700} color="primary.main">
                           ${Number(v.dailyRate).toFixed(0)}
@@ -260,10 +244,10 @@ const VehiclesPage: React.FC = () => {
                           sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", py: 1 }}>
                           {v.status !== "AVAILABLE" && !onTrip ? "Unavailable" : "Book Now"}
                         </Button>
-						<Button variant="text" size="small" onClick={() => navigate(`/vehicles/${v.id}`)}
-						  sx={{ textTransform: "none" }}>
-						  View Details
-						</Button>
+                        <Button variant="text" size="small" onClick={() => navigate(`/vehicles/${v.id}`)}
+                          sx={{ textTransform: "none" }}>
+                          View Details
+                        </Button>
                         <Button variant="outlined" startIcon={<StarIcon />}
                           onClick={() => setReviewVehicle(v)}
                           sx={{ borderRadius: 2, textTransform: "none", minWidth: "auto", px: 1.5 }}>
@@ -283,6 +267,7 @@ const VehiclesPage: React.FC = () => {
           open={dialogOpen}
           onClose={() => setDialogOpen(false)}
           vehicleId={selectedVehicle.id}
+          vehicleName={`${selectedVehicle.make} ${selectedVehicle.model}`}
           dailyRate={Number(selectedVehicle.dailyRate)}
           weeklyRate={selectedVehicle.weeklyRate ? Number(selectedVehicle.weeklyRate) : undefined}
           monthlyRate={selectedVehicle.monthlyRate ? Number(selectedVehicle.monthlyRate) : undefined}
