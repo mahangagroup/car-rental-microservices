@@ -27,6 +27,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 // Bookings — any authenticated user can create/view their own
+                .requestMatchers(HttpMethod.GET, "/api/bookings/active-vehicle-ids").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/bookings").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/bookings/user/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/bookings/{id}").authenticated()
