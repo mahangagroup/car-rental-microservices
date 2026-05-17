@@ -5,7 +5,7 @@ import {
   Chip, CircularProgress, Stepper, Step, StepLabel,
   ToggleButton, ToggleButtonGroup, FormControlLabel,
   Switch, Tooltip, Card, CardActionArea, CardContent,
-  Radio, Paper, TextField, InputAdornment, IconButton
+  Radio, TextField, InputAdornment, IconButton
 } from "@mui/material";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { loadStripe } from "@stripe/stripe-js";
@@ -21,11 +21,12 @@ import CheckCircleIcon    from "@mui/icons-material/CheckCircle";
 import StarIcon           from "@mui/icons-material/Star";
 import LocalOfferIcon     from "@mui/icons-material/LocalOffer";
 import CancelIcon         from "@mui/icons-material/Cancel";
+import EventBusyIcon      from "@mui/icons-material/EventBusy";
 import dayjs, { Dayjs }  from "dayjs";
 import api                from "../api/client";
 import { useAuth }        from "../auth/AuthContext";
 
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "pk_test_placeholder");
+const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "");
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -54,6 +55,12 @@ type Estimate = {
   grandTotal: number;
   depositAmount: number;
   mileageOption: string;
+};
+
+type BookedRange = {
+  startDate: string;
+  endDate: string;
+  status: string;
 };
 
 type PromoResult = {
@@ -138,12 +145,9 @@ const PriceSummary: React.FC<{
   promoResult?: PromoResult | null;
 }> = ({ estimate, insuranceCost = 0, insuranceName, milesPerDay, TAX_RATE, promoResult }) => {
   if (!estimate) return (
-    <Box sx={{
-      p: 2, borderRadius: 2, border: "1px dashed",
-      borderColor: "divider", backgroundColor: "grey.50",
-      display: "flex", alignItems: "center", justifyContent: "center",
-      minHeight: 140
-    }}>
+    <Box sx={{ p: 2, borderRadius: 2, border: "1px dashed", borderColor: "divider",
+      backgroundColor: "grey.50", display: "flex", alignItems: "center",
+      justifyContent: "center", minHeight: 140 }}>
       <Typography variant="body2" color="text.secondary" textAlign="center">
         Select dates and click<br /><strong>Calculate Price</strong> to see estimate
       </Typography>
@@ -181,9 +185,7 @@ const PriceSummary: React.FC<{
         </Stack>
         {insuranceCost > 0 && (
           <Stack direction="row" justifyContent="space-between">
-            <Typography variant="body2" color="text.secondary">
-              {insuranceName ?? "Insurance"}
-            </Typography>
+            <Typography variant="body2" color="text.secondary">{insuranceName ?? "Insurance"}</Typography>
             <Typography variant="body2" color="primary.main">+${insuranceCost.toFixed(2)}</Typography>
           </Stack>
         )}
@@ -206,9 +208,7 @@ const PriceSummary: React.FC<{
           <Stack alignItems="flex-end">
             {promoResult && (
               <Typography variant="caption" color="text.secondary"
-                sx={{ textDecoration: "line-through" }}>
-                ${subtotal.toFixed(2)}
-              </Typography>
+                sx={{ textDecoration: "line-through" }}>${subtotal.toFixed(2)}</Typography>
             )}
             <Typography fontWeight={700} color={promoResult ? "success.main" : "primary.main"}>
               ${finalTotal.toFixed(2)}
@@ -225,12 +225,9 @@ const PriceSummary: React.FC<{
         </Stack>
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <Typography variant="body2" color="text.secondary">Mileage</Typography>
-          <Chip
-            icon={<SpeedIcon />}
+          <Chip icon={<SpeedIcon />}
             label={estimate.mileageOption === "UNLIMITED" ? "Unlimited" : `${milesPerDay} mi/day`}
-            size="small"
-            color={estimate.mileageOption === "UNLIMITED" ? "success" : "default"}
-          />
+            size="small" color={estimate.mileageOption === "UNLIMITED" ? "success" : "default"} />
         </Stack>
       </Stack>
     </Box>
@@ -246,16 +243,16 @@ const InsuranceStep: React.FC<{
   onSelect: (type: string, plan?: InsurancePlan, fileUrl?: string) => void;
   onBack: () => void;
 }> = ({ rentalDays, onSelect, onBack }) => {
-  const [plans, setPlans]                 = useState<InsurancePlan[]>([]);
-  const [loading, setLoading]             = useState(true);
-  const [mode, setMode]                   = useState<"PROVIDER" | "OWN" | "DECLINED">("PROVIDER");
-  const [provider, setProvider]           = useState<"BONZAH" | "SURE">("BONZAH");
-  const [selectedPlan, setSelectedPlan]   = useState<InsurancePlan | null>(null);
-  const [uploadedFile, setUploadedFile]   = useState<File | null>(null);
-  const [uploadedUrl, setUploadedUrl]     = useState("");
-  const [uploading, setUploading]         = useState(false);
-  const [error, setError]                 = useState<string | null>(null);
-  const fileRef                           = useRef<HTMLInputElement>(null);
+  const [plans, setPlans]               = useState<InsurancePlan[]>([]);
+  const [loading, setLoading]           = useState(true);
+  const [mode, setMode]                 = useState<"PROVIDER" | "OWN" | "DECLINED">("PROVIDER");
+  const [provider, setProvider]         = useState<"BONZAH" | "SURE">("BONZAH");
+  const [selectedPlan, setSelectedPlan] = useState<InsurancePlan | null>(null);
+  const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [uploadedUrl, setUploadedUrl]   = useState("");
+  const [uploading, setUploading]       = useState(false);
+  const [error, setError]               = useState<string | null>(null);
+  const fileRef                         = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     api.get(`/api/bookings/insurance/plans?days=${rentalDays}`)
@@ -264,7 +261,10 @@ const InsuranceStep: React.FC<{
         const rec = res.data.find((p: InsurancePlan) => p.provider === "BONZAH" && p.recommended);
         if (rec) setSelectedPlan(rec);
       })
-      .catch(() => setError("Could not load insurance plans. You can still continue."))
+      .catch(() => {
+        // Insurance API unavailable — still allow user to proceed
+        setError("Insurance plans temporarily unavailable. You may decline or upload your own policy.");
+      })
       .finally(() => setLoading(false));
   }, [rentalDays]);
 
@@ -293,6 +293,11 @@ const InsuranceStep: React.FC<{
   const handleContinue = () => {
     setError(null);
     if (mode === "PROVIDER") {
+      if (plans.length === 0) {
+        // Insurance unavailable — treat as declined and note admin
+        onSelect("DECLINED");
+        return;
+      }
       if (!selectedPlan) { setError("Please select a plan to continue."); return; }
       onSelect("PROVIDER", selectedPlan);
     } else if (mode === "OWN") {
@@ -327,79 +332,87 @@ const InsuranceStep: React.FC<{
 
       {mode === "PROVIDER" && (
         <>
-          <Stack direction="row" spacing={1}>
-            {(["BONZAH", "SURE"] as const).map(p => (
-              <Button key={p} size="small"
-                variant={provider === p ? "contained" : "outlined"}
-                onClick={() => {
-                  setProvider(p);
-                  const rec = plans.find(pl => pl.provider === p && pl.recommended);
-                  setSelectedPlan(rec ?? null);
-                }}
-                sx={{
-                  textTransform: "none", fontWeight: 600, fontSize: 12,
-                  borderColor: providerColor(p),
-                  backgroundColor: provider === p ? providerColor(p) : "transparent",
-                  color: provider === p ? "white" : providerColor(p),
-                  "&:hover": { backgroundColor: providerColor(p), color: "white" }
-                }}
-              >
-                {p === "BONZAH" ? "Bonzah" : "Sure / Rental Cover"}
-              </Button>
-            ))}
-          </Stack>
-
-          <Stack spacing={1}>
-            {filteredPlans.map(plan => {
-              const sel = selectedPlan?.planId === plan.planId;
-              return (
-                <Card key={plan.planId} variant="outlined" sx={{
-                  borderColor: sel ? providerColor(plan.provider) : "divider",
-                  borderWidth: sel ? 2 : 1, borderRadius: 2,
-                }}>
-                  <CardActionArea onClick={() => setSelectedPlan(plan)}>
-                    <CardContent sx={{ py: 1.5, px: 2, "&:last-child": { pb: 1.5 } }}>
-                      <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <Radio checked={sel} size="small" sx={{ p: 0 }}
-                            style={{ color: providerColor(plan.provider) }} />
-                          <Box>
-                            <Stack direction="row" spacing={0.5} alignItems="center">
-                              <Typography variant="body2" fontWeight={700}>{plan.planName}</Typography>
-                              {plan.recommended && (
-                                <Chip label="Best value" size="small" icon={<StarIcon sx={{ fontSize: "11px !important" }} />}
-                                  sx={{ height: 18, fontSize: "0.6rem", fontWeight: 700,
-                                    backgroundColor: providerColor(plan.provider), color: "white" }} />
-                              )}
+          {plans.length === 0 ? (
+            <Alert severity="info">
+              Insurance plans are temporarily unavailable. You can still proceed — our team will
+              contact you with insurance options. Alternatively, upload your own policy or decline.
+            </Alert>
+          ) : (
+            <>
+              <Stack direction="row" spacing={1}>
+                {(["BONZAH", "SURE"] as const).map(p => (
+                  <Button key={p} size="small"
+                    variant={provider === p ? "contained" : "outlined"}
+                    onClick={() => {
+                      setProvider(p);
+                      const rec = plans.find(pl => pl.provider === p && pl.recommended);
+                      setSelectedPlan(rec ?? null);
+                    }}
+                    sx={{
+                      textTransform: "none", fontWeight: 600, fontSize: 12,
+                      borderColor: providerColor(p),
+                      backgroundColor: provider === p ? providerColor(p) : "transparent",
+                      color: provider === p ? "white" : providerColor(p),
+                      "&:hover": { backgroundColor: providerColor(p), color: "white" }
+                    }}>
+                    {p === "BONZAH" ? "Bonzah" : "Sure / Rental Cover"}
+                  </Button>
+                ))}
+              </Stack>
+              <Stack spacing={1}>
+                {filteredPlans.map(plan => {
+                  const sel = selectedPlan?.planId === plan.planId;
+                  return (
+                    <Card key={plan.planId} variant="outlined" sx={{
+                      borderColor: sel ? providerColor(plan.provider) : "divider",
+                      borderWidth: sel ? 2 : 1, borderRadius: 2,
+                    }}>
+                      <CardActionArea onClick={() => setSelectedPlan(plan)}>
+                        <CardContent sx={{ py: 1.5, px: 2, "&:last-child": { pb: 1.5 } }}>
+                          <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                            <Stack direction="row" spacing={1} alignItems="center">
+                              <Radio checked={sel} size="small" sx={{ p: 0 }}
+                                style={{ color: providerColor(plan.provider) }} />
+                              <Box>
+                                <Stack direction="row" spacing={0.5} alignItems="center">
+                                  <Typography variant="body2" fontWeight={700}>{plan.planName}</Typography>
+                                  {plan.recommended && (
+                                    <Chip label="Best value" size="small"
+                                      icon={<StarIcon sx={{ fontSize: "11px !important" }} />}
+                                      sx={{ height: 18, fontSize: "0.6rem", fontWeight: 700,
+                                        backgroundColor: providerColor(plan.provider), color: "white" }} />
+                                  )}
+                                </Stack>
+                                <Typography variant="caption" color="text.secondary">{plan.description}</Typography>
+                              </Box>
                             </Stack>
-                            <Typography variant="caption" color="text.secondary">{plan.description}</Typography>
-                          </Box>
-                        </Stack>
-                        <Box textAlign="right" sx={{ minWidth: 80, ml: 1 }}>
-                          <Typography variant="body2" fontWeight={700} color={providerColor(plan.provider)}>
-                            ${plan.dailyRate.toFixed(2)}/day
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            ${plan.totalCost.toFixed(2)} total
-                          </Typography>
-                        </Box>
-                      </Stack>
-                      <Stack direction="row" spacing={2} mt={0.75} ml={3.5}>
-                        <Box>
-                          <Typography variant="caption" color="text.secondary">Limit</Typography>
-                          <Typography variant="caption" fontWeight={600} display="block">{plan.coverageLimit}</Typography>
-                        </Box>
-                        <Box>
-                          <Typography variant="caption" color="text.secondary">Deductible</Typography>
-                          <Typography variant="caption" fontWeight={600} display="block">{plan.deductible}</Typography>
-                        </Box>
-                      </Stack>
-                    </CardContent>
-                  </CardActionArea>
-                </Card>
-              );
-            })}
-          </Stack>
+                            <Box textAlign="right" sx={{ minWidth: 80, ml: 1 }}>
+                              <Typography variant="body2" fontWeight={700} color={providerColor(plan.provider)}>
+                                ${plan.dailyRate.toFixed(2)}/day
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                ${plan.totalCost.toFixed(2)} total
+                              </Typography>
+                            </Box>
+                          </Stack>
+                          <Stack direction="row" spacing={2} mt={0.75} ml={3.5}>
+                            <Box>
+                              <Typography variant="caption" color="text.secondary">Limit</Typography>
+                              <Typography variant="caption" fontWeight={600} display="block">{plan.coverageLimit}</Typography>
+                            </Box>
+                            <Box>
+                              <Typography variant="caption" color="text.secondary">Deductible</Typography>
+                              <Typography variant="caption" fontWeight={600} display="block">{plan.deductible}</Typography>
+                            </Box>
+                          </Stack>
+                        </CardContent>
+                      </CardActionArea>
+                    </Card>
+                  );
+                })}
+              </Stack>
+            </>
+          )}
         </>
       )}
 
@@ -444,7 +457,9 @@ const InsuranceStep: React.FC<{
         <Button fullWidth variant="contained" onClick={handleContinue}
           disabled={mode === "OWN" && !uploadedUrl}
           sx={{ textTransform: "none", fontWeight: 600 }}>
-          {mode === "DECLINED" ? "Continue Without Coverage" : "Confirm & Continue"}
+          {mode === "DECLINED" ? "Continue Without Coverage" :
+           mode === "PROVIDER" && plans.length === 0 ? "Continue (Insurance Pending)" :
+           "Confirm & Continue"}
         </Button>
       </Stack>
     </Stack>
@@ -473,6 +488,7 @@ const BookingDialog: React.FC<Props> = ({
   const [error, setError]                 = useState<string | null>(null);
   const [clientSecret, setClientSecret]   = useState<string | null>(null);
   const [bookingId, setBookingId]         = useState<string | null>(null);
+  const [bookedRanges, setBookedRanges]   = useState<BookedRange[]>([]);
 
   // Insurance state
   const [insuranceType, setInsuranceType]   = useState<string | null>(null);
@@ -488,6 +504,15 @@ const BookingDialog: React.FC<Props> = ({
   const depositAmount = userDeposit ?? 100;
   const STEPS = ["Configure", "Insurance", "Pay Deposit", "Confirmed"];
 
+  // Load booked dates when dialog opens
+  useEffect(() => {
+    if (open && vehicleId) {
+      api.get(`/api/bookings/vehicle/${vehicleId}/booked-dates`)
+        .then(res => setBookedRanges(Array.isArray(res.data) ? res.data : []))
+        .catch(() => setBookedRanges([]));
+    }
+  }, [open, vehicleId]);
+
   useEffect(() => {
     if (!open) {
       setStep(0); setEstimate(null); setClientSecret(null);
@@ -499,6 +524,35 @@ const BookingDialog: React.FC<Props> = ({
 
   useEffect(() => { if (rideshare) setMileageOption("UNLIMITED"); }, [rideshare]);
 
+  // Check if a day falls within any booked range
+  const isDateBooked = (day: Dayjs): boolean => {
+    return bookedRanges.some(range => {
+      const rangeStart = dayjs(range.startDate);
+      const rangeEnd   = dayjs(range.endDate);
+      return (day.isSame(rangeStart, "day") || day.isAfter(rangeStart)) &&
+             (day.isSame(rangeEnd, "day")   || day.isBefore(rangeEnd));
+    });
+  };
+
+  // Check if selecting this start date would conflict with any booking
+  const isStartDateDisabled = (day: Dayjs): boolean => {
+    if (day.isBefore(dayjs(), "day")) return true;
+    return isDateBooked(day);
+  };
+
+  // Check if selecting this end date would conflict — also disable if range spans a booked period
+  const isEndDateDisabled = (day: Dayjs): boolean => {
+    if (!start) return false;
+    if (day.isBefore(start, "day") || day.isSame(start, "day")) return true;
+    // Check if the range start→day spans any booked date
+    let d = start.add(1, "day");
+    while (d.isBefore(day) || d.isSame(day, "day")) {
+      if (isDateBooked(d)) return true;
+      d = d.add(1, "day");
+    }
+    return false;
+  };
+
   const computeEstimate = () => {
     if (!start || !end) { setError("Please select both dates."); return; }
     if (!end.isAfter(start)) { setError("End date must be after start date."); return; }
@@ -508,7 +562,6 @@ const BookingDialog: React.FC<Props> = ({
 
     const days = Math.max(1, end.diff(start, "day"));
     let base = 0;
-
     if (rentalType === "WEEKLY" && weeklyRate) {
       base = weeklyRate * Math.max(1, Math.floor(days / 7));
     } else if (rentalType === "MONTHLY" && monthlyRate) {
@@ -534,69 +587,48 @@ const BookingDialog: React.FC<Props> = ({
     setPromoLoading(true); setPromoError(null); setPromoResult(null);
     try {
       const res = await api.post("/api/promo-codes/validate", {
-        code:       promoCode.trim(),
-        grandTotal: estimate.grandTotal + insuranceCost,
+        code: promoCode.trim(), grandTotal: estimate.grandTotal + insuranceCost,
       });
       setPromoResult(res.data);
     } catch (e: any) {
       setPromoError(e?.response?.data?.error || "Invalid promo code.");
-    } finally {
-      setPromoLoading(false);
-    }
+    } finally { setPromoLoading(false); }
   };
 
-  const clearPromo = () => {
-    setPromoCode("");
-    setPromoResult(null);
-    setPromoError(null);
-  };
+  const clearPromo = () => { setPromoCode(""); setPromoResult(null); setPromoError(null); };
 
   const proceedToInsurance = async () => {
     if (!estimate) { setError("Please calculate the price first."); return; }
     setLoading(true); setError(null);
     try {
       const res = await api.post("/api/bookings", {
-        userId:           userId ?? "unknown",
-        vehicleId,
-        startDate:        start!.toISOString(),
-        endDate:          end!.toISOString(),
-        rentalType,
-        mileageOption:    rideshare ? "UNLIMITED" : mileageOption,
+        userId: userId ?? "unknown", vehicleId,
+        startDate: start!.toISOString(), endDate: end!.toISOString(),
+        rentalType, mileageOption: rideshare ? "UNLIMITED" : mileageOption,
         rideshareBooking: rideshare,
-        promoCode:        promoResult ? promoCode.trim().toUpperCase() : undefined,
+        promoCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
       });
       setBookingId(res.data.id || "");
       setStep(1);
     } catch (e: any) {
       setError(e?.response?.data?.error || "Failed to create booking. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+    } finally { setLoading(false); }
   };
 
   const handleInsuranceSelect = async (type: string, plan?: InsurancePlan, fileUrl?: string) => {
     setError(null);
     try {
       const payload: Record<string, any> = { type };
-      if (type === "PROVIDER" && plan) {
-        payload.planId   = plan.planId;
-        payload.provider = plan.provider;
-      }
-      if (type === "OWN" && fileUrl) {
-        payload.uploadedPolicyUrl = fileUrl;
-      }
+      if (type === "PROVIDER" && plan) { payload.planId = plan.planId; payload.provider = plan.provider; }
+      if (type === "OWN" && fileUrl) { payload.uploadedPolicyUrl = fileUrl; }
       await api.put(`/api/bookings/${bookingId}/insurance`, payload);
       setInsuranceType(type);
       setInsurancePlan(plan ?? null);
       setInsuranceCost(type === "PROVIDER" && plan ? plan.totalCost : 0);
-    } catch {
-      // Non-blocking
-    }
+    } catch { /* Non-blocking */ }
 
     try {
-      const intentRes = await api.post("/api/payments/create-intent", {
-        amount: depositAmount, bookingId,
-      });
+      const intentRes = await api.post("/api/payments/create-intent", { amount: depositAmount, bookingId });
       setClientSecret(intentRes.data.clientSecret);
       setStep(2);
     } catch (e: any) {
@@ -605,14 +637,8 @@ const BookingDialog: React.FC<Props> = ({
   };
 
   return (
-    <Dialog
-      open={open}
-      onClose={step < 3 ? onClose : undefined}
-      maxWidth="sm"
-      fullWidth
-      PaperProps={{ sx: { borderRadius: 3, maxHeight: "90vh" } }}
-    >
-      {/* ── Header ── */}
+    <Dialog open={open} onClose={step < 3 ? onClose : undefined} maxWidth="sm" fullWidth
+      PaperProps={{ sx: { borderRadius: 3, maxHeight: "90vh" } }}>
       <DialogTitle sx={{ pb: 1 }}>
         <Stack direction="row" alignItems="center" spacing={1} mb={1.5}>
           <DirectionsCarIcon color="primary" />
@@ -637,6 +663,15 @@ const BookingDialog: React.FC<Props> = ({
           {/* ── Step 0: Configure ── */}
           {step === 0 && (
             <>
+              {/* Booked dates notice */}
+              {bookedRanges.length > 0 && (
+                <Alert severity="info" icon={<EventBusyIcon />} sx={{ py: 0.5 }}>
+                  <Typography variant="caption" fontWeight={600}>
+                    Some dates are unavailable — they will be grayed out in the calendar.
+                  </Typography>
+                </Alert>
+              )}
+
               {/* Rental type */}
               <Box>
                 <Typography variant="subtitle2" mb={1}>Rental Type</Typography>
@@ -658,17 +693,25 @@ const BookingDialog: React.FC<Props> = ({
                 </ToggleButtonGroup>
               </Box>
 
-              {/* Dates */}
+              {/* Dates with disabled booked days */}
               <Stack direction="row" spacing={1.5}>
                 <DatePicker label="Start date" value={start}
-                  onChange={v => { setStart(v); setEstimate(null); setPromoResult(null); }}
+                  onChange={v => { setStart(v); setEnd(null); setEstimate(null); setPromoResult(null); }}
                   minDate={dayjs()}
-                  slotProps={{ textField: { fullWidth: true, size: "small" } }}
+                  shouldDisableDate={isStartDateDisabled}
+                  slotProps={{
+                    textField: { fullWidth: true, size: "small" },
+                    day: { sx: { "&.Mui-disabled": { color: "error.light", textDecoration: "line-through" } } }
+                  }}
                 />
                 <DatePicker label="End date" value={end}
                   onChange={v => { setEnd(v); setEstimate(null); setPromoResult(null); }}
                   minDate={start?.add(1, "day") ?? dayjs().add(1, "day")}
-                  slotProps={{ textField: { fullWidth: true, size: "small" } }}
+                  shouldDisableDate={isEndDateDisabled}
+                  slotProps={{
+                    textField: { fullWidth: true, size: "small" },
+                    day: { sx: { "&.Mui-disabled": { color: "error.light", textDecoration: "line-through" } } }
+                  }}
                 />
               </Stack>
 
@@ -726,7 +769,7 @@ const BookingDialog: React.FC<Props> = ({
                 Calculate Price
               </Button>
 
-              {/* ── Promo Code Section ── */}
+              {/* Promo code */}
               {estimate && (
                 <Box sx={{ p: 1.5, borderRadius: 2, border: "1px solid",
                   borderColor: promoResult ? "success.300" : "divider",
@@ -737,16 +780,12 @@ const BookingDialog: React.FC<Props> = ({
                       {promoResult ? "Promo Applied!" : "Have a promo code?"}
                     </Typography>
                   </Stack>
-
                   {promoResult ? (
                     <Stack direction="row" justifyContent="space-between" alignItems="center">
                       <Box>
                         <Typography variant="body2" fontWeight={700} color="success.main">
                           {promoResult.code} — {promoResult.discountLabel}
                         </Typography>
-                        {promoResult.description && (
-                          <Typography variant="caption" color="text.secondary">{promoResult.description}</Typography>
-                        )}
                         <Typography variant="body2" color="success.main">
                           You save ${promoResult.discountAmount.toFixed(2)}
                         </Typography>
@@ -757,14 +796,11 @@ const BookingDialog: React.FC<Props> = ({
                     </Stack>
                   ) : (
                     <Stack direction="row" spacing={1}>
-                      <TextField
-                        size="small"
-                        placeholder="Enter code"
+                      <TextField size="small" placeholder="Enter code"
                         value={promoCode}
                         onChange={e => { setPromoCode(e.target.value.toUpperCase()); setPromoError(null); }}
                         onKeyDown={e => { if (e.key === "Enter") applyPromo(); }}
-                        error={!!promoError}
-                        helperText={promoError}
+                        error={!!promoError} helperText={promoError}
                         sx={{ flex: 1 }}
                         InputProps={{
                           startAdornment: (
@@ -772,16 +808,11 @@ const BookingDialog: React.FC<Props> = ({
                               <LocalOfferIcon sx={{ fontSize: 16, color: "text.secondary" }} />
                             </InputAdornment>
                           ),
-                          sx: { fontSize: 13, textTransform: "uppercase" }
                         }}
                       />
-                      <Button
-                        variant="contained"
-                        size="small"
-                        onClick={applyPromo}
+                      <Button variant="contained" size="small" onClick={applyPromo}
                         disabled={promoLoading || !promoCode.trim()}
-                        sx={{ textTransform: "none", fontWeight: 600, minWidth: 70 }}
-                      >
+                        sx={{ textTransform: "none", fontWeight: 600, minWidth: 70 }}>
                         {promoLoading ? <CircularProgress size={16} color="inherit" /> : "Apply"}
                       </Button>
                     </Stack>
@@ -789,36 +820,24 @@ const BookingDialog: React.FC<Props> = ({
                 </Box>
               )}
 
-              {/* Price summary */}
-              <PriceSummary
-                estimate={estimate}
-                insuranceCost={insuranceCost}
-                insuranceName={insurancePlan?.planName}
-                milesPerDay={milesPerDay}
-                TAX_RATE={TAX_RATE}
-                promoResult={promoResult}
-              />
+              <PriceSummary estimate={estimate} insuranceCost={insuranceCost}
+                insuranceName={insurancePlan?.planName} milesPerDay={milesPerDay}
+                TAX_RATE={TAX_RATE} promoResult={promoResult} />
             </>
           )}
 
           {/* ── Step 1: Insurance ── */}
           {step === 1 && bookingId && (
-            <InsuranceStep
-              rentalDays={estimate?.days ?? 1}
-              onSelect={handleInsuranceSelect}
-              onBack={() => setStep(0)}
-            />
+            <InsuranceStep rentalDays={estimate?.days ?? 1}
+              onSelect={handleInsuranceSelect} onBack={() => setStep(0)} />
           )}
 
           {/* ── Step 2: Payment ── */}
           {step === 2 && clientSecret && (
             <Elements stripe={stripePromise} options={{ clientSecret }}>
-              <PaymentForm
-                depositAmount={depositAmount}
+              <PaymentForm depositAmount={depositAmount}
                 onSuccess={() => { setStep(3); if (bookingId) onBooked?.(bookingId); }}
-                onError={msg => setError(msg)}
-                onBack={() => setStep(1)}
-              />
+                onError={msg => setError(msg)} onBack={() => setStep(1)} />
             </Elements>
           )}
 
@@ -860,16 +879,13 @@ const BookingDialog: React.FC<Props> = ({
         </Stack>
       </DialogContent>
 
-      {/* ── Footer ── */}
       {step === 0 && (
         <DialogActions sx={{ px: 3, pb: 2, pt: 1 }}>
           <Button onClick={onClose} sx={{ textTransform: "none" }}>Cancel</Button>
           <Button variant="contained" onClick={proceedToInsurance}
             disabled={loading || !estimate}
             sx={{ textTransform: "none", fontWeight: 600, minWidth: 160 }}>
-            {loading
-              ? <CircularProgress size={20} color="inherit" />
-              : "Continue to Insurance"}
+            {loading ? <CircularProgress size={20} color="inherit" /> : "Continue to Insurance"}
           </Button>
         </DialogActions>
       )}

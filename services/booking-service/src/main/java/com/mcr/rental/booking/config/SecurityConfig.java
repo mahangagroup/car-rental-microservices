@@ -28,7 +28,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 // Bookings — any authenticated user can create/view their own
                 .requestMatchers(HttpMethod.GET, "/api/bookings/active-vehicle-ids").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/bookings/vehicle/*/booked-dates").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/bookings/active-vehicle-ids").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/bookings/vehicle/*/booked-dates").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/bookings").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/bookings/user/**").authenticated()
                 .requestMatchers(HttpMethod.GET, "/api/bookings/{id}").authenticated()

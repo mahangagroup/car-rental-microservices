@@ -47,8 +47,7 @@ public class BookingController {
 
     // -----------------------------------------------------------------------
     // GET /api/bookings/active-vehicle-ids — PUBLIC
-    // Returns vehicle IDs that are currently on an active trip
-    // Used by VehiclesPage to show On Trip status to all users
+    // Returns vehicle IDs currently on active trips
     // -----------------------------------------------------------------------
     @GetMapping("/active-vehicle-ids")
     public ResponseEntity<?> getActiveVehicleIds() {
@@ -61,6 +60,26 @@ public class BookingController {
             .distinct()
             .collect(Collectors.toList());
         return ResponseEntity.ok(activeIds);
+    }
+
+    // -----------------------------------------------------------------------
+    // GET /api/bookings/vehicle/{vehicleId}/booked-dates — PUBLIC
+    // Returns all booked date ranges for a vehicle so the calendar can
+    // disable already-booked dates
+    // -----------------------------------------------------------------------
+    @GetMapping("/vehicle/{vehicleId}/booked-dates")
+    public ResponseEntity<?> getBookedDates(@PathVariable("vehicleId") String vehicleId) {
+        List<Map<String, String>> bookedRanges = repo.findAll().stream()
+            .filter(b -> vehicleId.equals(b.getVehicleId()))
+            .filter(b -> !"CANCELLED".equals(b.getStatus()) && !"REJECTED".equals(b.getStatus()))
+            .filter(b -> b.getEndDate() != null && b.getEndDate().isAfter(Instant.now()))
+            .map(b -> Map.of(
+                "startDate", b.getStartDate().toString(),
+                "endDate",   b.getEndDate().toString(),
+                "status",    b.getStatus()
+            ))
+            .collect(Collectors.toList());
+        return ResponseEntity.ok(bookedRanges);
     }
 
     @GetMapping("/insurance/plans")
@@ -178,7 +197,6 @@ public class BookingController {
         b.setInsuranceCheckInStatus("INSURANCE_PENDING");
         repo.save(b);
 
-        // Send booking requested email
         try {
             String userEmail   = userClient.getUserEmail(userId);
             String vehicleName = vehicle.getMake() + " " + vehicle.getModel();
@@ -239,15 +257,12 @@ public class BookingController {
         b.setGrandTotal(b.getGrandTotal() + totalCost);
         repo.save(b);
 
-        // Send extension email
         try {
             String userEmail   = userClient.getUserEmail(b.getUserId());
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             emailService.sendBookingExtended(userEmail, b.getId(), vehicleName, newEndDate, totalCost);
-        } catch (Exception e) {
-            System.err.println("Email error on extend: " + e.getMessage());
-        }
+        } catch (Exception e) { System.err.println("Email error on extend: " + e.getMessage()); }
 
         return ResponseEntity.ok(b);
     }
@@ -315,14 +330,12 @@ public class BookingController {
         Booking b = bOpt.get();
         b.setStatus("CANCELLED");
         repo.save(b);
-
         try {
             String userEmail   = userClient.getUserEmail(b.getUserId());
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             emailService.sendBookingCancelled(userEmail, b.getId(), vehicleName, b.getStartDate(), b.getEndDate());
         } catch (Exception e) { System.err.println("Email error on cancel: " + e.getMessage()); }
-
         return ResponseEntity.ok(b);
     }
 
@@ -336,7 +349,6 @@ public class BookingController {
             return ResponseEntity.badRequest().body(Map.of("error", "Booking is not in REQUESTED state"));
         b.setStatus("CONFIRMED");
         repo.save(b);
-
         try {
             String userEmail   = userClient.getUserEmail(b.getUserId());
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
@@ -344,7 +356,6 @@ public class BookingController {
             emailService.sendBookingConfirmed(userEmail, b.getId(), vehicleName,
                 b.getStartDate(), b.getEndDate(), b.getGrandTotal(), b.getDepositAmount());
         } catch (Exception e) { System.err.println("Email error on approve: " + e.getMessage()); }
-
         return ResponseEntity.ok(b);
     }
 
@@ -358,14 +369,12 @@ public class BookingController {
             return ResponseEntity.badRequest().body(Map.of("error", "Booking is not in REQUESTED state"));
         b.setStatus("REJECTED");
         repo.save(b);
-
         try {
             String userEmail   = userClient.getUserEmail(b.getUserId());
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             emailService.sendBookingRejected(userEmail, b.getId(), vehicleName, b.getStartDate(), b.getEndDate());
         } catch (Exception e) { System.err.println("Email error on reject: " + e.getMessage()); }
-
         return ResponseEntity.ok(b);
     }
 
