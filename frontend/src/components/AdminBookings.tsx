@@ -2,13 +2,16 @@ import React, { useEffect, useState } from "react";
 import {
   Box, Typography, Paper, Stack, Chip, Button, CircularProgress,
   Table, TableBody, TableCell, TableHead, TableRow, TableContainer,
-  Alert, Dialog, DialogTitle, DialogContent, DialogActions, Tooltip, IconButton
+  Alert, Dialog, DialogTitle, DialogContent, DialogActions,
+  Tooltip, IconButton, Avatar
 } from "@mui/material";
-import CheckIcon from "@mui/icons-material/Check";
-import CloseIcon from "@mui/icons-material/Close";
-import CancelIcon from "@mui/icons-material/Cancel";
+import CheckIcon     from "@mui/icons-material/Check";
+import CloseIcon     from "@mui/icons-material/Close";
+import CancelIcon    from "@mui/icons-material/Cancel";
 import ExtensionIcon from "@mui/icons-material/Extension";
-import EditIcon from "@mui/icons-material/Edit";
+import PersonIcon    from "@mui/icons-material/Person";
+import EmailIcon     from "@mui/icons-material/Email";
+import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
 import api from "../api/client";
 import AdminBookingExtend from "./AdminBookingExtend";
 
@@ -33,6 +36,21 @@ type Booking = {
   extensions?: any[];
 };
 
+type UserInfo = {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+};
+
+type VehicleInfo = {
+  id: string;
+  make: string;
+  model: string;
+  year: number;
+  imageUrl?: string;
+};
+
 const statusColor = (s: string): "success" | "warning" | "error" | "default" => {
   switch (s) {
     case "CONFIRMED":  return "success";
@@ -45,26 +63,54 @@ const statusColor = (s: string): "success" | "warning" | "error" | "default" => 
 
 const riskColor = (b: string): "success" | "warning" | "error" => {
   if (b === "LOW")    return "success";
-  if (b === "MEDIUM" || b === "HIGH") return "warning";
-  return "error";
+  if (b === "MEDIUM") return "warning";
+  if (b === "HIGH")   return "error";
+  return "success";
 };
 
 const AdminBookings: React.FC = () => {
-  const [bookings, setBookings]         = useState<Booking[]>([]);
-  const [loading, setLoading]           = useState(true);
-  const [error, setError]               = useState<string | null>(null);
-  const [successMsg, setSuccessMsg]     = useState<string | null>(null);
-  const [cancelId, setCancelId]         = useState<string | null>(null);
+  const [bookings, setBookings]           = useState<Booking[]>([]);
+  const [users, setUsers]                 = useState<Record<string, UserInfo>>({});
+  const [vehicles, setVehicles]           = useState<Record<string, VehicleInfo>>({});
+  const [loading, setLoading]             = useState(true);
+  const [error, setError]                 = useState<string | null>(null);
+  const [successMsg, setSuccessMsg]       = useState<string | null>(null);
+  const [cancelId, setCancelId]           = useState<string | null>(null);
   const [extendBooking, setExtendBooking] = useState<Booking | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
 
-  useEffect(() => { fetchBookings(); }, []);
+  useEffect(() => { fetchAll(); }, []);
 
-  const fetchBookings = async () => {
+  const fetchAll = async () => {
     setLoading(true);
     try {
-      const res = await api.get("/api/bookings");
-      setBookings(Array.isArray(res.data) ? res.data : []);
+      const [bookingsRes, usersRes, vehiclesRes] = await Promise.all([
+        api.get("/api/bookings"),
+        api.get("/api/auth/admin/users"),
+        api.get("/api/vehicles"),
+      ]);
+
+      const bookingData = Array.isArray(bookingsRes.data) ? bookingsRes.data : [];
+      setBookings(bookingData);
+
+      // Build user lookup map
+      const userMap: Record<string, UserInfo> = {};
+      if (Array.isArray(usersRes.data)) {
+        usersRes.data.forEach((u: any) => {
+          userMap[u.id] = { id: u.id, name: u.name || "Unknown", email: u.email, phone: u.phone };
+        });
+      }
+      setUsers(userMap);
+
+      // Build vehicle lookup map
+      const vehicleMap: Record<string, VehicleInfo> = {};
+      if (Array.isArray(vehiclesRes.data)) {
+        vehiclesRes.data.forEach((v: any) => {
+          vehicleMap[v.id] = { id: v.id, make: v.make, model: v.model, year: v.year, imageUrl: v.imageUrl };
+        });
+      }
+      setVehicles(vehicleMap);
+
     } catch (err: any) {
       setError(err?.response?.data?.error || "Failed to load bookings.");
     } finally {
@@ -76,7 +122,7 @@ const AdminBookings: React.FC = () => {
     setActionLoading(id + "_approve");
     try {
       await api.post(`/api/bookings/${id}/approve`);
-      setSuccessMsg("Booking approved."); fetchBookings();
+      setSuccessMsg("Booking approved."); fetchAll();
     } catch (err: any) {
       setError(err?.response?.data?.error || "Failed to approve.");
     } finally { setActionLoading(null); }
@@ -86,7 +132,7 @@ const AdminBookings: React.FC = () => {
     setActionLoading(id + "_reject");
     try {
       await api.post(`/api/bookings/${id}/reject`);
-      setSuccessMsg("Booking rejected."); fetchBookings();
+      setSuccessMsg("Booking rejected."); fetchAll();
     } catch (err: any) {
       setError(err?.response?.data?.error || "Failed to reject.");
     } finally { setActionLoading(null); }
@@ -96,17 +142,41 @@ const AdminBookings: React.FC = () => {
     setActionLoading(id + "_cancel");
     try {
       await api.post(`/api/bookings/${id}/cancel`);
-      setSuccessMsg("Booking cancelled."); setCancelId(null); fetchBookings();
+      setSuccessMsg("Booking cancelled."); setCancelId(null); fetchAll();
     } catch (err: any) {
       setError(err?.response?.data?.error || "Failed to cancel.");
     } finally { setActionLoading(null); }
+  };
+
+  // Stats
+  const stats = {
+    total:     bookings.length,
+    requested: bookings.filter(b => b.status === "REQUESTED").length,
+    confirmed: bookings.filter(b => b.status === "CONFIRMED").length,
+    revenue:   bookings.filter(b => b.status === "CONFIRMED" || b.status === "COMPLETED")
+                        .reduce((sum, b) => sum + (b.grandTotal ?? 0), 0),
   };
 
   return (
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
         <Typography variant="h6" fontWeight={700}>All Bookings</Typography>
-        <Button size="small" onClick={fetchBookings} sx={{ textTransform: "none" }}>Refresh</Button>
+        <Button size="small" onClick={fetchAll} sx={{ textTransform: "none" }}>Refresh</Button>
+      </Stack>
+
+      {/* Stats */}
+      <Stack direction="row" spacing={2} mb={3} flexWrap="wrap">
+        {[
+          { label: "Total",         value: stats.total,                    color: "text.primary" },
+          { label: "Pending",       value: stats.requested,                color: "warning.main" },
+          { label: "Confirmed",     value: stats.confirmed,                color: "success.main" },
+          { label: "Revenue",       value: `$${stats.revenue.toFixed(0)}`, color: "primary.main" },
+        ].map(s => (
+          <Paper key={s.label} sx={{ px: 2.5, py: 1.5, borderRadius: 2, minWidth: 110 }}>
+            <Typography variant="h5" fontWeight={700} color={s.color}>{s.value}</Typography>
+            <Typography variant="caption" color="text.secondary">{s.label}</Typography>
+          </Paper>
+        ))}
       </Stack>
 
       {error      && <Alert severity="error"   sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
@@ -125,98 +195,173 @@ const AdminBookings: React.FC = () => {
               <TableHead sx={{ backgroundColor: "grey.50" }}>
                 <TableRow>
                   <TableCell><strong>ID</strong></TableCell>
+                  <TableCell><strong>Customer</strong></TableCell>
+                  <TableCell><strong>Vehicle</strong></TableCell>
                   <TableCell><strong>Period</strong></TableCell>
-                  <TableCell><strong>Type</strong></TableCell>
                   <TableCell><strong>Total</strong></TableCell>
-                  <TableCell><strong>Mileage</strong></TableCell>
                   <TableCell><strong>Risk</strong></TableCell>
                   <TableCell><strong>Status</strong></TableCell>
                   <TableCell align="right"><strong>Actions</strong></TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {bookings.map(b => (
-                  <TableRow key={b.id} hover>
-                    <TableCell>
-                      <Typography variant="caption" sx={{ fontFamily: "monospace" }}>
-                        #{b.id.slice(-8).toUpperCase()}
-                      </Typography>
-                      {b.extensions && b.extensions.length > 0 && (
-                        <Chip label={`+${b.extensions.length} ext`} size="small" color="info" sx={{ ml: 0.5, fontSize: "0.6rem", height: 16 }} />
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="caption">
-                        {new Date(b.startDate).toLocaleDateString()} → {new Date(b.endDate).toLocaleDateString()}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" display="block">
-                        {b.rentalDays} days
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip label={b.rentalType || "DAILY"} size="small" variant="outlined" sx={{ fontSize: "0.65rem" }} />
-                      {b.rideshareBooking && <Chip label="Rideshare" size="small" color="primary" sx={{ ml: 0.5, fontSize: "0.6rem", height: 18 }} />}
-                    </TableCell>
-                    <TableCell>
-                      <Typography fontWeight={600} color="primary.main" variant="body2">
-                        ${b.grandTotal?.toFixed(2) ?? b.totalPrice?.toFixed(2)}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        +${b.depositAmount?.toFixed(2)} dep
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={b.mileageOption === "UNLIMITED" ? "∞ Miles" : `${b.mileageOption}`}
-                        size="small"
-                        color={b.mileageOption === "UNLIMITED" ? "success" : "default"}
-                        sx={{ fontSize: "0.65rem" }}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      {b.riskBucket ? (
-                        <Chip label={`${b.riskBucket}`} color={riskColor(b.riskBucket)} size="small" sx={{ fontSize: "0.65rem" }} />
-                      ) : "—"}
-                    </TableCell>
-                    <TableCell>
-                      <Chip label={b.status} color={statusColor(b.status)} size="small" sx={{ fontWeight: 600 }} />
-                    </TableCell>
-                    <TableCell align="right">
-                      <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                        {b.status === "REQUESTED" && (
-                          <>
-                            <Button size="small" variant="contained" color="success"
-                              startIcon={actionLoading === b.id + "_approve" ? <CircularProgress size={12} color="inherit" /> : <CheckIcon />}
-                              onClick={() => approve(b.id)} disabled={!!actionLoading}
-                              sx={{ textTransform: "none", minWidth: 80 }}>
-                              Approve
-                            </Button>
-                            <Button size="small" variant="outlined" color="error"
-                              startIcon={actionLoading === b.id + "_reject" ? <CircularProgress size={12} color="inherit" /> : <CloseIcon />}
-                              onClick={() => reject(b.id)} disabled={!!actionLoading}
-                              sx={{ textTransform: "none", minWidth: 70 }}>
-                              Reject
-                            </Button>
-                          </>
+                {bookings
+                  .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())
+                  .map(b => {
+                  const user    = users[b.userId];
+                  const vehicle = vehicles[b.vehicleId];
+
+                  return (
+                    <TableRow key={b.id} hover>
+                      {/* Booking ID */}
+                      <TableCell>
+                        <Typography variant="caption" sx={{ fontFamily: "monospace", fontWeight: 600 }}>
+                          #{b.id.slice(-8).toUpperCase()}
+                        </Typography>
+                        {b.extensions && b.extensions.length > 0 && (
+                          <Chip label={`+${b.extensions.length} ext`} size="small" color="info"
+                            sx={{ ml: 0.5, fontSize: "0.6rem", height: 16 }} />
                         )}
-                        {b.status === "CONFIRMED" && (
-                          <Tooltip title="Extend trip">
-                            <IconButton size="small" color="primary" onClick={() => setExtendBooking(b)}>
-                              <ExtensionIcon fontSize="small" />
-                            </IconButton>
+                        {b.rideshareBooking && (
+                          <Chip label="RS" size="small" color="primary"
+                            sx={{ ml: 0.5, fontSize: "0.6rem", height: 16 }} />
+                        )}
+                      </TableCell>
+
+                      {/* Customer */}
+                      <TableCell>
+                        {user ? (
+                          <Stack direction="row" alignItems="center" spacing={1}>
+                            <Avatar sx={{ width: 28, height: 28, fontSize: "0.7rem",
+                              backgroundColor: "primary.100", color: "primary.main" }}>
+                              {user.name?.charAt(0)?.toUpperCase() || "?"}
+                            </Avatar>
+                            <Box>
+                              <Typography variant="body2" fontWeight={600} sx={{ lineHeight: 1.2 }}>
+                                {user.name}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.2 }}>
+                                {user.email}
+                              </Typography>
+                              {user.phone && (
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ lineHeight: 1.2 }}>
+                                  {user.phone}
+                                </Typography>
+                              )}
+                            </Box>
+                          </Stack>
+                        ) : (
+                          <Tooltip title={`User ID: ${b.userId}`}>
+                            <Stack direction="row" alignItems="center" spacing={0.5}>
+                              <PersonIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+                              <Typography variant="caption" color="text.secondary">
+                                {b.userId.slice(-8)}
+                              </Typography>
+                            </Stack>
                           </Tooltip>
                         )}
-                        {(b.status === "CONFIRMED" || b.status === "REQUESTED") && (
-                          <Tooltip title="Cancel booking">
-                            <IconButton size="small" color="warning" onClick={() => setCancelId(b.id)}>
-                              <CancelIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
+                      </TableCell>
+
+                      {/* Vehicle */}
+                      <TableCell>
+                        {vehicle ? (
+                          <Stack direction="row" alignItems="center" spacing={1}>
+                            <Avatar variant="rounded" src={vehicle.imageUrl}
+                              sx={{ width: 32, height: 26, borderRadius: 0.5 }}>
+                              <DirectionsCarIcon sx={{ fontSize: 14 }} />
+                            </Avatar>
+                            <Box>
+                              <Typography variant="body2" fontWeight={600} sx={{ lineHeight: 1.2 }}>
+                                {vehicle.make} {vehicle.model}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                {vehicle.year}
+                              </Typography>
+                            </Box>
+                          </Stack>
+                        ) : (
+                          <Typography variant="caption" color="text.secondary">
+                            {b.vehicleId.slice(-8)}
+                          </Typography>
                         )}
-                      </Stack>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+
+                      {/* Period */}
+                      <TableCell>
+                        <Typography variant="caption" fontWeight={500}>
+                          {new Date(b.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                          {" → "}
+                          {new Date(b.endDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" display="block">
+                          {b.rentalDays} day{b.rentalDays !== 1 ? "s" : ""} · {b.rentalType || "DAILY"}
+                        </Typography>
+                      </TableCell>
+
+                      {/* Total */}
+                      <TableCell>
+                        <Typography fontWeight={700} color="primary.main" variant="body2">
+                          ${b.grandTotal?.toFixed(2) ?? b.totalPrice?.toFixed(2)}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          +${b.depositAmount?.toFixed(2)} dep
+                        </Typography>
+                      </TableCell>
+
+                      {/* Risk */}
+                      <TableCell>
+                        {b.riskBucket ? (
+                          <Chip label={b.riskBucket} color={riskColor(b.riskBucket)}
+                            size="small" sx={{ fontSize: "0.65rem" }} />
+                        ) : "—"}
+                      </TableCell>
+
+                      {/* Status */}
+                      <TableCell>
+                        <Chip label={b.status} color={statusColor(b.status)}
+                          size="small" sx={{ fontWeight: 600 }} />
+                      </TableCell>
+
+                      {/* Actions */}
+                      <TableCell align="right">
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                          {b.status === "REQUESTED" && (
+                            <>
+                              <Button size="small" variant="contained" color="success"
+                                startIcon={actionLoading === b.id + "_approve"
+                                  ? <CircularProgress size={12} color="inherit" /> : <CheckIcon />}
+                                onClick={() => approve(b.id)} disabled={!!actionLoading}
+                                sx={{ textTransform: "none", minWidth: 80 }}>
+                                Approve
+                              </Button>
+                              <Button size="small" variant="outlined" color="error"
+                                startIcon={actionLoading === b.id + "_reject"
+                                  ? <CircularProgress size={12} color="inherit" /> : <CloseIcon />}
+                                onClick={() => reject(b.id)} disabled={!!actionLoading}
+                                sx={{ textTransform: "none", minWidth: 70 }}>
+                                Reject
+                              </Button>
+                            </>
+                          )}
+                          {b.status === "CONFIRMED" && (
+                            <Tooltip title="Extend trip">
+                              <IconButton size="small" color="primary" onClick={() => setExtendBooking(b)}>
+                                <ExtensionIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                          {(b.status === "CONFIRMED" || b.status === "REQUESTED") && (
+                            <Tooltip title="Cancel booking">
+                              <IconButton size="small" color="warning" onClick={() => setCancelId(b.id)}>
+                                <CancelIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
+                        </Stack>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </TableContainer>
@@ -227,13 +372,21 @@ const AdminBookings: React.FC = () => {
       <Dialog open={!!cancelId} onClose={() => setCancelId(null)} maxWidth="xs" fullWidth>
         <DialogTitle>Cancel Booking</DialogTitle>
         <DialogContent>
+          {cancelId && users[bookings.find(b => b.id === cancelId)?.userId ?? ""] && (
+            <Alert severity="info" sx={{ mb: 1.5 }}>
+              Customer: <strong>{users[bookings.find(b => b.id === cancelId)!.userId].name}</strong>
+              {" · "}{users[bookings.find(b => b.id === cancelId)!.userId].email}
+            </Alert>
+          )}
           <Typography variant="body2">
             Cancel booking <strong>#{cancelId?.slice(-8).toUpperCase()}</strong>? This cannot be undone.
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setCancelId(null)} sx={{ textTransform: "none" }}>Keep</Button>
-          <Button variant="contained" color="error" onClick={() => cancelId && cancel(cancelId)} disabled={!!actionLoading} sx={{ textTransform: "none" }}>
+          <Button variant="contained" color="error"
+            onClick={() => cancelId && cancel(cancelId)}
+            disabled={!!actionLoading} sx={{ textTransform: "none" }}>
             {actionLoading ? <CircularProgress size={20} color="inherit" /> : "Yes, Cancel"}
           </Button>
         </DialogActions>
@@ -241,10 +394,9 @@ const AdminBookings: React.FC = () => {
 
       {/* Extend Dialog */}
       <AdminBookingExtend
-        booking={extendBooking}
-        open={!!extendBooking}
+        booking={extendBooking} open={!!extendBooking}
         onClose={() => setExtendBooking(null)}
-        onUpdated={() => { setSuccessMsg("Trip extended successfully."); fetchBookings(); }}
+        onUpdated={() => { setSuccessMsg("Trip extended successfully."); fetchAll(); }}
       />
     </Box>
   );
