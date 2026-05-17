@@ -370,6 +370,13 @@ const AdminBookings: React.FC = () => {
                               </IconButton>
                             </Tooltip>
                           )}
+                          {(b.status === "CANCELLED" || b.status === "REJECTED") && (
+                            <Tooltip title="Delete booking">
+                              <IconButton size="small" color="error" onClick={() => setDeleteId(b.id)}>
+                                <DeleteForeverIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
                         </Stack>
                       </TableCell>
                     </TableRow>
