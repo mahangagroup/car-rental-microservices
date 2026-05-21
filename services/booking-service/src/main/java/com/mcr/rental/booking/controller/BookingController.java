@@ -132,7 +132,7 @@ public class BookingController {
         booking.setInsurance(selection);
         repo.save(booking);
         return ResponseEntity.ok(Map.of(
-            "status", "ok",
+            "status",        "ok",
             "insuranceType", selection.getType(),
             "checkInStatus", selection.getCheckInStatus(),
             "insuranceCost", selection.getTotalCost(),
@@ -178,9 +178,9 @@ public class BookingController {
         long   days = Math.max(1, Duration.between(startDate, endDate).toDays());
         double rate, basePrice;
         switch (rentalType) {
-            case "WEEKLY"  -> { long w = Math.max(1, days/7);  rate = vehicle.getWeeklyRate()  != null ? vehicle.getWeeklyRate().doubleValue()  : vehicle.getDailyRate().doubleValue()*7;  basePrice = rate*w; }
-            case "MONTHLY" -> { long m = Math.max(1, days/30); rate = vehicle.getMonthlyRate() != null ? vehicle.getMonthlyRate().doubleValue() : vehicle.getDailyRate().doubleValue()*30; basePrice = rate*m; }
-            default        -> { rate = vehicle.getDailyRate().doubleValue(); basePrice = rate*days; }
+            case "WEEKLY"  -> { long w = Math.max(1, days/7);  rate = vehicle.getWeeklyRate()  != null ? vehicle.getWeeklyRate()  : vehicle.getDailyRate()*7;  basePrice = rate*w; }
+            case "MONTHLY" -> { long m = Math.max(1, days/30); rate = vehicle.getMonthlyRate() != null ? vehicle.getMonthlyRate() : vehicle.getDailyRate()*30; basePrice = rate*m; }
+            default        -> { rate = vehicle.getDailyRate(); basePrice = rate*days; }
         }
         if (rideshare) mileageOption = "UNLIMITED";
         double discountPercent = days >= 30 ? 20.0 : days >= 7 ? 10.0 : 0.0;
@@ -196,13 +196,13 @@ public class BookingController {
         b.setUserId(userId);          b.setVehicleId(vehicleId);
         b.setStartDate(startDate);    b.setEndDate(endDate);
         b.setStatus("REQUESTED");     b.setRentalType(rentalType);
-        b.setRentalDays((int) days);  b.setDailyRate(vehicle.getDailyRate().doubleValue());
+        b.setRentalDays((int) days);  b.setDailyRate(vehicle.getDailyRate());
         b.setBasePrice(basePrice);    b.setDiscountPercent(discountPercent);
         b.setTotalPrice(totalPrice);  b.setTaxRate(TAX_RATE);
         b.setTaxAmount(taxAmount);    b.setGrandTotal(grandTotal);
         b.setDepositAmount(deposit);  b.setMileageOption(mileageOption);
         b.setMilesPerDay(vehicle.getMilesPerDay());
-        b.setExtraMileRate(vehicle.getExtraMileRate() != null ? vehicle.getExtraMileRate().doubleValue() : null);
+        b.setExtraMileRate(vehicle.getExtraMileRate());
         b.setRideshareBooking(rideshare);
         b.setRiskScore(riskScore);    b.setRiskBucket(riskBucket);
         b.setInsuranceCheckInStatus("INSURANCE_PENDING");
@@ -221,7 +221,7 @@ public class BookingController {
     }
 
     // -----------------------------------------------------------------------
-    // POST /api/bookings/{id}/approve — admin confirms + sends contract
+    // POST /api/bookings/{id}/approve — confirms + sends contract
     // -----------------------------------------------------------------------
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
@@ -240,7 +240,8 @@ public class BookingController {
             String     userPhone   = userClient.getUserPhone(b.getUserId());
             VehicleDto vehicle     = vehicleClient.getVehicleById(b.getVehicleId());
             String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
-            int        vehicleYear = vehicle != null && vehicle.getYear() != null ? vehicle.getYear() : 0;
+            // getYear() returns primitive int — no null check needed
+            int        vehicleYear = vehicle != null ? vehicle.getYear() : 0;
 
             emailService.sendBookingConfirmed(
                 userEmail, b.getId(), vehicleName,
@@ -308,7 +309,7 @@ public class BookingController {
     }
 
     // -----------------------------------------------------------------------
-    // POST /api/bookings/{id}/extend — admin extends trip + sends updated contract
+    // POST /api/bookings/{id}/extend — extends trip + sends updated contract
     // -----------------------------------------------------------------------
     @PostMapping("/{id}/extend")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
@@ -367,7 +368,7 @@ public class BookingController {
             String     userPhone   = userClient.getUserPhone(b.getUserId());
             VehicleDto vehicle     = vehicleClient.getVehicleById(b.getVehicleId());
             String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
-            int        vehicleYear = vehicle != null && vehicle.getYear() != null ? vehicle.getYear() : 0;
+            int        vehicleYear = vehicle != null ? vehicle.getYear() : 0;
 
             emailService.sendBookingExtended(
                 userEmail, b.getId(), vehicleName, newEndDate, totalCost,
@@ -408,7 +409,7 @@ public class BookingController {
     }
 
     // -----------------------------------------------------------------------
-    // DELETE /api/bookings/{id} — admin only, cleanup cancelled/rejected
+    // DELETE /api/bookings/{id} — admin only, cleanup
     // -----------------------------------------------------------------------
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
