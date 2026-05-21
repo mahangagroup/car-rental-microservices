@@ -2,15 +2,16 @@ package com.mcr.rental.booking.service;
 
 import com.sendgrid.*;
 import com.sendgrid.helpers.mail.Mail;
-import com.sendgrid.helpers.mail.objects.Content;
-import com.sendgrid.helpers.mail.objects.Email;
+import com.sendgrid.helpers.mail.objects.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Base64;
 
 @Service
 public class BookingEmailService {
@@ -27,6 +28,12 @@ public class BookingEmailService {
     @Value("${app.base-url:https://drivemcr.com}")
     private String baseUrl;
 
+    private final RentalContractService contractService;
+
+    public BookingEmailService(RentalContractService contractService) {
+        this.contractService = contractService;
+    }
+
     private static final DateTimeFormatter FMT =
         DateTimeFormatter.ofPattern("MMM dd, yyyy").withZone(ZoneId.of("America/Chicago"));
 
@@ -34,33 +41,43 @@ public class BookingEmailService {
     public void sendBookingRequested(String toEmail, String bookingId,
                                       String vehicleName, Instant start, Instant end,
                                       double grandTotal, double deposit) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String shortId = shortId(bookingId);
         String html = bookingHtml("📋 Booking Request Received", "#1976d2",
             "Your booking request has been received and is <strong>pending approval</strong>. We will notify you once reviewed.",
             bookingId, vehicleName, start, end, grandTotal, deposit);
-        sendEmail(toEmail, "Booking Request Received — MCR Car Rental", html);
-        // Admin notification
+        sendEmail(toEmail, "Booking Request Received — MCR Car Rental #" + shortId, html, null, null);
         sendEmail(supportEmail, "📋 New Booking Request #" + shortId + " — " + vehicleName,
-            adminHtml("New Booking Request", toEmail, bookingId, vehicleName, start, end, grandTotal, deposit, "REQUESTED"));
+            adminHtml("New Booking Request", toEmail, bookingId, vehicleName, start, end, grandTotal, deposit, "REQUESTED"), null, null);
     }
 
-    // ── Booking Confirmed ──────────────────────────────────────────────────
+    // ── Booking Confirmed — attaches contract ──────────────────────────────
     public void sendBookingConfirmed(String toEmail, String bookingId,
                                       String vehicleName, Instant start, Instant end,
-                                      double grandTotal, double deposit) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                                      double grandTotal, double deposit,
+                                      String customerName, String customerPhone,
+                                      String vehicleMake, String vehicleModel, int vehicleYear,
+                                      com.mcr.rental.booking.model.Booking booking) {
+        String shortId = shortId(bookingId);
         String html = bookingHtml("✅ Booking Confirmed!", "#2e7d32",
-            "Great news! Your booking has been <strong>confirmed</strong>. Please prepare for your rental.",
+            "Great news! Your booking has been <strong>confirmed</strong>. Please find your rental contract attached.",
             bookingId, vehicleName, start, end, grandTotal, deposit);
-        sendEmail(toEmail, "✅ Booking Confirmed — MCR Car Rental", html);
-        sendEmail(supportEmail, "✅ Booking Confirmed #" + shortId + " — " + vehicleName,
-            adminHtml("Booking Confirmed", toEmail, bookingId, vehicleName, start, end, grandTotal, deposit, "CONFIRMED"));
+
+        String contractHtml    = contractService.generateContract(booking, customerName, toEmail,
+            customerPhone, vehicleMake, vehicleModel, vehicleYear, null);
+        String contractBase64  = Base64.getEncoder()
+            .encodeToString(contractHtml.getBytes(StandardCharsets.UTF_8));
+        String contractFilename = "MCR_Rental_Contract_" + shortId + ".html";
+
+        sendEmail(toEmail,     "✅ Booking Confirmed — MCR Car Rental #" + shortId, html, contractBase64, contractFilename);
+        sendEmail(supportEmail,"✅ Booking Confirmed #" + shortId + " — " + vehicleName,
+            adminHtml("Booking Confirmed", toEmail, bookingId, vehicleName, start, end, grandTotal, deposit, "CONFIRMED"),
+            contractBase64, contractFilename);
     }
 
     // ── Booking Cancelled ──────────────────────────────────────────────────
     public void sendBookingCancelled(String toEmail, String bookingId,
                                       String vehicleName, Instant start, Instant end) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String shortId = shortId(bookingId);
         String html = """
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
               <div style="background:#d32f2f;padding:24px;text-align:center;">
@@ -68,7 +85,7 @@ public class BookingEmailService {
               </div>
               <div style="padding:32px;background:#f9f9f9;">
                 <h2 style="color:#d32f2f;">Booking Cancelled</h2>
-                <p style="color:#555;">Your booking has been <strong>cancelled</strong>. Contact us if you need assistance.</p>
+                <p style="color:#555;">Your booking has been <strong>cancelled</strong>.</p>
                 <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
                   <table style="width:100%%;border-collapse:collapse;">
                     <tr><td style="padding:8px;color:#888;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
@@ -79,32 +96,16 @@ public class BookingEmailService {
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
             </div>""".formatted(shortId, vehicleName, FMT.format(start), FMT.format(end));
-        sendEmail(toEmail, "Booking Cancelled — MCR Car Rental", html);
-        // Admin notification
-        String adminHtml = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#d32f2f;padding:20px;text-align:center;">
-                <h1 style="color:white;margin:0;">🚫 Booking Cancelled</h1>
-              </div>
-              <div style="padding:24px;background:#f9f9f9;">
-                <table style="width:100%%;border-collapse:collapse;">
-                  <tr><td style="padding:8px;color:#888;width:140px;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
-                  <tr style="background:#eee;"><td style="padding:8px;color:#888;">Customer</td><td style="padding:8px;">%s</td></tr>
-                  <tr><td style="padding:8px;color:#888;">Vehicle</td><td style="padding:8px;">%s</td></tr>
-                  <tr style="background:#eee;"><td style="padding:8px;color:#888;">Was Scheduled</td><td style="padding:8px;">%s → %s</td></tr>
-                </table>
-                <div style="margin-top:16px;padding:12px;background:#fff3e0;border-radius:8px;">
-                  <a href="%s/admin" style="color:#1976d2;">View in Admin Dashboard</a>
-                </div>
-              </div>
-            </div>""".formatted(shortId, toEmail, vehicleName, FMT.format(start), FMT.format(end), baseUrl);
-        sendEmail(supportEmail, "🚫 Booking Cancelled #" + shortId + " — " + vehicleName, adminHtml);
+        sendEmail(toEmail,     "Booking Cancelled — MCR Car Rental #" + shortId, html, null, null);
+        sendEmail(supportEmail,"🚫 Booking Cancelled #" + shortId + " — " + vehicleName,
+            simpleAdminHtml("🚫 Booking Cancelled", toEmail, bookingId, vehicleName,
+                "Was scheduled: " + FMT.format(start) + " → " + FMT.format(end)), null, null);
     }
 
     // ── Booking Rejected ───────────────────────────────────────────────────
     public void sendBookingRejected(String toEmail, String bookingId,
                                      String vehicleName, Instant start, Instant end) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String shortId = shortId(bookingId);
         String html = """
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
               <div style="background:#e65100;padding:24px;text-align:center;">
@@ -112,7 +113,7 @@ public class BookingEmailService {
               </div>
               <div style="padding:32px;background:#f9f9f9;">
                 <h2 style="color:#e65100;">Booking Request Declined</h2>
-                <p style="color:#555;">Your booking request has been <strong>declined</strong>. Please contact us for assistance.</p>
+                <p style="color:#555;">Your booking request has been <strong>declined</strong>.</p>
                 <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
                   <table style="width:100%%;border-collapse:collapse;">
                     <tr><td style="padding:8px;color:#888;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
@@ -126,15 +127,15 @@ public class BookingEmailService {
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
             </div>""".formatted(shortId, vehicleName, FMT.format(start), FMT.format(end), baseUrl);
-        sendEmail(toEmail, "Booking Request Declined — MCR Car Rental", html);
-        sendEmail(supportEmail, "❌ Booking Rejected #" + shortId + " — " + vehicleName,
-            adminHtml("Booking Rejected", toEmail, bookingId, vehicleName, start, end, 0, 0, "REJECTED"));
+        sendEmail(toEmail,     "Booking Request Declined — MCR Car Rental #" + shortId, html, null, null);
+        sendEmail(supportEmail,"❌ Booking Rejected #" + shortId + " — " + vehicleName,
+            adminHtml("Booking Rejected", toEmail, bookingId, vehicleName, start, end, 0, 0, "REJECTED"), null, null);
     }
 
-    // ── Trip Started (Check-in) ────────────────────────────────────────────
+    // ── Trip Started ───────────────────────────────────────────────────────
     public void sendTripStarted(String toEmail, String bookingId,
                                  String vehicleName, Instant endDate) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String shortId = shortId(bookingId);
         String html = """
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
               <div style="background:#1976d2;padding:24px;text-align:center;">
@@ -153,16 +154,15 @@ public class BookingEmailService {
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
             </div>""".formatted(FMT.format(endDate), shortId, vehicleName, FMT.format(endDate));
-        sendEmail(toEmail, "🚗 Trip Started — MCR Car Rental", html);
-        // Admin notification
-        String adminHtml = simpleAdminHtml("🚗 Trip Started", toEmail, bookingId, vehicleName,
-            "Check-in complete. Vehicle is now on trip. Return expected: " + FMT.format(endDate));
-        sendEmail(supportEmail, "🚗 Trip Started #" + shortId + " — " + vehicleName + " — Customer: " + toEmail, adminHtml);
+        sendEmail(toEmail,     "🚗 Trip Started — MCR Car Rental #" + shortId, html, null, null);
+        sendEmail(supportEmail,"🚗 Trip Started #" + shortId + " — " + vehicleName,
+            simpleAdminHtml("🚗 Trip Started", toEmail, bookingId, vehicleName,
+                "Return expected: " + FMT.format(endDate)), null, null);
     }
 
-    // ── Trip Completed (Check-out) ─────────────────────────────────────────
+    // ── Trip Completed ─────────────────────────────────────────────────────
     public void sendTripCompleted(String toEmail, String bookingId, String vehicleName) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String shortId = shortId(bookingId);
         String html = """
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
               <div style="background:#2e7d32;padding:24px;text-align:center;">
@@ -170,7 +170,7 @@ public class BookingEmailService {
               </div>
               <div style="padding:32px;background:#f9f9f9;">
                 <h2 style="color:#2e7d32;">Trip Completed — Thank You!</h2>
-                <p style="color:#555;">Your rental has been completed. Thank you for choosing MCR Car Rental!</p>
+                <p style="color:#555;">Your rental is complete. Deposit refunded within 5-7 business days after inspection.</p>
                 <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
                   <table style="width:100%%;border-collapse:collapse;">
                     <tr><td style="padding:8px;color:#888;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
@@ -180,46 +180,26 @@ public class BookingEmailService {
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
             </div>""".formatted(shortId, vehicleName);
-        sendEmail(toEmail, "Trip Completed — Thank You! MCR Car Rental", html);
-        sendEmail(supportEmail, "✅ Trip Completed #" + shortId + " — " + vehicleName + " — Customer: " + toEmail,
-            simpleAdminHtml("✅ Trip Completed", toEmail, bookingId, vehicleName, "Vehicle returned. Trip is complete."));
+        sendEmail(toEmail,     "Trip Completed — Thank You! MCR Car Rental #" + shortId, html, null, null);
+        sendEmail(supportEmail,"✅ Trip Completed #" + shortId + " — " + vehicleName,
+            simpleAdminHtml("✅ Trip Completed", toEmail, bookingId, vehicleName, "Vehicle returned."), null, null);
     }
 
-    // ── New Message ────────────────────────────────────────────────────────
-    public void sendNewMessage(String toEmail, String bookingId,
-                                String senderName, String messageText) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1976d2;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:32px;background:#f9f9f9;">
-                <h2 style="color:#333;">New Message from %s</h2>
-                <div style="background:white;border-left:4px solid #1976d2;border-radius:4px;padding:16px;margin:16px 0;">
-                  <p style="color:#555;font-size:15px;margin:0;">%s</p>
-                </div>
-                <div style="text-align:center;margin:24px 0;">
-                  <a href="%s/bookings/%s/audit" style="background:#1976d2;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-weight:bold;">Reply to Message</a>
-                </div>
-              </div>
-              <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
-            </div>""".formatted(senderName, messageText, baseUrl, bookingId);
-        sendEmail(toEmail, "New Message — MCR Car Rental Booking #" + shortId, html);
-    }
-
-    // ── Booking Extended ──────────────────────────────────────────────────
+    // ── Booking Extended — attaches updated contract ───────────────────────
     public void sendBookingExtended(String toEmail, String bookingId,
-                                     String vehicleName, Instant newEndDate, double additionalCost) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                                     String vehicleName, Instant newEndDate, double additionalCost,
+                                     String customerName, String customerPhone,
+                                     String vehicleMake, String vehicleModel, int vehicleYear,
+                                     com.mcr.rental.booking.model.Booking booking) {
+        String shortId = shortId(bookingId);
         String html = """
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
               <div style="background:#1976d2;padding:24px;text-align:center;">
                 <h1 style="color:white;margin:0;">MCR Car Rental</h1>
               </div>
               <div style="padding:32px;background:#f9f9f9;">
-                <h2 style="color:#1976d2;">Booking Extended</h2>
-                <p style="color:#555;">Your booking has been extended. Updated details below.</p>
+                <h2 style="color:#1976d2;">📅 Booking Extended</h2>
+                <p style="color:#555;">Your booking has been extended. An updated rental contract is attached.</p>
                 <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
                   <table style="width:100%%;border-collapse:collapse;">
                     <tr><td style="padding:8px;color:#888;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
@@ -231,18 +211,30 @@ public class BookingEmailService {
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
             </div>""".formatted(shortId, vehicleName, FMT.format(newEndDate), additionalCost);
-        sendEmail(toEmail, "Booking Extended — MCR Car Rental", html);
-        // Admin notification
-        String adminHtml = simpleAdminHtml("📅 Booking Extended", toEmail, bookingId, vehicleName,
-            "New return date: " + FMT.format(newEndDate) + " | Extension cost: $" + String.format("%.2f", additionalCost));
-        sendEmail(supportEmail, "📅 Booking Extended #" + shortId + " — " + vehicleName + " — Customer: " + toEmail, adminHtml);
+
+        String contractHtml    = contractService.generateContract(booking, customerName, toEmail,
+            customerPhone, vehicleMake, vehicleModel, vehicleYear, null);
+        String contractBase64  = Base64.getEncoder()
+            .encodeToString(contractHtml.getBytes(StandardCharsets.UTF_8));
+        String contractFilename = "MCR_Rental_Contract_UPDATED_" + shortId + ".html";
+
+        sendEmail(toEmail,     "📅 Booking Extended — MCR Car Rental #" + shortId, html, contractBase64, contractFilename);
+        sendEmail(supportEmail,"📅 Booking Extended #" + shortId + " — " + vehicleName,
+            simpleAdminHtml("📅 Booking Extended", toEmail, bookingId, vehicleName,
+                "New return: " + FMT.format(newEndDate) + " | Cost: $" + String.format("%.2f", additionalCost)),
+            contractBase64, contractFilename);
     }
 
-    // ── Helper: Standard booking email ────────────────────────────────────
+    // ── Helpers ────────────────────────────────────────────────────────────
+
+    private String shortId(String id) {
+        return id.substring(Math.max(0, id.length() - 8)).toUpperCase();
+    }
+
     private String bookingHtml(String title, String color, String message,
                                 String bookingId, String vehicleName,
                                 Instant start, Instant end, double grandTotal, double deposit) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String shortId = shortId(bookingId);
         return """
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
               <div style="background:%s;padding:24px;text-align:center;">
@@ -257,26 +249,23 @@ public class BookingEmailService {
                     <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Vehicle</td><td style="padding:8px;font-weight:bold;">%s</td></tr>
                     <tr><td style="padding:8px;color:#888;">Start Date</td><td style="padding:8px;">%s</td></tr>
                     <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">End Date</td><td style="padding:8px;">%s</td></tr>
-                    %s
+                    <tr><td style="padding:8px;color:#888;">Total</td><td style="padding:8px;font-weight:bold;color:%s;">$%.2f</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Deposit</td><td style="padding:8px;">$%.2f</td></tr>
                   </table>
                 </div>
                 <div style="text-align:center;margin:24px 0;">
-                  <a href="%s/bookings/%s/audit" style="background:%s;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-size:15px;font-weight:bold;">View Booking Details</a>
+                  <a href="%s" style="background:%s;color:white;padding:12px 28px;text-decoration:none;border-radius:6px;font-size:15px;font-weight:bold;">View Booking</a>
                 </div>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
-            </div>""".formatted(
-                color, color, title, message, shortId, vehicleName,
-                FMT.format(start), FMT.format(end),
-                grandTotal > 0 ? "<tr><td style='padding:8px;color:#888;'>Total</td><td style='padding:8px;font-weight:bold;color:" + color + ";'>$" + String.format("%.2f", grandTotal) + "</td></tr><tr style='background:#f5f5f5;'><td style='padding:8px;color:#888;'>Deposit</td><td style='padding:8px;'>$" + String.format("%.2f", deposit) + "</td></tr>" : "",
-                baseUrl, bookingId, color);
+            </div>""".formatted(color, color, title, message, shortId, vehicleName,
+                FMT.format(start), FMT.format(end), color, grandTotal, deposit, baseUrl, color);
     }
 
-    // ── Helper: Admin notification email ──────────────────────────────────
     private String adminHtml(String eventType, String customerEmail, String bookingId,
                               String vehicleName, Instant start, Instant end,
                               double grandTotal, double deposit, String status) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String shortId     = shortId(bookingId);
         String statusColor = "CONFIRMED".equals(status) ? "#2e7d32" :
                              "REJECTED".equals(status) || "CANCELLED".equals(status) ? "#d32f2f" : "#e65100";
         return """
@@ -290,24 +279,21 @@ public class BookingEmailService {
                   <tr style="background:#eee;"><td style="padding:8px;color:#888;">Customer</td><td style="padding:8px;">%s</td></tr>
                   <tr><td style="padding:8px;color:#888;">Vehicle</td><td style="padding:8px;">%s</td></tr>
                   <tr style="background:#eee;"><td style="padding:8px;color:#888;">Period</td><td style="padding:8px;">%s → %s</td></tr>
-                  %s
-                  <tr style="background:#eee;"><td style="padding:8px;color:#888;">Status</td><td style="padding:8px;font-weight:bold;color:%s;">%s</td></tr>
+                  <tr><td style="padding:8px;color:#888;">Total</td><td style="padding:8px;font-weight:bold;color:#1976d2;">$%.2f</td></tr>
+                  <tr style="background:#eee;"><td style="padding:8px;color:#888;">Deposit</td><td style="padding:8px;">$%.2f</td></tr>
+                  <tr><td style="padding:8px;color:#888;">Status</td><td style="padding:8px;font-weight:bold;color:%s;">%s</td></tr>
                 </table>
                 <div style="margin-top:16px;text-align:center;">
                   <a href="%s/admin" style="background:#1976d2;color:white;padding:10px 24px;text-decoration:none;border-radius:6px;font-weight:bold;">Open Admin Dashboard</a>
                 </div>
               </div>
-            </div>""".formatted(
-                eventType, shortId, customerEmail, vehicleName,
-                FMT.format(start), FMT.format(end),
-                grandTotal > 0 ? "<tr><td style='padding:8px;color:#888;'>Total</td><td style='padding:8px;font-weight:bold;color:#1976d2;'>$" + String.format("%.2f", grandTotal) + "</td></tr><tr style='background:#eee;'><td style='padding:8px;color:#888;'>Deposit</td><td style='padding:8px;'>$" + String.format("%.2f", deposit) + "</td></tr>" : "",
-                statusColor, status, baseUrl);
+            </div>""".formatted(eventType, shortId, customerEmail, vehicleName,
+                FMT.format(start), FMT.format(end), grandTotal, deposit, statusColor, status, baseUrl);
     }
 
-    // ── Helper: Simple admin notification ─────────────────────────────────
     private String simpleAdminHtml(String eventType, String customerEmail,
                                     String bookingId, String vehicleName, String details) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String shortId = shortId(bookingId);
         return """
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
               <div style="background:#1a1a2e;padding:20px;text-align:center;">
@@ -327,13 +313,23 @@ public class BookingEmailService {
             </div>""".formatted(eventType, shortId, customerEmail, vehicleName, details, baseUrl);
     }
 
-    // ── Shared send helper ─────────────────────────────────────────────────
-    private void sendEmail(String toEmail, String subject, String htmlContent) {
+    private void sendEmail(String toEmail, String subject, String htmlContent,
+                            String attachmentBase64, String attachmentFilename) {
         if (toEmail == null || toEmail.isBlank()) return;
         Email from      = new Email(fromEmail, "MCR Car Rental");
         Email to        = new Email(toEmail);
         Content content = new Content("text/html", htmlContent);
         Mail mail       = new Mail(from, subject, to, content);
+
+        if (attachmentBase64 != null && attachmentFilename != null) {
+            Attachments attachment = new Attachments();
+            attachment.setContent(attachmentBase64);
+            attachment.setType("text/html");
+            attachment.setFilename(attachmentFilename);
+            attachment.setDisposition("attachment");
+            mail.addAttachments(attachment);
+        }
+
         SendGrid sg     = new SendGrid(sendGridApiKey);
         Request request = new Request();
         try {
@@ -341,7 +337,8 @@ public class BookingEmailService {
             request.setEndpoint("mail/send");
             request.setBody(mail.build());
             Response response = sg.api(request);
-            System.out.println("BookingEmail [" + subject + "] status: " + response.getStatusCode());
+            System.out.println("BookingEmail [" + subject.substring(0, Math.min(50, subject.length())) +
+                               "] status: " + response.getStatusCode());
         } catch (IOException e) {
             System.err.println("Failed to send booking email: " + e.getMessage());
         }
