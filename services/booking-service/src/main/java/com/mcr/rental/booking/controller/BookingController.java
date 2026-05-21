@@ -27,11 +27,11 @@ public class BookingController {
 
     private static final double TAX_RATE = 8.25;
 
-    private final BookingRepository    repo;
-    private final VehicleClient        vehicleClient;
-    private final InsuranceService     insuranceService;
-    private final BookingEmailService  emailService;
-    private final UserClient           userClient;
+    private final BookingRepository   repo;
+    private final VehicleClient       vehicleClient;
+    private final InsuranceService    insuranceService;
+    private final BookingEmailService emailService;
+    private final UserClient          userClient;
 
     public BookingController(BookingRepository repo,
                              VehicleClient vehicleClient,
@@ -47,7 +47,6 @@ public class BookingController {
 
     // -----------------------------------------------------------------------
     // GET /api/bookings/active-vehicle-ids — PUBLIC
-    // Returns vehicle IDs currently on active trips
     // -----------------------------------------------------------------------
     @GetMapping("/active-vehicle-ids")
     public ResponseEntity<?> getActiveVehicleIds() {
@@ -64,8 +63,6 @@ public class BookingController {
 
     // -----------------------------------------------------------------------
     // GET /api/bookings/vehicle/{vehicleId}/booked-dates — PUBLIC
-    // Returns all booked date ranges for a vehicle so the calendar can
-    // disable already-booked dates
     // -----------------------------------------------------------------------
     @GetMapping("/vehicle/{vehicleId}/booked-dates")
     public ResponseEntity<?> getBookedDates(@PathVariable("vehicleId") String vehicleId) {
@@ -82,12 +79,18 @@ public class BookingController {
         return ResponseEntity.ok(bookedRanges);
     }
 
+    // -----------------------------------------------------------------------
+    // GET /api/bookings/insurance/plans
+    // -----------------------------------------------------------------------
     @GetMapping("/insurance/plans")
     public ResponseEntity<?> getInsurancePlans(@RequestParam("days") int days) {
         if (days < 1) return ResponseEntity.badRequest().body(Map.of("error", "days must be at least 1"));
         return ResponseEntity.ok(insuranceService.getAllPlans(days));
     }
 
+    // -----------------------------------------------------------------------
+    // PUT /api/bookings/{id}/insurance
+    // -----------------------------------------------------------------------
     @PutMapping("/{id}/insurance")
     public ResponseEntity<?> updateInsurance(@PathVariable("id") String id,
                                               @RequestBody Map<String, Object> body) {
@@ -129,11 +132,16 @@ public class BookingController {
         booking.setInsurance(selection);
         repo.save(booking);
         return ResponseEntity.ok(Map.of(
-            "status", "ok", "insuranceType", selection.getType(),
+            "status", "ok",
+            "insuranceType", selection.getType(),
             "checkInStatus", selection.getCheckInStatus(),
-            "insuranceCost", selection.getTotalCost(), "grandTotal", booking.getGrandTotal()));
+            "insuranceCost", selection.getTotalCost(),
+            "grandTotal",    booking.getGrandTotal()));
     }
 
+    // -----------------------------------------------------------------------
+    // POST /api/bookings — create booking
+    // -----------------------------------------------------------------------
     @PostMapping
     public ResponseEntity<?> create(@RequestBody Map<String, Object> body,
                                     @RequestHeader(value = "X-User-Id", required = false) String headerUserId) {
@@ -163,7 +171,9 @@ public class BookingController {
             .filter(b -> startDate.isBefore(b.getEndDate()) && endDate.isAfter(b.getStartDate()))
             .collect(Collectors.toList());
         if (!conflicts.isEmpty())
-            return ResponseEntity.status(409).body(Map.of("error", "Vehicle already booked for those dates", "conflictCount", conflicts.size()));
+            return ResponseEntity.status(409).body(Map.of(
+                "error", "Vehicle already booked for those dates",
+                "conflictCount", conflicts.size()));
 
         long   days = Math.max(1, Duration.between(startDate, endDate).toDays());
         double rate, basePrice;
@@ -183,17 +193,18 @@ public class BookingController {
         double deposit     = basePrice * depositMultiplierForBucket(riskBucket);
 
         Booking b = new Booking();
-        b.setUserId(userId); b.setVehicleId(vehicleId);
-        b.setStartDate(startDate); b.setEndDate(endDate);
-        b.setStatus("REQUESTED"); b.setRentalType(rentalType);
-        b.setRentalDays((int) days); b.setDailyRate(vehicle.getDailyRate().doubleValue());
-        b.setBasePrice(basePrice); b.setDiscountPercent(discountPercent);
-        b.setTotalPrice(totalPrice); b.setTaxRate(TAX_RATE);
-        b.setTaxAmount(taxAmount); b.setGrandTotal(grandTotal);
-        b.setDepositAmount(deposit); b.setMileageOption(mileageOption);
+        b.setUserId(userId);          b.setVehicleId(vehicleId);
+        b.setStartDate(startDate);    b.setEndDate(endDate);
+        b.setStatus("REQUESTED");     b.setRentalType(rentalType);
+        b.setRentalDays((int) days);  b.setDailyRate(vehicle.getDailyRate().doubleValue());
+        b.setBasePrice(basePrice);    b.setDiscountPercent(discountPercent);
+        b.setTotalPrice(totalPrice);  b.setTaxRate(TAX_RATE);
+        b.setTaxAmount(taxAmount);    b.setGrandTotal(grandTotal);
+        b.setDepositAmount(deposit);  b.setMileageOption(mileageOption);
         b.setMilesPerDay(vehicle.getMilesPerDay());
         b.setExtraMileRate(vehicle.getExtraMileRate() != null ? vehicle.getExtraMileRate().doubleValue() : null);
-        b.setRideshareBooking(rideshare); b.setRiskScore(riskScore); b.setRiskBucket(riskBucket);
+        b.setRideshareBooking(rideshare);
+        b.setRiskScore(riskScore);    b.setRiskBucket(riskBucket);
         b.setInsuranceCheckInStatus("INSURANCE_PENDING");
         repo.save(b);
 
@@ -209,6 +220,96 @@ public class BookingController {
         return ResponseEntity.ok(b);
     }
 
+    // -----------------------------------------------------------------------
+    // POST /api/bookings/{id}/approve — admin confirms + sends contract
+    // -----------------------------------------------------------------------
+    @PostMapping("/{id}/approve")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
+    public ResponseEntity<?> approve(@PathVariable("id") String id) {
+        Optional<Booking> bOpt = repo.findById(id);
+        if (bOpt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = bOpt.get();
+        if (!"REQUESTED".equals(b.getStatus()))
+            return ResponseEntity.badRequest().body(Map.of("error", "Booking is not in REQUESTED state"));
+        b.setStatus("CONFIRMED");
+        repo.save(b);
+
+        try {
+            String     userEmail   = userClient.getUserEmail(b.getUserId());
+            String     userName    = userClient.getUserName(b.getUserId());
+            String     userPhone   = userClient.getUserPhone(b.getUserId());
+            VehicleDto vehicle     = vehicleClient.getVehicleById(b.getVehicleId());
+            String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
+            int        vehicleYear = vehicle != null && vehicle.getYear() != null ? vehicle.getYear() : 0;
+
+            emailService.sendBookingConfirmed(
+                userEmail, b.getId(), vehicleName,
+                b.getStartDate(), b.getEndDate(), b.getGrandTotal(), b.getDepositAmount(),
+                userName, userPhone,
+                vehicle != null ? vehicle.getMake()  : "",
+                vehicle != null ? vehicle.getModel() : "",
+                vehicleYear, b);
+        } catch (Exception e) {
+            System.err.println("Email error on approve: " + e.getMessage());
+        }
+
+        return ResponseEntity.ok(b);
+    }
+
+    // -----------------------------------------------------------------------
+    // POST /api/bookings/{id}/reject
+    // -----------------------------------------------------------------------
+    @PostMapping("/{id}/reject")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
+    public ResponseEntity<?> reject(@PathVariable("id") String id) {
+        Optional<Booking> bOpt = repo.findById(id);
+        if (bOpt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = bOpt.get();
+        if (!"REQUESTED".equals(b.getStatus()))
+            return ResponseEntity.badRequest().body(Map.of("error", "Booking is not in REQUESTED state"));
+        b.setStatus("REJECTED");
+        repo.save(b);
+
+        try {
+            String     userEmail   = userClient.getUserEmail(b.getUserId());
+            VehicleDto vehicle     = vehicleClient.getVehicleById(b.getVehicleId());
+            String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
+            emailService.sendBookingRejected(userEmail, b.getId(), vehicleName,
+                b.getStartDate(), b.getEndDate());
+        } catch (Exception e) {
+            System.err.println("Email error on reject: " + e.getMessage());
+        }
+
+        return ResponseEntity.ok(b);
+    }
+
+    // -----------------------------------------------------------------------
+    // POST /api/bookings/{id}/cancel
+    // -----------------------------------------------------------------------
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<?> cancel(@PathVariable("id") String id) {
+        Optional<Booking> bOpt = repo.findById(id);
+        if (bOpt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = bOpt.get();
+        b.setStatus("CANCELLED");
+        repo.save(b);
+
+        try {
+            String     userEmail   = userClient.getUserEmail(b.getUserId());
+            VehicleDto vehicle     = vehicleClient.getVehicleById(b.getVehicleId());
+            String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
+            emailService.sendBookingCancelled(userEmail, b.getId(), vehicleName,
+                b.getStartDate(), b.getEndDate());
+        } catch (Exception e) {
+            System.err.println("Email error on cancel: " + e.getMessage());
+        }
+
+        return ResponseEntity.ok(b);
+    }
+
+    // -----------------------------------------------------------------------
+    // POST /api/bookings/{id}/extend — admin extends trip + sends updated contract
+    // -----------------------------------------------------------------------
     @PostMapping("/{id}/extend")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
     public ResponseEntity<?> extendBooking(@PathVariable("id") String id,
@@ -222,7 +323,8 @@ public class BookingController {
 
         String newEndStr = body.getOrDefault("newEndDate", "").toString();
         String note      = body.getOrDefault("note", "").toString();
-        if (newEndStr.isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
+        if (newEndStr.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
 
         Instant newEndDate;
         try { newEndDate = Instant.parse(newEndStr); }
@@ -250,23 +352,39 @@ public class BookingController {
             b.getInsurance().setTotalCost(Math.round(newInsuranceCost * 100.0) / 100.0);
         }
 
-        b.getExtensions().add(new BookingExtension(currentEnd, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, adminId, note));
-        b.setEndDate(newEndDate); b.setRentalDays(b.getRentalDays() + additionalDays);
+        b.getExtensions().add(new BookingExtension(
+            currentEnd, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, adminId, note));
+        b.setEndDate(newEndDate);
+        b.setRentalDays(b.getRentalDays() + additionalDays);
         b.setTotalPrice(b.getTotalPrice() + extensionCost);
         b.setTaxAmount(b.getTaxAmount() + taxAmount);
         b.setGrandTotal(b.getGrandTotal() + totalCost);
         repo.save(b);
 
         try {
-            String userEmail   = userClient.getUserEmail(b.getUserId());
-            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
-            String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
-            emailService.sendBookingExtended(userEmail, b.getId(), vehicleName, newEndDate, totalCost);
-        } catch (Exception e) { System.err.println("Email error on extend: " + e.getMessage()); }
+            String     userEmail   = userClient.getUserEmail(b.getUserId());
+            String     userName    = userClient.getUserName(b.getUserId());
+            String     userPhone   = userClient.getUserPhone(b.getUserId());
+            VehicleDto vehicle     = vehicleClient.getVehicleById(b.getVehicleId());
+            String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
+            int        vehicleYear = vehicle != null && vehicle.getYear() != null ? vehicle.getYear() : 0;
+
+            emailService.sendBookingExtended(
+                userEmail, b.getId(), vehicleName, newEndDate, totalCost,
+                userName, userPhone,
+                vehicle != null ? vehicle.getMake()  : "",
+                vehicle != null ? vehicle.getModel() : "",
+                vehicleYear, b);
+        } catch (Exception e) {
+            System.err.println("Email error on extend: " + e.getMessage());
+        }
 
         return ResponseEntity.ok(b);
     }
 
+    // -----------------------------------------------------------------------
+    // PUT /api/bookings/{id} — admin update booking fields
+    // -----------------------------------------------------------------------
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
     public ResponseEntity<?> updateBooking(@PathVariable("id") String id,
@@ -281,13 +399,32 @@ public class BookingController {
         if (body.containsKey("startDate") || body.containsKey("endDate")) {
             long d = Math.max(1, Duration.between(b.getStartDate(), b.getEndDate()).toDays());
             double base = b.getDailyRate() * d, tax = base * (TAX_RATE / 100.0);
-            b.setRentalDays((int)d); b.setBasePrice(base); b.setTaxAmount(tax);
-            b.setGrandTotal(base+tax); b.setTotalPrice(base);
+            b.setRentalDays((int) d); b.setBasePrice(base);
+            b.setTaxAmount(tax);      b.setGrandTotal(base + tax);
+            b.setTotalPrice(base);
         }
         repo.save(b);
         return ResponseEntity.ok(b);
     }
 
+    // -----------------------------------------------------------------------
+    // DELETE /api/bookings/{id} — admin only, cleanup cancelled/rejected
+    // -----------------------------------------------------------------------
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
+    public ResponseEntity<?> delete(@PathVariable("id") String id) {
+        Optional<Booking> opt = repo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+        if ("CONFIRMED".equals(b.getStatus()))
+            return ResponseEntity.badRequest().body(Map.of("error", "Cannot delete a confirmed booking. Cancel it first."));
+        repo.deleteById(id);
+        return ResponseEntity.ok(Map.of("status", "deleted"));
+    }
+
+    // -----------------------------------------------------------------------
+    // GET endpoints
+    // -----------------------------------------------------------------------
     @GetMapping
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
     public List<Booking> getAllBookings() { return repo.findAll(); }
@@ -298,7 +435,9 @@ public class BookingController {
     }
 
     @GetMapping("/user/{userId}")
-    public List<Booking> byUser(@PathVariable("userId") String userId) { return repo.findByUserId(userId); }
+    public List<Booking> byUser(@PathVariable("userId") String userId) {
+        return repo.findByUserId(userId);
+    }
 
     @GetMapping("/vehicle/{vehicleId}")
     public ResponseEntity<?> getByVehicle(@PathVariable("vehicleId") String vehicleId) {
@@ -320,64 +459,14 @@ public class BookingController {
                 .filter(b -> start.isBefore(b.getEndDate()) && end.isAfter(b.getStartDate()))
                 .count();
             return ResponseEntity.ok(Map.of("available", conflicts == 0, "conflicts", conflicts));
-        } catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format")); }
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format"));
+        }
     }
 
-    @PostMapping("/{id}/cancel")
-    public ResponseEntity<?> cancel(@PathVariable("id") String id) {
-        Optional<Booking> bOpt = repo.findById(id);
-        if (bOpt.isEmpty()) return ResponseEntity.notFound().build();
-        Booking b = bOpt.get();
-        b.setStatus("CANCELLED");
-        repo.save(b);
-        try {
-            String userEmail   = userClient.getUserEmail(b.getUserId());
-            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
-            String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
-            emailService.sendBookingCancelled(userEmail, b.getId(), vehicleName, b.getStartDate(), b.getEndDate());
-        } catch (Exception e) { System.err.println("Email error on cancel: " + e.getMessage()); }
-        return ResponseEntity.ok(b);
-    }
-
-    @PostMapping("/{id}/approve")
-    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
-    public ResponseEntity<?> approve(@PathVariable("id") String id) {
-        Optional<Booking> bOpt = repo.findById(id);
-        if (bOpt.isEmpty()) return ResponseEntity.notFound().build();
-        Booking b = bOpt.get();
-        if (!"REQUESTED".equals(b.getStatus()))
-            return ResponseEntity.badRequest().body(Map.of("error", "Booking is not in REQUESTED state"));
-        b.setStatus("CONFIRMED");
-        repo.save(b);
-        try {
-            String userEmail   = userClient.getUserEmail(b.getUserId());
-            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
-            String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
-            emailService.sendBookingConfirmed(userEmail, b.getId(), vehicleName,
-                b.getStartDate(), b.getEndDate(), b.getGrandTotal(), b.getDepositAmount());
-        } catch (Exception e) { System.err.println("Email error on approve: " + e.getMessage()); }
-        return ResponseEntity.ok(b);
-    }
-
-    @PostMapping("/{id}/reject")
-    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
-    public ResponseEntity<?> reject(@PathVariable("id") String id) {
-        Optional<Booking> bOpt = repo.findById(id);
-        if (bOpt.isEmpty()) return ResponseEntity.notFound().build();
-        Booking b = bOpt.get();
-        if (!"REQUESTED".equals(b.getStatus()))
-            return ResponseEntity.badRequest().body(Map.of("error", "Booking is not in REQUESTED state"));
-        b.setStatus("REJECTED");
-        repo.save(b);
-        try {
-            String userEmail   = userClient.getUserEmail(b.getUserId());
-            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
-            String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
-            emailService.sendBookingRejected(userEmail, b.getId(), vehicleName, b.getStartDate(), b.getEndDate());
-        } catch (Exception e) { System.err.println("Email error on reject: " + e.getMessage()); }
-        return ResponseEntity.ok(b);
-    }
-
+    // -----------------------------------------------------------------------
+    // Private helpers
+    // -----------------------------------------------------------------------
     private int calculateRiskScore(int rentalDays, String riskFlag) {
         int score = 50;
         if (rentalDays > 7)  score += 10;
@@ -385,25 +474,19 @@ public class BookingController {
         if ("HIGH".equalsIgnoreCase(riskFlag)) score += 20;
         return Math.min(score, 100);
     }
+
     private String bucketForScore(int score) {
-        if (score < 60) return "LOW"; if (score < 80) return "MEDIUM"; return "HIGH";
+        if (score < 60) return "LOW";
+        if (score < 80) return "MEDIUM";
+        return "HIGH";
     }
+
     private double depositMultiplierForBucket(String bucket) {
-        return switch (bucket) { case "LOW" -> 0.3; case "MEDIUM" -> 0.5; case "HIGH" -> 0.8; default -> 0.5; };
+        return switch (bucket) {
+            case "LOW"    -> 0.3;
+            case "MEDIUM" -> 0.5;
+            case "HIGH"   -> 0.8;
+            default       -> 0.5;
+        };
     }
-
-    // DELETE /api/bookings/{id} — admin only, for test/cancelled bookings cleanup
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
-    public ResponseEntity<?> delete(@PathVariable("id") String id) {
-        Optional<Booking> opt = repo.findById(id);
-        if (opt.isEmpty()) return ResponseEntity.notFound().build();
-        Booking b = opt.get();
-        if ("CONFIRMED".equals(b.getStatus())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Cannot delete a confirmed booking. Cancel it first."));
-        }
-        repo.deleteById(id);
-        return ResponseEntity.ok(Map.of("status", "deleted"));
-    }
-
 }
