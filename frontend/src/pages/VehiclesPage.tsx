@@ -14,7 +14,6 @@ import StarIcon          from "@mui/icons-material/Star";
 import SpeedIcon         from "@mui/icons-material/Speed";
 import LocalTaxiIcon     from "@mui/icons-material/LocalTaxi";
 import CloseIcon         from "@mui/icons-material/Close";
-import EventBusyIcon     from "@mui/icons-material/EventBusy";
 import { useAuth }       from "../auth/AuthContext";
 import { useNavigate }   from "react-router-dom";
 import dayjs             from "dayjs";
@@ -82,15 +81,16 @@ const VehiclesPage: React.FC = () => {
   };
 
   const getBlockedLabel = (reason: string) => {
-    if (reason?.startsWith("TURO_TRIP")) return "On Turo";
-    if (reason === "MAINTENANCE") return "Maintenance";
-    return "Unavailable";
+    if (reason?.startsWith("TURO_TRIP")) return "🚗 On Another Trip";
+    if (reason === "MAINTENANCE") return "🔧 In for Service";
+    if (reason === "RESERVED") return "📅 Reserved";
+    return "📅 Currently Booked";
   };
 
   const getStatus = (v: Vehicle) => {
     const block = getCurrentBlock(v.id);
     if (isOnTrip(v.id))          return { label: "On Trip",                            color: "warning" as const };
-    if (block)                   return { label: getBlockedLabel(block.reason),         color: "error"   as const };
+    if (block)                   return { label: getBlockedLabel(block.reason),         color: "default" as const };
     if (v.status === "AVAILABLE") return { label: "Available",                          color: "success" as const };
     return { label: v.status, color: "default" as const };
   };
@@ -175,14 +175,13 @@ const VehiclesPage: React.FC = () => {
                         </Box>
                       )}
                       {block && !onTrip && (
-                        <Box sx={{ position: "absolute", top: 8, left: 8,
-                          backgroundColor: "rgba(180,0,0,0.75)", borderRadius: 2, px: 1.5, py: 0.5 }}>
-                          <Stack direction="row" alignItems="center" spacing={0.5}>
-                            <EventBusyIcon sx={{ fontSize: 13, color: "white" }} />
-                            <Typography variant="caption" color="white" fontWeight={700}>
-                              {getBlockedLabel(block.reason)}
-                            </Typography>
-                          </Stack>
+                        <Box sx={{
+                          position: "absolute", top: 8, left: 8,
+                          backgroundColor: "rgba(0,0,0,0.65)", borderRadius: 2, px: 1.5, py: 0.5,
+                        }}>
+                          <Typography variant="caption" color="rgba(255,255,255,0.9)" fontWeight={700}>
+                            {getBlockedLabel(block.reason)}
+                          </Typography>
                         </Box>
                       )}
                       {v.rideshareEligible && (
@@ -240,8 +239,8 @@ const VehiclesPage: React.FC = () => {
                         )}
                       </Stack>
                       {(onTrip || block) && (
-                        <Typography variant="caption" color="info.main" display="block" mt={0.5}>
-                          📅 Book in advance for future dates — blocked dates shown in calendar
+                        <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+                          Available for future dates — select dates to see availability
                         </Typography>
                       )}
                     </CardContent>
