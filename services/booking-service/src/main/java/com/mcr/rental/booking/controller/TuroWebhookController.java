@@ -47,8 +47,6 @@ public class TuroWebhookController {
             @RequestParam(value = "to",      defaultValue = "") String to) {
 
         System.out.println("TuroWebhook received — subject: " + subject + " | from: " + from);
-        // Log full body so we can capture verification URLs and debug email parsing
-        System.out.println("TuroWebhook body: " + (text.isBlank() ? stripHtml(html) : text));
 
         // Only process emails that look like Turo trip notifications
         if (!isTuroEmail(subject, from, text)) {
