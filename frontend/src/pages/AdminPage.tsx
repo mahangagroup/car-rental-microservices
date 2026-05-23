@@ -41,7 +41,6 @@ const AdminPage: React.FC = () => {
   const isFinancial = roles?.includes("ADMIN") || roles?.includes("DELEGATE_FINANCIAL");
   const [tab, setTab] = useState(0);
   const navigate = useNavigate();
-  const navigate = useNavigate();
 
   // Tab indices:
   // ADMIN:            0-Bookings 1-TripAudits 2-Calendar 3-Users 4-VehicleMgmt
