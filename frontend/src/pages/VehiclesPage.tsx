@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import api from "../api/client";
 import BookingDialog from "../components/BookingDialog";
 import VehicleReviews from "../components/VehicleReviews";
@@ -40,6 +40,21 @@ const VehiclesPage: React.FC = () => {
   const [reviewVehicle, setReviewVehicle]       = useState<Vehicle | null>(null);
   const { accessToken } = useAuth();
   const navigate = useNavigate();
+  const [activeFilter, setActiveFilter] = useState<string>("All");
+
+  const FILTERS = [
+    { label: "All",          match: (_v: Vehicle) => true },
+    { label: "SUVs",         match: (v: Vehicle) => /suv|yukon|xt4|explorer|tahoe|suburban|traverse|pilot|cx-5|equinox|escape|cherokee|4runner|highlander|pathfinder/i.test(v.make + " " + v.model) },
+    { label: "Luxury",       match: (v: Vehicle) => /cadillac|bmw|mercedes|lexus|audi|infiniti|acura|lincoln|genesis|denali/i.test(v.make + " " + v.model) },
+    { label: "Vans",         match: (v: Vehicle) => /odyssey|sienna|caravan|transit|pacifica|van/i.test(v.make + " " + v.model) },
+    { label: "Rideshare OK", match: (v: Vehicle) => !!v.rideshareEligible },
+    { label: "Full-Size",    match: (v: Vehicle) => /yukon|tahoe|suburban|expedition|sequoia|armada|navigator/i.test(v.make + " " + v.model) },
+  ];
+
+  const filteredVehicles = useMemo(() => {
+    const f = FILTERS.find(f => f.label === activeFilter);
+    return f ? vehicles.filter(f.match) : vehicles;
+  }, [vehicles, activeFilter]);
 
   useEffect(() => {
     (async () => {
@@ -136,9 +151,34 @@ const VehiclesPage: React.FC = () => {
 
       <TuroBanner />
 
-      <Box mt={4} mb={3}>
-        <Typography variant="h5" fontWeight={600}>Available Vehicles</Typography>
-        <Box sx={{ width: 48, height: 3, backgroundColor: "primary.main", mt: 1, borderRadius: 2 }} />
+      <Box mt={4} mb={2}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.5}>
+          <Typography variant="h5" fontWeight={600}>Our Fleet</Typography>
+          <Typography variant="caption" color="text.secondary">
+            {filteredVehicles.length} vehicle{filteredVehicles.length !== 1 ? "s" : ""}
+          </Typography>
+        </Stack>
+        <Box sx={{ width: 48, height: 3, backgroundColor: "primary.main", mb: 2, borderRadius: 2 }} />
+        {/* Filter chips */}
+        <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ gap: 1 }}>
+          {FILTERS.filter(f => f.label === "All" || vehicles.some(f.match)).map(f => (
+            <Chip
+              key={f.label}
+              label={f.label}
+              onClick={() => setActiveFilter(f.label)}
+              color={activeFilter === f.label ? "primary" : "default"}
+              variant={activeFilter === f.label ? "filled" : "outlined"}
+              icon={f.label === "Rideshare OK" ? <LocalTaxiIcon sx={{ fontSize: "14px !important" }} /> : undefined}
+              sx={{
+                fontWeight: activeFilter === f.label ? 700 : 500,
+                fontSize: "0.8rem",
+                cursor: "pointer",
+                borderRadius: 2,
+                "&:hover": { backgroundColor: activeFilter === f.label ? "primary.dark" : "grey.100" }
+              }}
+            />
+          ))}
+        </Stack>
       </Box>
 
       <Grid container spacing={3}>
@@ -149,7 +189,7 @@ const VehiclesPage: React.FC = () => {
                 <Skeleton height={40} sx={{ mt: 1 }} /><Skeleton width="60%" />
               </Grid>
             ))
-          : vehicles.map(v => {
+          : filteredVehicles.map(v => {
               const statusInfo = getStatus(v);
               const onTrip     = isOnTrip(v.id);
               const block      = getCurrentBlock(v.id);
