@@ -18,7 +18,12 @@ public class SpaController {
             .GET("/", request -> ServerResponse.ok()
                 .contentType(org.springframework.http.MediaType.TEXT_HTML)
                 .bodyValue(index))
+            // Match single-level paths: /login, /admin, /vehicles etc
             .GET("/{path:[^\\.]*}", request -> ServerResponse.ok()
+                .contentType(org.springframework.http.MediaType.TEXT_HTML)
+                .bodyValue(index))
+            // Match nested paths: /admin/financials, /vehicles/123 etc
+            .GET("/{path:[^\\.]*}/**", request -> ServerResponse.ok()
                 .contentType(org.springframework.http.MediaType.TEXT_HTML)
                 .bodyValue(index))
             .build();
