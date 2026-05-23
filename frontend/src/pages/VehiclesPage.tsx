@@ -81,16 +81,19 @@ const VehiclesPage: React.FC = () => {
   };
 
   const getBlockedLabel = (reason: string) => {
-    if (reason?.startsWith("TURO_TRIP")) return "🚗 On Another Trip";
-    if (reason === "MAINTENANCE") return "🔧 In for Service";
-    if (reason === "RESERVED") return "📅 Reserved";
-    return "📅 Currently Booked";
+    if (reason === "MAINTENANCE") return "In for Service";
+    if (reason === "RESERVED")    return "Reserved";
+    return "On Trip";  // TURO_TRIP or any other block shows same as On Trip
   };
 
   const getStatus = (v: Vehicle) => {
     const block = getCurrentBlock(v.id);
     if (isOnTrip(v.id))          return { label: "On Trip",                            color: "warning" as const };
-    if (block)                   return { label: getBlockedLabel(block.reason),         color: "default" as const };
+    if (block) {
+      const label = getBlockedLabel(block.reason);
+      const color = label === "In for Service" ? "default" as const : "warning" as const;
+      return { label, color };
+    }
     if (v.status === "AVAILABLE") return { label: "Available",                          color: "success" as const };
     return { label: v.status, color: "default" as const };
   };
