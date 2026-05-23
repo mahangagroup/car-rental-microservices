@@ -26,26 +26,28 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
-                // Bookings — any authenticated user can create/view their own
-                .requestMatchers(HttpMethod.GET, "/api/bookings/active-vehicle-ids").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/bookings/vehicle/*/booked-dates").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/bookings/active-vehicle-ids").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/bookings/vehicle/*/booked-dates").permitAll()
+                // ── Public endpoints ──────────────────────────────────────
+                .requestMatchers(HttpMethod.GET,  "/api/bookings/active-vehicle-ids").permitAll()
+                .requestMatchers(HttpMethod.GET,  "/api/bookings/vehicle/*/booked-dates").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/webhooks/turo-email").permitAll()
+                .requestMatchers(HttpMethod.GET,  "/api/webhooks/turo-email").permitAll()
+
+                // ── Authenticated customer endpoints ──────────────────────
                 .requestMatchers(HttpMethod.POST, "/api/bookings").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/bookings/user/**").authenticated()
-                .requestMatchers(HttpMethod.GET, "/api/bookings/{id}").authenticated()
+                .requestMatchers(HttpMethod.GET,  "/api/bookings/user/**").authenticated()
+                .requestMatchers(HttpMethod.GET,  "/api/bookings/{id}").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/bookings/{id}/cancel").authenticated()
 
-                // Booking management — admin or delegates
-                .requestMatchers(HttpMethod.GET, "/api/bookings").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER", "DELEGATE_FINANCIAL")
+                // ── Admin/delegate endpoints ──────────────────────────────
+                .requestMatchers(HttpMethod.GET,  "/api/bookings").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER", "DELEGATE_FINANCIAL")
                 .requestMatchers(HttpMethod.POST, "/api/bookings/{id}/approve").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER", "DELEGATE_FINANCIAL")
                 .requestMatchers(HttpMethod.POST, "/api/bookings/{id}/reject").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER", "DELEGATE_FINANCIAL")
 
-                // Payments — create intent is authenticated, payouts are admin/financial only
+                // ── Payments ──────────────────────────────────────────────
                 .requestMatchers(HttpMethod.POST, "/api/payments/create-intent").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/payments/payout").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
-                .requestMatchers(HttpMethod.GET, "/api/payments/history").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
-                .requestMatchers(HttpMethod.GET, "/api/payments/balance").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
+                .requestMatchers(HttpMethod.GET,  "/api/payments/history").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
+                .requestMatchers(HttpMethod.GET,  "/api/payments/balance").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
 
                 .anyRequest().permitAll()
             )
