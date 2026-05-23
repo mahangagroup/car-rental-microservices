@@ -36,7 +36,7 @@ public class VehicleAdminController {
     // -----------------------------------------------------------------------
 
     @GetMapping("/{id}/blocked-dates")
-    @PreAuthorize("hasAuthority('ADMIN')")
+    
     public ResponseEntity<?> getBlockedDates(@PathVariable("id") String id) {
         return ResponseEntity.ok(blockedRepo.findByVehicleId(id));
     }

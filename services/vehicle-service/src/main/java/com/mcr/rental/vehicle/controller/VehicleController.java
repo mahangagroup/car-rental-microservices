@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mcr.rental.vehicle.client.ReviewClient;
 import com.mcr.rental.vehicle.dto.VehicleDto;
 import com.mcr.rental.vehicle.model.Vehicle;
-import com.mcr.rental.vehicle.model.VehicleBlockedDate;
-import com.mcr.rental.vehicle.repo.VehicleBlockedDateRepository;
 import com.mcr.rental.vehicle.repo.VehicleRepository;
 import com.mcr.rental.vehicle.service.S3ImageService;
 import org.springframework.http.MediaType;
@@ -26,18 +24,15 @@ import java.util.stream.Collectors;
 public class VehicleController {
 
     private final VehicleRepository         repo;
-    private final VehicleBlockedDateRepository blockedRepo;
     private final ReviewClient              reviewClient;
     private final ObjectMapper              objectMapper;
     private final S3ImageService            s3ImageService;
 
     public VehicleController(VehicleRepository repo,
-                              VehicleBlockedDateRepository blockedRepo,
                               ReviewClient reviewClient,
                               ObjectMapper objectMapper,
                               S3ImageService s3ImageService) {
         this.repo           = repo;
-        this.blockedRepo    = blockedRepo;
         this.reviewClient   = reviewClient;
         this.objectMapper   = objectMapper;
         this.s3ImageService = s3ImageService;
@@ -96,23 +91,6 @@ public class VehicleController {
         return repo.findById(id)
             .map(v -> ResponseEntity.ok(toDto(v, true)))
             .orElse(ResponseEntity.notFound().build());
-    }
-
-    // ── GET /api/vehicles/{id}/blocked-dates — PUBLIC ─────────────────────
-    // Returns all blocked date ranges for a vehicle including:
-    //   - Admin-blocked dates (maintenance, Turo trips, etc.)
-    // The BookingDialog and VehiclesPage use this to disable dates in calendar
-    @GetMapping("/{id}/blocked-dates")
-    public ResponseEntity<?> getBlockedDatesPublic(@PathVariable("id") String id) {
-        List<Map<String, String>> ranges = blockedRepo.findByVehicleId(id).stream()
-            .filter(b -> b.getEndDate() != null && b.getEndDate().isAfter(Instant.now()))
-            .map(b -> Map.of(
-                "startDate", b.getStartDate().toString(),
-                "endDate",   b.getEndDate().toString(),
-                "reason",    b.getReason() != null ? b.getReason() : "BLOCKED"
-            ))
-            .collect(Collectors.toList());
-        return ResponseEntity.ok(ranges);
     }
 
     // ── POST /api/vehicles — create with multipart ────────────────────────
