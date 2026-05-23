@@ -20,20 +20,10 @@ import { useNavigate }   from "react-router-dom";
 import dayjs             from "dayjs";
 
 type Vehicle = {
-  id: string;
-  make: string;
-  model: string;
-  year: number;
-  status: string;
-  dailyRate: number;
-  weeklyRate?: number;
-  monthlyRate?: number;
-  location: string;
-  averageRating?: number | null;
-  imageUrl?: string;
-  mileageType?: string;
-  milesPerDay?: number;
-  extraMileRate?: number;
+  id: string; make: string; model: string; year: number; status: string;
+  dailyRate: number; weeklyRate?: number; monthlyRate?: number;
+  location: string; averageRating?: number | null; imageUrl?: string;
+  mileageType?: string; milesPerDay?: number; extraMileRate?: number;
   rideshareEligible?: boolean;
 };
 
@@ -56,65 +46,52 @@ const VehiclesPage: React.FC = () => {
     (async () => {
       try {
         const res  = await api.get("/api/vehicles");
-        const data = res.data;
-        const list: Vehicle[] = Array.isArray(data)
-          ? data : (data.content ?? data.vehicles ?? data.data ?? []);
+        const list: Vehicle[] = Array.isArray(res.data)
+          ? res.data : (res.data.content ?? res.data.vehicles ?? res.data.data ?? []);
         setVehicles(list);
 
-        // Fetch active trip IDs (public)
+        // Active trip IDs — public
         try {
-          const bookingRes = await api.get("/api/bookings/active-vehicle-ids");
-          setActiveVehicleIds(Array.isArray(bookingRes.data) ? bookingRes.data : []);
+          const r = await api.get("/api/bookings/active-vehicle-ids");
+          setActiveVehicleIds(Array.isArray(r.data) ? r.data : []);
         } catch { /* ignore */ }
 
-        // Fetch blocked dates for each vehicle (public)
+        // Blocked dates per vehicle — public
         const blockedMap: Record<string, BlockedRange[]> = {};
         await Promise.all(list.map(async (v) => {
           try {
             const r = await api.get(`/api/vehicles/${v.id}/blocked-dates`);
-            if (Array.isArray(r.data) && r.data.length > 0) {
-              blockedMap[v.id] = r.data;
-            }
+            if (Array.isArray(r.data) && r.data.length > 0) blockedMap[v.id] = r.data;
           } catch { /* ignore */ }
         }));
         setBlockedDates(blockedMap);
-
-      } finally {
-        setLoading(false);
-      }
+      } finally { setLoading(false); }
     })();
   }, []);
 
   const isOnTrip = (vehicleId: string) => activeVehicleIds.includes(vehicleId);
 
-  // Check if vehicle has a blocked date that covers today or near future
-  const isCurrentlyBlocked = (vehicleId: string): boolean => {
+  // Only show blocked badge if blocked RIGHT NOW — but still allow future bookings
+  const getCurrentBlock = (vehicleId: string): BlockedRange | null => {
     const ranges = blockedDates[vehicleId];
-    if (!ranges || ranges.length === 0) return false;
+    if (!ranges) return null;
     const now = dayjs();
-    return ranges.some(r =>
-      dayjs(r.startDate).isBefore(now.add(1, "day")) &&
-      dayjs(r.endDate).isAfter(now)
-    );
+    return ranges.find(r =>
+      dayjs(r.startDate).isBefore(now.add(1, "day")) && dayjs(r.endDate).isAfter(now)
+    ) ?? null;
   };
 
-  const getBlockedLabel = (vehicleId: string): string | null => {
-    const ranges = blockedDates[vehicleId];
-    if (!ranges || ranges.length === 0) return null;
-    const now = dayjs();
-    const current = ranges.find(r =>
-      dayjs(r.startDate).isBefore(now.add(1, "day")) && dayjs(r.endDate).isAfter(now)
-    );
-    if (!current) return null;
-    if (current.reason?.startsWith("TURO_TRIP")) return "On Turo";
-    if (current.reason === "MAINTENANCE") return "Maintenance";
+  const getBlockedLabel = (reason: string) => {
+    if (reason?.startsWith("TURO_TRIP")) return "On Turo";
+    if (reason === "MAINTENANCE") return "Maintenance";
     return "Unavailable";
   };
 
   const getStatus = (v: Vehicle) => {
-    if (isOnTrip(v.id))           return { label: "On Trip",     color: "warning"  as const };
-    if (isCurrentlyBlocked(v.id)) return { label: getBlockedLabel(v.id) ?? "Blocked", color: "error" as const };
-    if (v.status === "AVAILABLE") return { label: "Available",   color: "success"  as const };
+    const block = getCurrentBlock(v.id);
+    if (isOnTrip(v.id))          return { label: "On Trip",                            color: "warning" as const };
+    if (block)                   return { label: getBlockedLabel(block.reason),         color: "error"   as const };
+    if (v.status === "AVAILABLE") return { label: "Available",                          color: "success" as const };
     return { label: v.status, color: "default" as const };
   };
 
@@ -122,21 +99,18 @@ const VehiclesPage: React.FC = () => {
     <>
       {/* Hero Banner */}
       <Box sx={{
-        position: "relative",
-        height: { xs: 260, md: 400 },
+        position: "relative", height: { xs: 260, md: 400 },
         backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.45), rgba(0,0,0,0.75)),
           url(https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&q=80)`,
         backgroundSize: "cover", backgroundPosition: "center",
-        display: "flex", flexDirection: "column",
-        alignItems: "center", justifyContent: "center",
+        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
         textAlign: "center", px: 2, mx: -3, mt: -4,
       }}>
         <Typography variant="h3" fontWeight={700} color="white"
           sx={{ fontSize: { xs: "2rem", md: "3rem" }, letterSpacing: 1 }}>
           Drive in Style
         </Typography>
-        <Typography variant="h6" color="rgba(255,255,255,0.85)" mt={1} fontWeight={300}
-          sx={{ fontSize: { xs: "1rem", md: "1.25rem" } }}>
+        <Typography variant="h6" color="rgba(255,255,255,0.85)" mt={1} fontWeight={300}>
           Premium vehicles for every journey
         </Typography>
         {!accessToken && (
@@ -157,10 +131,8 @@ const VehiclesPage: React.FC = () => {
         )}
       </Box>
 
-      {/* Turo Banner */}
       <TuroBanner />
 
-      {/* Vehicles heading */}
       <Box mt={4} mb={3}>
         <Typography variant="h5" fontWeight={600}>Available Vehicles</Typography>
         <Box sx={{ width: 48, height: 3, backgroundColor: "primary.main", mt: 1, borderRadius: 2 }} />
@@ -171,16 +143,15 @@ const VehiclesPage: React.FC = () => {
           ? Array.from({ length: 6 }).map((_, i) => (
               <Grid size={{ xs: 12, sm: 6, md: 4 }} key={i}>
                 <Skeleton variant="rectangular" height={200} sx={{ borderRadius: 2 }} />
-                <Skeleton height={40} sx={{ mt: 1 }} />
-                <Skeleton width="60%" />
+                <Skeleton height={40} sx={{ mt: 1 }} /><Skeleton width="60%" />
               </Grid>
             ))
           : vehicles.map(v => {
-              const statusInfo   = getStatus(v);
-              const onTrip       = isOnTrip(v.id);
-              const blocked      = isCurrentlyBlocked(v.id);
-              const blockedLabel = getBlockedLabel(v.id);
-              const canBook      = (v.status === "AVAILABLE" || onTrip) && !blocked;
+              const statusInfo = getStatus(v);
+              const onTrip     = isOnTrip(v.id);
+              const block      = getCurrentBlock(v.id);
+              // Always allow booking — blocked/on-trip dates will be grayed in calendar
+              const canBook    = v.status === "AVAILABLE" || onTrip || !!block;
 
               return (
                 <Grid size={{ xs: 12, sm: 6, md: 4 }} key={v.id}>
@@ -189,13 +160,11 @@ const VehiclesPage: React.FC = () => {
                     boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
                     transition: "transform 0.2s, box-shadow 0.2s",
                     "&:hover": { transform: "translateY(-4px)", boxShadow: "0 12px 32px rgba(0,0,0,0.15)" },
-                    opacity: blocked && !onTrip ? 0.85 : 1,
                   }}>
                     <Box sx={{ position: "relative" }}>
                       <CardMedia component="img" height="200"
-                        image={v.imageUrl || CAR_FALLBACK}
-                        alt={`${v.make} ${v.model}`}
-                        sx={{ objectFit: "cover", filter: blocked ? "grayscale(20%)" : "none" }}
+                        image={v.imageUrl || CAR_FALLBACK} alt={`${v.make} ${v.model}`}
+                        sx={{ objectFit: "cover" }}
                       />
                       {onTrip && (
                         <Box sx={{ position: "absolute", top: 8, left: 8,
@@ -205,18 +174,18 @@ const VehiclesPage: React.FC = () => {
                           </Typography>
                         </Box>
                       )}
-                      {blocked && !onTrip && (
+                      {block && !onTrip && (
                         <Box sx={{ position: "absolute", top: 8, left: 8,
                           backgroundColor: "rgba(180,0,0,0.75)", borderRadius: 2, px: 1.5, py: 0.5 }}>
                           <Stack direction="row" alignItems="center" spacing={0.5}>
                             <EventBusyIcon sx={{ fontSize: 13, color: "white" }} />
                             <Typography variant="caption" color="white" fontWeight={700}>
-                              {blockedLabel ?? "Unavailable"}
+                              {getBlockedLabel(block.reason)}
                             </Typography>
                           </Stack>
                         </Box>
                       )}
-                      {v.rideshareEligible && !blocked && (
+                      {v.rideshareEligible && (
                         <Box sx={{ position: "absolute", top: 8, right: 8,
                           backgroundColor: "primary.main", borderRadius: 2, px: 1, py: 0.25 }}>
                           <Stack direction="row" alignItems="center" spacing={0.25}>
@@ -235,7 +204,6 @@ const VehiclesPage: React.FC = () => {
                         <Chip label={statusInfo.label} size="small" color={statusInfo.color}
                           sx={{ fontSize: "0.7rem", fontWeight: 600 }} />
                       </Stack>
-
                       <Stack direction="row" alignItems="center" spacing={0.5} mt={0.5}>
                         <DirectionsCarIcon sx={{ fontSize: 16, color: "text.secondary" }} />
                         <Typography variant="body2" color="text.secondary">{v.year}</Typography>
@@ -243,7 +211,6 @@ const VehiclesPage: React.FC = () => {
                         <LocationOnIcon sx={{ fontSize: 16, color: "text.secondary" }} />
                         <Typography variant="body2" color="text.secondary">{v.location}</Typography>
                       </Stack>
-
                       <Stack direction="row" alignItems="center" spacing={0.5} mt={0.5}>
                         <SpeedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
                         <Typography variant="caption" color="text.secondary">
@@ -252,7 +219,6 @@ const VehiclesPage: React.FC = () => {
                             : v.milesPerDay ? `${v.milesPerDay} mi/day` : "Unlimited Miles"}
                         </Typography>
                       </Stack>
-
                       <Stack direction="row" alignItems="center" spacing={1} mt={0.5}>
                         <Rating value={v.averageRating ?? 0} precision={0.5} readOnly size="small" />
                         <Typography variant="body2" color="text.secondary"
@@ -261,7 +227,6 @@ const VehiclesPage: React.FC = () => {
                           {v.averageRating ? v.averageRating.toFixed(1) : "No reviews"}
                         </Typography>
                       </Stack>
-
                       <Stack direction="row" spacing={1} mt={1} flexWrap="wrap">
                         <Typography variant="h6" fontWeight={700} color="primary.main">
                           ${Number(v.dailyRate).toFixed(0)}
@@ -274,15 +239,9 @@ const VehiclesPage: React.FC = () => {
                           </Typography>
                         )}
                       </Stack>
-
-                      {onTrip && (
-                        <Typography variant="caption" color="warning.main" display="block" mt={0.5}>
-                          📅 Book in advance for future dates
-                        </Typography>
-                      )}
-                      {blocked && !onTrip && (
-                        <Typography variant="caption" color="error.main" display="block" mt={0.5}>
-                          📅 Check back later for availability
+                      {(onTrip || block) && (
+                        <Typography variant="caption" color="info.main" display="block" mt={0.5}>
+                          📅 Book in advance for future dates — blocked dates shown in calendar
                         </Typography>
                       )}
                     </CardContent>
@@ -297,13 +256,10 @@ const VehiclesPage: React.FC = () => {
                             setDialogOpen(true);
                           }}
                           sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", py: 1 }}>
-                          {blocked && !onTrip ? "Currently Unavailable" :
-                           v.status !== "AVAILABLE" && !onTrip ? "Unavailable" : "Book Now"}
+                          {v.status !== "AVAILABLE" && !onTrip && !block ? "Unavailable" : "Book Now"}
                         </Button>
                         <Button variant="text" size="small" onClick={() => navigate(`/vehicles/${v.id}`)}
-                          sx={{ textTransform: "none" }}>
-                          View Details
-                        </Button>
+                          sx={{ textTransform: "none" }}>View Details</Button>
                         <Button variant="outlined" startIcon={<StarIcon />}
                           onClick={() => setReviewVehicle(v)}
                           sx={{ borderRadius: 2, textTransform: "none", minWidth: "auto", px: 1.5 }}>
@@ -317,11 +273,9 @@ const VehiclesPage: React.FC = () => {
             })}
       </Grid>
 
-      {/* Booking Dialog */}
       {selectedVehicle && (
         <BookingDialog
-          open={dialogOpen}
-          onClose={() => setDialogOpen(false)}
+          open={dialogOpen} onClose={() => setDialogOpen(false)}
           vehicleId={selectedVehicle.id}
           vehicleName={`${selectedVehicle.make} ${selectedVehicle.model}`}
           dailyRate={Number(selectedVehicle.dailyRate)}
@@ -335,7 +289,6 @@ const VehiclesPage: React.FC = () => {
         />
       )}
 
-      {/* Reviews Dialog */}
       <Dialog open={!!reviewVehicle} onClose={() => setReviewVehicle(null)} maxWidth="sm" fullWidth>
         <DialogTitle>
           <Stack direction="row" justifyContent="space-between" alignItems="center">

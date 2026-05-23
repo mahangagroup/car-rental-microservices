@@ -504,12 +504,17 @@ const BookingDialog: React.FC<Props> = ({
   const depositAmount = userDeposit ?? 100;
   const STEPS = ["Configure", "Insurance", "Pay Deposit", "Confirmed"];
 
-  // Load booked dates when dialog opens
+  // Load booked dates when dialog opens — merge booking conflicts + admin blocked dates
   useEffect(() => {
     if (open && vehicleId) {
-      api.get(`/api/bookings/vehicle/${vehicleId}/booked-dates`)
-        .then(res => setBookedRanges(Array.isArray(res.data) ? res.data : []))
-        .catch(() => setBookedRanges([]));
+      Promise.all([
+        api.get(`/api/bookings/vehicle/${vehicleId}/booked-dates`).catch(() => ({ data: [] })),
+        api.get(`/api/vehicles/${vehicleId}/blocked-dates`).catch(() => ({ data: [] })),
+      ]).then(([bookingRes, blockedRes]) => {
+        const bookingRanges = Array.isArray(bookingRes.data) ? bookingRes.data : [];
+        const blockedRanges = Array.isArray(blockedRes.data) ? blockedRes.data : [];
+        setBookedRanges([...bookingRanges, ...blockedRanges]);
+      });
     }
   }, [open, vehicleId]);
 
