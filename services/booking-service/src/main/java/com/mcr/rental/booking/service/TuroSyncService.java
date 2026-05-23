@@ -1,15 +1,12 @@
 package com.mcr.rental.booking.service;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -21,19 +18,15 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Parses Turo booking confirmation emails and blocks dates
- * in the vehicle service via internal API call.
+ * Parses Turo booking confirmation emails and blocks vehicle dates.
  *
- * Turo email date formats observed:
- *   "May 30, 2026"
- *   "May 30, 2026 at 10:00 AM"
- *   "05/30/2026"
- *   "Thu, May 30"  (with year implied)
- *
- * Vehicle name formats:
- *   "2020 Cadillac XT4"
- *   "Cadillac XT4"
- *   "2024 GMC Yukon Denali"
+ * Turo email formats observed:
+ *   Subject: "Larry's trip with your GMC Yukon is booked!"
+ *   Dates:   "5/16/26" "5/18/26"  (M/d/yy)
+ *            "Saturday, May 16, 2026"
+ *   Vehicle: "GMC Yukon 2024" / "GMC Yukon"
+ *   Trip ID: "Reservation ID #57252980"
+ *   From:    noreply@mail.turo.com
  */
 @Service
 public class TuroSyncService {
@@ -47,48 +40,21 @@ public class TuroSyncService {
     private final WebClient webClient;
 
     public TuroSyncService(
-            @org.springframework.beans.factory.annotation.Value(
-                "${vehicle.service.url:http://vehicle-service.railway.internal:80}") String url) {
+            @Value("${vehicle.service.url:http://vehicle-service.railway.internal:80}") String url) {
         this.vehicleServiceUrl = url;
         this.webClient = WebClient.builder().baseUrl(url).build();
     }
 
-    // ── Date formatters ────────────────────────────────────────────────────
+    // ── Date formatters — ordered most specific to least ───────────────────
     private static final List<DateTimeFormatter> DATE_FORMATTERS = List.of(
-        DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH),       // May 30, 2026
-        DateTimeFormatter.ofPattern("MMM d, yyyy",  Locale.ENGLISH),       // May 30, 2026
-        DateTimeFormatter.ofPattern("MMMM dd, yyyy", Locale.ENGLISH),      // May 30, 2026
-        DateTimeFormatter.ofPattern("MM/dd/yyyy",   Locale.ENGLISH),       // 05/30/2026
-        DateTimeFormatter.ofPattern("M/d/yyyy",     Locale.ENGLISH),       // 5/30/2026
-        DateTimeFormatter.ofPattern("yyyy-MM-dd",   Locale.ENGLISH)        // 2026-05-30
-    );
-
-    // ── Vehicle name patterns ──────────────────────────────────────────────
-    // Matches "2020 Cadillac XT4", "2024 GMC Yukon Denali", "Cadillac XT4"
-    private static final Pattern VEHICLE_PATTERN = Pattern.compile(
-        "(?:20\\d{2}\\s+)?([A-Z][a-zA-Z]+(?:\\s+[A-Z][a-zA-Z0-9]+){1,4})",
-        Pattern.CASE_INSENSITIVE
-    );
-
-    // ── Date range patterns ────────────────────────────────────────────────
-    // "May 30, 2026 - Jun 2, 2026"
-    // "May 30 - Jun 2, 2026"
-    // "Pick up: May 30, 2026" / "Drop off: Jun 2, 2026"
-    private static final Pattern DATE_RANGE_PATTERN = Pattern.compile(
-        "((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s*20\\d{2})?)" +
-        "\\s*[-–—to]+\\s*" +
-        "((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s*20\\d{2})?)",
-        Pattern.CASE_INSENSITIVE
-    );
-
-    private static final Pattern PICKUP_PATTERN = Pattern.compile(
-        "(?:pick\\s*[-\\s]?up|pickup|start|from)[:\\s]+([A-Z][a-z]+\\.?\\s+\\d{1,2}(?:,?\\s*20\\d{2})?)",
-        Pattern.CASE_INSENSITIVE
-    );
-
-    private static final Pattern DROPOFF_PATTERN = Pattern.compile(
-        "(?:drop\\s*[-\\s]?off|dropoff|return|end|to)[:\\s]+([A-Z][a-z]+\\.?\\s+\\d{1,2}(?:,?\\s*20\\d{2})?)",
-        Pattern.CASE_INSENSITIVE
+        DateTimeFormatter.ofPattern("M/d/yy",     Locale.ENGLISH),   // 5/16/26  ← Turo short format
+        DateTimeFormatter.ofPattern("M/d/yyyy",   Locale.ENGLISH),   // 5/16/2026
+        DateTimeFormatter.ofPattern("MM/dd/yy",   Locale.ENGLISH),   // 05/16/26
+        DateTimeFormatter.ofPattern("MM/dd/yyyy", Locale.ENGLISH),   // 05/16/2026
+        DateTimeFormatter.ofPattern("MMMM d, yyyy", Locale.ENGLISH), // May 16, 2026
+        DateTimeFormatter.ofPattern("MMM d, yyyy",  Locale.ENGLISH), // May 16, 2026
+        DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.ENGLISH), // Saturday, May 16, 2026
+        DateTimeFormatter.ofPattern("yyyy-MM-dd",  Locale.ENGLISH)   // 2026-05-16
     );
 
     // ── TuroTripInfo ───────────────────────────────────────────────────────
@@ -100,7 +66,8 @@ public class TuroSyncService {
 
         @Override
         public String toString() {
-            return "TuroTripInfo{vehicle='" + vehicleName + "', start=" + startDate + ", end=" + endDate + "}";
+            return "TuroTripInfo{vehicle='" + vehicleName + "', start=" + startDate +
+                   ", end=" + endDate + ", tripId=" + turoTripId + "}";
         }
     }
 
@@ -109,149 +76,131 @@ public class TuroSyncService {
         String combined = subject + "\n" + body;
         TuroTripInfo info = new TuroTripInfo();
 
-        // 1. Extract vehicle name
-        info.vehicleName = extractVehicleName(combined);
+        // 1. Extract vehicle name from subject first
+        // "Larry's trip with your GMC Yukon is booked!"
+        info.vehicleName = extractVehicleFromSubject(subject);
+        if (info.vehicleName == null) {
+            info.vehicleName = extractVehicleFromBody(body);
+        }
 
-        // 2. Extract date range
+        // 2. Extract Turo reservation ID
+        // "Reservation ID #57252980"
+        Matcher tripIdMatcher = Pattern.compile(
+            "(?:reservation|trip|booking)\\s+(?:id\\s+)?#?(\\d{5,})",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(combined);
+        if (tripIdMatcher.find()) info.turoTripId = tripIdMatcher.group(1);
+
+        // 3. Extract dates — try multiple strategies
         LocalDate[] dates = extractDates(combined);
         if (dates == null || dates[0] == null || dates[1] == null) {
-            System.out.println("TuroSync: could not extract dates from email");
+            System.out.println("TuroSync: could not extract dates. Body snippet: " +
+                combined.substring(0, Math.min(500, combined.length())));
             return null;
         }
         info.startDate = dates[0];
         info.endDate   = dates[1];
 
-        // 3. Extract Turo trip ID if present
-        Pattern tripIdPattern = Pattern.compile("(?:trip|booking|reservation)\\s*#?\\s*(\\d{6,})", Pattern.CASE_INSENSITIVE);
-        Matcher tripIdMatcher = tripIdPattern.matcher(combined);
-        if (tripIdMatcher.find()) info.turoTripId = tripIdMatcher.group(1);
-
-        if (info.vehicleName == null) {
-            System.out.println("TuroSync: could not extract vehicle name, will try to match all vehicles");
-        }
-
         return info;
     }
 
-    // ── Block dates in vehicle service ─────────────────────────────────────
-    public String blockDates(TuroTripInfo trip) {
-        try {
-            // Get all vehicles
-            List<Map> vehicles = webClient.get()
-                .uri("/api/vehicles")
-                .retrieve()
-                .bodyToFlux(Map.class)
-                .collectList()
-                .block();
+    // ── Extract vehicle name ───────────────────────────────────────────────
 
-            if (vehicles == null || vehicles.isEmpty()) {
-                return "No vehicles found in system";
-            }
-
-            // Match vehicle by name
-            Map matchedVehicle = findMatchingVehicle(vehicles, trip.vehicleName);
-
-            if (matchedVehicle == null) {
-                System.out.println("TuroSync: no vehicle matched name: " + trip.vehicleName);
-                // If only one vehicle, use that
-                if (vehicles.size() == 1) {
-                    matchedVehicle = vehicles.get(0);
-                    System.out.println("TuroSync: using only vehicle in fleet: " + matchedVehicle.get("make") + " " + matchedVehicle.get("model"));
-                } else {
-                    return "Could not match vehicle: " + trip.vehicleName;
-                }
-            }
-
-            String vehicleId   = (String) matchedVehicle.get("id");
-            String vehicleName = matchedVehicle.get("make") + " " + matchedVehicle.get("model");
-
-            // Convert LocalDate to Instant (start of day UTC)
-            ZoneId ct        = ZoneId.of("America/Chicago");
-            String startIso  = trip.startDate.atStartOfDay(ct).toInstant().toString();
-            String endIso    = trip.endDate.plusDays(1).atStartOfDay(ct).toInstant().toString();
-
-            // Block dates via vehicle service
-            Map<String, String> blockBody = new HashMap<>();
-            blockBody.put("startDate", startIso);
-            blockBody.put("endDate",   endIso);
-            blockBody.put("reason",    "TURO_TRIP");
-
-            Map result = webClient.post()
-                .uri("/api/admin/vehicles/" + vehicleId + "/blocked-dates")
-                .header("X-User-Id", turoSyncAdminId)
-                .header("X-User-Role", "ADMIN")
-                .contentType(MediaType.APPLICATION_JSON)
-                .bodyValue(blockBody)
-                .retrieve()
-                .bodyToMono(Map.class)
-                .block();
-
-            String msg = "Blocked " + vehicleName + " from " + trip.startDate + " to " + trip.endDate +
-                         (trip.turoTripId != null ? " (Turo #" + trip.turoTripId + ")" : "");
-            System.out.println("TuroSync: " + msg);
-            return msg;
-
-        } catch (Exception e) {
-            System.err.println("TuroSync blockDates error: " + e.getMessage());
-            throw e;
-        }
+    private String extractVehicleFromSubject(String subject) {
+        if (subject == null) return null;
+        // "Larry's trip with your GMC Yukon is booked!"
+        // "Your Cadillac XT4 trip is confirmed"
+        Matcher m = Pattern.compile(
+            "(?:with your|your)\\s+([A-Z][a-zA-Z]+(?:\\s+[A-Z][a-zA-Z0-9]+){0,3})(?:\\s+is|\\s+trip|\\s+at|$)",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(subject);
+        if (m.find()) return m.group(1).trim();
+        return null;
     }
 
-    // ── Helpers ────────────────────────────────────────────────────────────
+    private String extractVehicleFromBody(String body) {
+        if (body == null) return null;
 
-    private String extractVehicleName(String text) {
-        // Known vehicles in fleet — check for direct mentions first
+        // Known vehicles in fleet
         String[] knownVehicles = {
-            "Cadillac XT4", "GMC Yukon Denali", "Honda Odyssey",
-            "Yukon Denali", "XT4", "Odyssey"
+            "Cadillac XT4", "GMC Yukon Denali", "GMC Yukon",
+            "Honda Odyssey", "Yukon Denali", "Yukon", "XT4", "Odyssey"
         };
-        String textLower = text.toLowerCase();
+        String bodyLower = body.toLowerCase();
         for (String v : knownVehicles) {
-            if (textLower.contains(v.toLowerCase())) return v;
+            if (bodyLower.contains(v.toLowerCase())) return v;
         }
 
-        // Try regex pattern for "Year Make Model"
+        // Try "Year Make Model" pattern
         Matcher m = Pattern.compile(
-            "20\\d{2}\\s+([A-Z][a-zA-Z]+(?:\\s+[A-Z][a-zA-Z0-9]+){1,3})",
+            "([A-Z][a-zA-Z]+\\s+[A-Z][a-zA-Z0-9]+(?:\\s+[A-Z][a-zA-Z0-9]+)?)\\s+20\\d{2}",
             Pattern.CASE_INSENSITIVE
-        ).matcher(text);
-        if (m.find()) return m.group(0).trim();
+        ).matcher(body);
+        if (m.find()) return m.group(1).trim();
 
         return null;
     }
 
+    // ── Extract dates ──────────────────────────────────────────────────────
+
     private LocalDate[] extractDates(String text) {
         LocalDate[] result = new LocalDate[2];
 
-        // Try date range pattern first: "May 30, 2026 - Jun 2, 2026"
-        Matcher rangeMatcher = DATE_RANGE_PATTERN.matcher(text);
-        if (rangeMatcher.find()) {
-            result[0] = parseDate(rangeMatcher.group(1));
-            result[1] = parseDate(rangeMatcher.group(2));
+        // Strategy 1: "Trip start" / "Trip end" labels (Turo email format)
+        // "Trip start 5/16/26" "Trip end 5/18/26"
+        Matcher startMatcher = Pattern.compile(
+            "(?:trip\\s+start|start\\s+date|pick\\s*up|pickup|from)[:\\s]+([\\d/,\\w\\s]+?)(?:\\n|\\r|\\t|\\d{1,2}:\\d{2}|$)",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(text);
+        Matcher endMatcher = Pattern.compile(
+            "(?:trip\\s+end|end\\s+date|drop\\s*off|dropoff|return|to)[:\\s]+([\\d/,\\w\\s]+?)(?:\\n|\\r|\\t|\\d{1,2}:\\d{2}|$)",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(text);
+
+        if (startMatcher.find()) result[0] = parseDate(startMatcher.group(1).trim());
+        if (endMatcher.find())   result[1] = parseDate(endMatcher.group(1).trim());
+        if (result[0] != null && result[1] != null) return result;
+
+        // Strategy 2: "booked from DATE to DATE"
+        // "booked from Saturday, May 16, 2026, 10:00 AM to Monday, May 18, 2026"
+        Matcher fromToMatcher = Pattern.compile(
+            "(?:booked from|from)\\s+([\\w,\\s]+?\\d{4}).*?(?:to)\\s+([\\w,\\s]+?\\d{4})",
+            Pattern.CASE_INSENSITIVE
+        ).matcher(text);
+        if (fromToMatcher.find()) {
+            result[0] = parseDate(fromToMatcher.group(1).trim());
+            result[1] = parseDate(fromToMatcher.group(2).trim());
             if (result[0] != null && result[1] != null) return result;
         }
 
-        // Try pickup/dropoff patterns
-        Matcher pickupMatcher  = PICKUP_PATTERN.matcher(text);
-        Matcher dropoffMatcher = DROPOFF_PATTERN.matcher(text);
-        if (pickupMatcher.find())  result[0] = parseDate(pickupMatcher.group(1));
-        if (dropoffMatcher.find()) result[1] = parseDate(dropoffMatcher.group(1));
-        if (result[0] != null && result[1] != null) return result;
+        // Strategy 3: Find all short dates M/d/yy or M/d/yyyy
+        Pattern shortDate = Pattern.compile("\\b(\\d{1,2}/\\d{1,2}/\\d{2,4})\\b");
+        Matcher shortMatcher = shortDate.matcher(text);
+        List<LocalDate> shortDates = new ArrayList<>();
+        while (shortMatcher.find()) {
+            LocalDate d = parseDate(shortMatcher.group(1));
+            if (d != null && !shortDates.contains(d)) shortDates.add(d);
+        }
+        if (shortDates.size() >= 2) {
+            result[0] = shortDates.get(0);
+            result[1] = shortDates.get(shortDates.size() - 1);
+            return result;
+        }
 
-        // Try to find any two dates in sequence
-        Pattern anyDate = Pattern.compile(
+        // Strategy 4: Find any two long-form dates
+        Pattern longDate = Pattern.compile(
             "((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?\\s+\\d{1,2}(?:,?\\s*20\\d{2})?)",
             Pattern.CASE_INSENSITIVE
         );
-        Matcher dateMatcher = anyDate.matcher(text);
-        List<LocalDate> found = new ArrayList<>();
-        while (dateMatcher.find() && found.size() < 4) {
-            LocalDate d = parseDate(dateMatcher.group(1));
-            if (d != null && !found.contains(d)) found.add(d);
+        Matcher longMatcher = longDate.matcher(text);
+        List<LocalDate> longDates = new ArrayList<>();
+        while (longMatcher.find()) {
+            LocalDate d = parseDate(longMatcher.group(1));
+            if (d != null && !longDates.contains(d)) longDates.add(d);
         }
-        if (found.size() >= 2) {
-            result[0] = found.get(0);
-            result[1] = found.get(found.size() - 1);
+        if (longDates.size() >= 2) {
+            result[0] = longDates.get(0);
+            result[1] = longDates.get(longDates.size() - 1);
             return result;
         }
 
@@ -260,13 +209,20 @@ public class TuroSyncService {
 
     private LocalDate parseDate(String dateStr) {
         if (dateStr == null || dateStr.isBlank()) return null;
-        // Clean up the string
         dateStr = dateStr.trim()
             .replaceAll(",\\s*", ", ")
-            .replaceAll("\\s+", " ");
+            .replaceAll("\\s+", " ")
+            .replaceAll("(\\d)(st|nd|rd|th)", "$1");
 
-        // If year is missing, append current year
-        if (!dateStr.matches(".*20\\d{2}.*")) {
+        // Remove day-of-week prefix "Saturday, " → ""
+        dateStr = dateStr.replaceAll("^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\\.?,?\\s*", "");
+
+        // Remove time suffix " 10:00 AM" → ""
+        dateStr = dateStr.replaceAll("\\s+\\d{1,2}:\\d{2}.*$", "").trim();
+
+        // If 2-digit year like 5/16/26 → handled by M/d/yy formatter
+        // If year missing, append current year
+        if (!dateStr.matches(".*\\d{2,4}$")) {
             dateStr = dateStr + ", " + java.time.Year.now().getValue();
         }
 
@@ -275,21 +231,79 @@ public class TuroSyncService {
                 return LocalDate.parse(dateStr, fmt);
             } catch (DateTimeParseException ignored) {}
         }
-        System.out.println("TuroSync: could not parse date: " + dateStr);
+        System.out.println("TuroSync: could not parse date string: '" + dateStr + "'");
         return null;
     }
 
+    // ── Block dates in vehicle service ─────────────────────────────────────
+    public String blockDates(TuroTripInfo trip) {
+        try {
+            List<Map> vehicles = webClient.get()
+                .uri("/api/vehicles")
+                .retrieve()
+                .bodyToFlux(Map.class)
+                .collectList()
+                .block();
+
+            if (vehicles == null || vehicles.isEmpty())
+                return "No vehicles found in system";
+
+            Map matchedVehicle = findMatchingVehicle(vehicles, trip.vehicleName);
+
+            if (matchedVehicle == null) {
+                System.out.println("TuroSync: no vehicle matched '" + trip.vehicleName + "'");
+                if (vehicles.size() == 1) {
+                    matchedVehicle = vehicles.get(0);
+                } else {
+                    return "Could not match vehicle: " + trip.vehicleName;
+                }
+            }
+
+            String vehicleId   = (String) matchedVehicle.get("id");
+            String vehicleName = matchedVehicle.get("make") + " " + matchedVehicle.get("model");
+
+            ZoneId ct       = ZoneId.of("America/Chicago");
+            String startIso = trip.startDate.atStartOfDay(ct).toInstant().toString();
+            String endIso   = trip.endDate.plusDays(1).atStartOfDay(ct).toInstant().toString();
+
+            Map<String, String> blockBody = new HashMap<>();
+            blockBody.put("startDate", startIso);
+            blockBody.put("endDate",   endIso);
+            blockBody.put("reason",    "TURO_TRIP" + (trip.turoTripId != null ? "_" + trip.turoTripId : ""));
+
+            webClient.post()
+                .uri("/api/admin/vehicles/" + vehicleId + "/blocked-dates")
+                .header("X-User-Id",   turoSyncAdminId)
+                .header("X-User-Role", "ADMIN")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(blockBody)
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block();
+
+            String msg = "Blocked " + vehicleName + " from " + trip.startDate + " to " + trip.endDate +
+                         (trip.turoTripId != null ? " (Turo Reservation #" + trip.turoTripId + ")" : "");
+            System.out.println("TuroSync SUCCESS: " + msg);
+            return msg;
+
+        } catch (Exception e) {
+            System.err.println("TuroSync blockDates error: " + e.getMessage());
+            throw e;
+        }
+    }
+
+    // ── Match vehicle ──────────────────────────────────────────────────────
     private Map findMatchingVehicle(List<Map> vehicles, String vehicleName) {
         if (vehicleName == null) return null;
         String nameLower = vehicleName.toLowerCase();
 
-        // Exact match first
+        // Exact match
         for (Map v : vehicles) {
-            String fullName = (v.get("make") + " " + v.get("model")).toLowerCase();
-            if (nameLower.contains(fullName) || fullName.contains(nameLower)) return v;
+            String full = (v.get("make") + " " + v.get("model")).toLowerCase();
+            if (nameLower.contains(full) || full.contains(nameLower)) return v;
         }
 
-        // Partial match — check if any word matches
+        // Word match
         String[] words = nameLower.split("\\s+");
         for (Map v : vehicles) {
             String make  = ((String) v.getOrDefault("make",  "")).toLowerCase();
@@ -298,7 +312,6 @@ public class TuroSyncService {
                 if (word.length() > 2 && (make.contains(word) || model.contains(word))) return v;
             }
         }
-
         return null;
     }
 }
