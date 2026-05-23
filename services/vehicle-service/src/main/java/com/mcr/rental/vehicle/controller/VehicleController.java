@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mcr.rental.vehicle.client.ReviewClient;
 import com.mcr.rental.vehicle.dto.VehicleDto;
 import com.mcr.rental.vehicle.model.Vehicle;
+import com.mcr.rental.vehicle.model.VehicleBlockedDate;
+import com.mcr.rental.vehicle.repo.VehicleBlockedDateRepository;
 import com.mcr.rental.vehicle.repo.VehicleRepository;
 import com.mcr.rental.vehicle.service.S3ImageService;
 import org.springframework.http.MediaType;
@@ -12,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,14 +25,19 @@ import java.util.stream.Collectors;
 @RequestMapping("/api/vehicles")
 public class VehicleController {
 
-    private final VehicleRepository repo;
-    private final ReviewClient      reviewClient;
-    private final ObjectMapper      objectMapper;
-    private final S3ImageService    s3ImageService;
+    private final VehicleRepository         repo;
+    private final VehicleBlockedDateRepository blockedRepo;
+    private final ReviewClient              reviewClient;
+    private final ObjectMapper              objectMapper;
+    private final S3ImageService            s3ImageService;
 
-    public VehicleController(VehicleRepository repo, ReviewClient reviewClient,
-                              ObjectMapper objectMapper, S3ImageService s3ImageService) {
+    public VehicleController(VehicleRepository repo,
+                              VehicleBlockedDateRepository blockedRepo,
+                              ReviewClient reviewClient,
+                              ObjectMapper objectMapper,
+                              S3ImageService s3ImageService) {
         this.repo           = repo;
+        this.blockedRepo    = blockedRepo;
         this.reviewClient   = reviewClient;
         this.objectMapper   = objectMapper;
         this.s3ImageService = s3ImageService;
@@ -74,6 +82,7 @@ public class VehicleController {
         return dto;
     }
 
+    // ── GET /api/vehicles — public list ───────────────────────────────────
     @GetMapping
     public List<VehicleDto> list() {
         return repo.findAll().stream()
@@ -81,6 +90,7 @@ public class VehicleController {
             .collect(Collectors.toList());
     }
 
+    // ── GET /api/vehicles/{id} — public ───────────────────────────────────
     @GetMapping("/{id}")
     public ResponseEntity<VehicleDto> get(@PathVariable("id") String id) {
         return repo.findById(id)
@@ -88,39 +98,47 @@ public class VehicleController {
             .orElse(ResponseEntity.notFound().build());
     }
 
-    // POST — create with multipart (main image + extra images)
+    // ── GET /api/vehicles/{id}/blocked-dates — PUBLIC ─────────────────────
+    // Returns all blocked date ranges for a vehicle including:
+    //   - Admin-blocked dates (maintenance, Turo trips, etc.)
+    // The BookingDialog and VehiclesPage use this to disable dates in calendar
+    @GetMapping("/{id}/blocked-dates")
+    public ResponseEntity<?> getBlockedDatesPublic(@PathVariable("id") String id) {
+        List<Map<String, String>> ranges = blockedRepo.findByVehicleId(id).stream()
+            .filter(b -> b.getEndDate() != null && b.getEndDate().isAfter(Instant.now()))
+            .map(b -> Map.of(
+                "startDate", b.getStartDate().toString(),
+                "endDate",   b.getEndDate().toString(),
+                "reason",    b.getReason() != null ? b.getReason() : "BLOCKED"
+            ))
+            .collect(Collectors.toList());
+        return ResponseEntity.ok(ranges);
+    }
+
+    // ── POST /api/vehicles — create with multipart ────────────────────────
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> create(
             @RequestPart("data") String dataJson,
             @RequestPart(value = "mainImage", required = false) MultipartFile mainImage,
-            @RequestPart(value = "images", required = false) List<MultipartFile> images) {
+            @RequestPart(value = "images",    required = false) List<MultipartFile> images) {
         try {
             Vehicle v = objectMapper.readValue(dataJson, Vehicle.class);
             if (v.getStatus() == null) v.setStatus("AVAILABLE");
-
-            // Upload main image
-            if (mainImage != null && !mainImage.isEmpty()) {
+            if (mainImage != null && !mainImage.isEmpty())
                 v.setImageUrl(s3ImageService.uploadImage(mainImage));
-            }
-
-            // Upload extra images
             if (images != null && !images.isEmpty()) {
                 List<String> urls = new ArrayList<>();
-                for (MultipartFile f : images) {
-                    if (!f.isEmpty()) urls.add(s3ImageService.uploadImage(f));
-                }
+                for (MultipartFile f : images) if (!f.isEmpty()) urls.add(s3ImageService.uploadImage(f));
                 v.setPhotoUrls(urls);
             }
-
-            Vehicle saved = repo.save(v);
-            return ResponseEntity.ok(toDto(saved, false));
+            return ResponseEntity.ok(toDto(repo.save(v), false));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", "Failed to create vehicle: " + e.getMessage()));
         }
     }
 
-    // POST — JSON fallback
+    // ── POST /api/vehicles — JSON fallback ────────────────────────────────
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> createJson(@RequestBody Vehicle v) {
@@ -128,39 +146,33 @@ public class VehicleController {
         return ResponseEntity.ok(toDto(repo.save(v), false));
     }
 
-    // PUT — full update with optional new images
+    // ── PUT /api/vehicles/{id} — update ───────────────────────────────────
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> update(
             @PathVariable("id") String id,
             @RequestPart("data") String dataJson,
             @RequestPart(value = "mainImage", required = false) MultipartFile mainImage,
-            @RequestPart(value = "images", required = false) List<MultipartFile> images) {
+            @RequestPart(value = "images",    required = false) List<MultipartFile> images) {
         try {
             Optional<Vehicle> opt = repo.findById(id);
             if (opt.isEmpty()) return ResponseEntity.notFound().build();
-
-            Vehicle updated = objectMapper.readValue(dataJson, Vehicle.class);
+            Vehicle updated  = objectMapper.readValue(dataJson, Vehicle.class);
             Vehicle existing = opt.get();
 
-            // Preserve existing images if no new ones uploaded
-            if (mainImage != null && !mainImage.isEmpty()) {
+            if (mainImage != null && !mainImage.isEmpty())
                 existing.setImageUrl(s3ImageService.uploadImage(mainImage));
-            } else if (updated.getImageUrl() != null) {
+            else if (updated.getImageUrl() != null)
                 existing.setImageUrl(updated.getImageUrl());
-            }
 
             if (images != null && !images.isEmpty()) {
                 List<String> urls = new ArrayList<>();
-                for (MultipartFile f : images) {
-                    if (!f.isEmpty()) urls.add(s3ImageService.uploadImage(f));
-                }
+                for (MultipartFile f : images) if (!f.isEmpty()) urls.add(s3ImageService.uploadImage(f));
                 existing.setPhotoUrls(urls);
             } else if (updated.getPhotoUrls() != null) {
                 existing.setPhotoUrls(updated.getPhotoUrls());
             }
 
-            // Update all fields
             existing.setMake(updated.getMake());
             existing.setModel(updated.getModel());
             existing.setYear(updated.getYear());
@@ -196,7 +208,7 @@ public class VehicleController {
         }
     }
 
-    // DELETE
+    // ── DELETE /api/vehicles/{id} ─────────────────────────────────────────
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> delete(@PathVariable("id") String id) {
