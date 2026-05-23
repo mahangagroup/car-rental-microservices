@@ -27,6 +27,13 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: webhooks
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/webhooks/**
+          filters:
+            - PreserveHostHeader
+
         - id: payments
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
