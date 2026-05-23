@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Box, Tabs, Tab, Typography } from "@mui/material";
+import { Box, Tabs, Tab, Typography, Stack, Button } from "@mui/material";
 import BookOnlineIcon        from "@mui/icons-material/BookOnline";
 import CalendarMonthIcon     from "@mui/icons-material/CalendarMonth";
 import DirectionsCarIcon     from "@mui/icons-material/DirectionsCar";
@@ -23,6 +23,9 @@ import AdminTripAudit        from "../components/AdminTripAudit";
 import AdminPromoCodes       from "../components/AdminPromoCodes";
 import AdminFinancials       from "../components/AdminFinancials";
 import { useAuth }           from "../auth/AuthContext";
+import { useNavigate }       from "react-router-dom";
+import { useNavigate }       from "react-router-dom";
+import { useNavigate }       from "react-router-dom";
 
 const TabPanel: React.FC<{ children?: React.ReactNode; index: number; value: number }> = ({
   children, value, index
@@ -37,6 +40,8 @@ const AdminPage: React.FC = () => {
   const isAdmin     = roles?.includes("ADMIN");
   const isFinancial = roles?.includes("ADMIN") || roles?.includes("DELEGATE_FINANCIAL");
   const [tab, setTab] = useState(0);
+  const navigate = useNavigate();
+  const navigate = useNavigate();
 
   // Tab indices:
   // ADMIN:            0-Bookings 1-TripAudits 2-Calendar 3-Users 4-VehicleMgmt
@@ -46,9 +51,18 @@ const AdminPage: React.FC = () => {
   return (
     <Box sx={{ px: { xs: 2, md: 3 }, py: 3, maxWidth: 1200, mx: "auto" }}>
       <Typography variant="h5" fontWeight={700} mb={0.5}>Admin Dashboard</Typography>
-      <Typography variant="body2" color="text.secondary" mb={3}>
-        Manage vehicles, users, bookings, trips, delegates and payments.
-      </Typography>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+        <Typography variant="body2" color="text.secondary">
+          Manage vehicles, users, bookings, trips, delegates and payments.
+        </Typography>
+        {isFinancial && (
+          <Button variant="outlined" size="small" startIcon={<BarChartIcon />}
+            onClick={() => navigate("/admin/financials")}
+            sx={{ textTransform: "none" }}>
+            Financial Dashboard
+          </Button>
+        )}
+      </Stack>
 
       <Box sx={{ borderBottom: 1, borderColor: "divider", overflowX: "auto" }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable"

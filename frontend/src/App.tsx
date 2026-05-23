@@ -9,6 +9,7 @@ import RegisterPage from "./pages/RegisterPage";
 import VehiclesPage from "./pages/VehiclesPage";
 import VehicleDetailPage from "./pages/VehicleDetailPage";
 import AdminPage from "./pages/AdminPage";
+import AdminFinancials from "./components/AdminFinancials";
 import ProfilePage from "./pages/ProfilePage";
 import AcceptInvitePage from "./pages/AcceptInvitePage";
 import PrivacyPolicyPage from "./pages/PrivacyPolicyPage";
@@ -41,6 +42,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/privacy-policy"                element={<PrivacyPolicyPage />} />
         <Route path="/terms"                         element={<TermsPage />} />
         <Route path="/admin"                         element={<AdminRoute><AdminPage /></AdminRoute>} />
+        <Route path="/admin/financials"              element={<AdminRoute><AdminFinancials /></AdminRoute>} />
         <Route path="*"                              element={<Navigate to="/" />} />
       </Routes>
     </MainLayout>
