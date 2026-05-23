@@ -24,8 +24,6 @@ import AdminPromoCodes       from "../components/AdminPromoCodes";
 import AdminFinancials       from "../components/AdminFinancials";
 import { useAuth }           from "../auth/AuthContext";
 import { useNavigate }       from "react-router-dom";
-import { useNavigate }       from "react-router-dom";
-import { useNavigate }       from "react-router-dom";
 
 const TabPanel: React.FC<{ children?: React.ReactNode; index: number; value: number }> = ({
   children, value, index
