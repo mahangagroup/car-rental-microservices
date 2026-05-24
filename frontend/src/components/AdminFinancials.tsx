@@ -154,7 +154,7 @@ const AdminFinancials: React.FC = () => {
     const revenue    = vBookings.reduce((sum, b) => sum + b.grandTotal, 0);
     const totalDays  = vBookings.reduce((sum, b) => sum + b.rentalDays, 0);
     const daysInYear = selectedYear === new Date().getFullYear()
-      ? dayjs().dayOfYear() : 365;
+      ? dayjs().diff(dayjs().startOf('year'), 'day') + 1 : 365;
     const utilization  = Math.min(100, (totalDays / daysInYear) * 100);
     const annualCost   = totalMonthlyCost(v.id) * 12;
     const profit       = revenue - annualCost;
