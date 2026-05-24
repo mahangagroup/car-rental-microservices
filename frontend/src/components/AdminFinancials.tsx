@@ -34,6 +34,16 @@ type Vehicle = {
   monthlyCost?: number; // car payment + insurance + misc
 };
 
+type TuroTrip = {
+  reservationId: string;
+  vehicleName: string;
+  tripStart: string;
+  tripEnd: string;
+  status: string;
+  totalEarnings: number;
+  tripDays: number;
+};
+
 type VehicleCost = {
   vehicleId: string;
   monthlyPayment: number;   // car loan payment
@@ -86,7 +96,9 @@ const AdminFinancials: React.FC = () => {
   const [error, setError]         = useState<string | null>(null);
   const [tab, setTab]             = useState(0);
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [editCosts, setEditCosts] = useState(false);
+  const [editCosts, setEditCosts]   = useState(false);
+  const [turoData, setTuroData]     = useState<TuroTrip[]>([]);
+  const [turoFileName, setTuroFileName] = useState<string>("");
   const [draftCosts, setDraftCosts] = useState<Record<string, VehicleCost>>({});
 
   const years = Array.from({ length: 3 }, (_, i) => new Date().getFullYear() - i);
@@ -182,7 +194,89 @@ const AdminFinancials: React.FC = () => {
   const revTrend = lastMonthRev > 0 ? ((thisMonthRev - lastMonthRev) / lastMonthRev) * 100 : 0;
 
   // P&L Statement generator
-  const downloadExcel = () => {
+  const parseTuroCSV = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const text = e.target?.result as string;
+      const lines = text.split("\n").filter(l => l.trim());
+      const headers = lines[0].split(",").map(h => h.replace(/"/g, "").trim());
+
+      const getCol = (row: string[], name: string) => {
+        const idx = headers.indexOf(name);
+        return idx >= 0 ? row[idx]?.replace(/"/g, "").trim() : "";
+      };
+
+      const parseAmount = (s: string) =>
+        parseFloat(s.replace(/[$,\s-]/g, "").replace("- ", "-")) || 0;
+
+      const trips: TuroTrip[] = [];
+      for (let i = 1; i < lines.length; i++) {
+        // Handle CSV with quoted fields containing commas
+        const row: string[] = [];
+        let current = "";
+        let inQuotes = false;
+        for (const ch of lines[i]) {
+          if (ch === '"') { inQuotes = !inQuotes; }
+          else if (ch === "," && !inQuotes) { row.push(current); current = ""; }
+          else { current += ch; }
+        }
+        row.push(current);
+
+        const status = getCol(row, "Trip status");
+        if (!["Completed", "In-progress", "Booked"].includes(status)) continue;
+
+        const earnings = parseAmount(getCol(row, "Total earnings"));
+        trips.push({
+          reservationId: getCol(row, "Reservation ID"),
+          vehicleName:   getCol(row, "Vehicle name"),
+          tripStart:     getCol(row, "Trip start"),
+          tripEnd:       getCol(row, "Trip end"),
+          status,
+          totalEarnings: earnings,
+          tripDays:      parseInt(getCol(row, "Trip days")) || 1,
+        });
+      }
+      setTuroData(trips);
+      setTuroFileName(file.name);
+    };
+    reader.readAsText(file);
+  };
+
+  const turoVehicleStats = useMemo(() => {
+    if (!turoData.length) return [];
+    const map: Record<string, { name: string; revenue: number; trips: number; days: number }> = {};
+    turoData.forEach(t => {
+      if (!map[t.vehicleName]) map[t.vehicleName] = { name: t.vehicleName, revenue: 0, trips: 0, days: 0 };
+      map[t.vehicleName].revenue += t.totalEarnings;
+      map[t.vehicleName].trips   += 1;
+      map[t.vehicleName].days    += t.tripDays;
+    });
+    return Object.values(map).sort((a, b) => b.revenue - a.revenue);
+  }, [turoData]);
+
+  const turoMonthlyData = useMemo(() => MONTHS.map((month, mi) => {
+    const mTrips = turoData.filter(t => {
+      const d = new Date(t.tripStart);
+      return d.getMonth() === mi && d.getFullYear() === selectedYear;
+    });
+    return {
+      month,
+      revenue: mTrips.reduce((s, t) => s + t.totalEarnings, 0),
+      trips:   mTrips.length,
+    };
+  }), [turoData, selectedYear]);
+
+  const totalTuroRevenue = useMemo(() =>
+    turoData.filter(t => {
+      const d = new Date(t.tripStart);
+      return d.getFullYear() === selectedYear;
+    }).reduce((s, t) => s + t.totalEarnings, 0),
+  [turoData, selectedYear]);
+
+  const combinedRevenue = totalRevenue + totalTuroRevenue;
+  const combinedProfit  = combinedRevenue - totalCosts;
+
+    const downloadExcel = () => {
     const wb = XLSX.utils.book_new();
 
     // ── Sheet 1: P&L Summary ──
@@ -430,11 +524,19 @@ const AdminFinancials: React.FC = () => {
       {/* KPI Cards */}
       <Grid container spacing={2} mb={3}>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard title={`${selectedYear} Revenue`} value={fmt(totalRevenue)}
+          <StatCard title={`MCR Revenue ${selectedYear}`} value={fmt(totalRevenue)}
             sub={`${yearBookings.length} bookings`}
             color="primary.main" trend={revTrend}
             icon={<AttachMoneyIcon sx={{ color: "primary.main" }} />} />
         </Grid>
+        {totalTuroRevenue > 0 && (
+          <Grid item xs={12} sm={6} md={3}>
+            <StatCard title={`Turo Revenue ${selectedYear}`} value={fmt(totalTuroRevenue)}
+              sub={`${turoData.filter(t => new Date(t.tripStart).getFullYear() === selectedYear).length} trips`}
+              color="#00c1ff"
+              icon={<DirectionsCarIcon sx={{ color: "#00c1ff" }} />} />
+          </Grid>
+        )}
         <Grid item xs={12} sm={6} md={3}>
           <StatCard title={`${selectedYear} Expenses`} value={fmt(totalCosts)}
             sub="Vehicle costs (annual)"
@@ -442,9 +544,9 @@ const AdminFinancials: React.FC = () => {
             icon={<TrendingDownIcon sx={{ color: "error.main" }} />} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
-          <StatCard title="Net Profit / Loss" value={fmt(Math.abs(totalProfit))}
+          <StatCard title={totalTuroRevenue > 0 ? "Combined Net Profit/Loss" : "Net Profit / Loss"} value={fmt(Math.abs(totalTuroRevenue > 0 ? combinedProfit : totalProfit))}
             sub={totalProfit >= 0 ? "Net Profit" : "Net Loss"}
-            color={totalProfit >= 0 ? "success.main" : "error.main"}
+            color={(totalTuroRevenue > 0 ? combinedProfit : totalProfit) >= 0 ? "success.main" : "error.main"}
             icon={<TrendingUpIcon sx={{ color: totalProfit >= 0 ? "success.main" : "error.main" }} />} />
         </Grid>
         <Grid item xs={12} sm={6} md={3}>
@@ -810,6 +912,122 @@ ${"=".repeat(52)}`}
           </Alert>
         </Paper>
       )}
+
+      {/* ── Turo Import Section ── */}
+      <Paper sx={{ mt: 3, p: 3, borderRadius: 3, border: "1px solid", borderColor: "divider" }}>
+        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={2}>
+          <Box>
+            <Stack direction="row" alignItems="center" spacing={1.5}>
+              <Box sx={{ width: 36, height: 36, borderRadius: 2,
+                background: "linear-gradient(135deg, #00c1ff, #0090ff)",
+                display: "flex", alignItems: "center", justifyContent: "center" }}>
+                <Typography fontWeight={900} color="white" fontSize={18}>T</Typography>
+              </Box>
+              <Box>
+                <Typography variant="subtitle1" fontWeight={700}>Turo Earnings Import</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  Upload your Turo earnings CSV to combine with MCR revenue
+                </Typography>
+              </Box>
+            </Stack>
+          </Box>
+          <Button variant="outlined" component="label" size="small"
+            sx={{ textTransform: "none", borderColor: "#00c1ff", color: "#00c1ff",
+              "&:hover": { backgroundColor: "#e3f9ff", borderColor: "#00c1ff" } }}>
+            {turoFileName ? `✓ ${turoFileName}` : "Upload Turo CSV"}
+            <input type="file" accept=".csv" hidden
+              onChange={e => e.target.files?.[0] && parseTuroCSV(e.target.files[0])} />
+          </Button>
+        </Stack>
+
+        {turoData.length > 0 ? (
+          <>
+            <Alert severity="success" sx={{ mb: 2 }}>
+              Loaded {turoData.length} Turo trips — Total {selectedYear} earnings: <strong>{fmt(totalTuroRevenue)}</strong>
+            </Alert>
+            <Grid container spacing={2} mb={2}>
+              <Grid item xs={12} md={6}>
+                <Typography variant="caption" color="text.secondary" fontWeight={600} display="block" mb={1}>
+                  TURO REVENUE BY VEHICLE
+                </Typography>
+                <TableContainer>
+                  <Table size="small">
+                    <TableHead sx={{ backgroundColor: "grey.50" }}>
+                      <TableRow>
+                        <TableCell><strong>Vehicle</strong></TableCell>
+                        <TableCell align="right"><strong>Trips</strong></TableCell>
+                        <TableCell align="right"><strong>Days</strong></TableCell>
+                        <TableCell align="right"><strong>Earnings</strong></TableCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {turoVehicleStats.map(v => (
+                        <TableRow key={v.name}>
+                          <TableCell><Typography variant="body2">{v.name}</Typography></TableCell>
+                          <TableCell align="right"><Typography variant="body2">{v.trips}</Typography></TableCell>
+                          <TableCell align="right"><Typography variant="body2">{v.days}</Typography></TableCell>
+                          <TableCell align="right">
+                            <Typography variant="body2" fontWeight={700} color="#0090ff">{fmt(v.revenue)}</Typography>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      <TableRow sx={{ backgroundColor: "grey.50" }}>
+                        <TableCell><strong>Total Turo</strong></TableCell>
+                        <TableCell align="right"><strong>{turoData.length}</strong></TableCell>
+                        <TableCell align="right"><strong>{turoData.reduce((s,t) => s+t.tripDays,0)}</strong></TableCell>
+                        <TableCell align="right">
+                          <Typography fontWeight={800} color="#0090ff">{fmt(totalTuroRevenue)}</Typography>
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Grid>
+              <Grid item xs={12} md={6}>
+                <Typography variant="caption" color="text.secondary" fontWeight={600} display="block" mb={1}>
+                  COMBINED REVENUE SUMMARY ({selectedYear})
+                </Typography>
+                <TableContainer>
+                  <Table size="small">
+                    <TableBody>
+                      <TableRow>
+                        <TableCell>MCR Direct Bookings</TableCell>
+                        <TableCell align="right" sx={{ color: "primary.main", fontWeight: 700 }}>{fmt(totalRevenue)}</TableCell>
+                      </TableRow>
+                      <TableRow sx={{ backgroundColor: "#e3f9ff" }}>
+                        <TableCell>Turo Platform</TableCell>
+                        <TableCell align="right" sx={{ color: "#0090ff", fontWeight: 700 }}>{fmt(totalTuroRevenue)}</TableCell>
+                      </TableRow>
+                      <TableRow sx={{ backgroundColor: "grey.100" }}>
+                        <TableCell><strong>Combined Revenue</strong></TableCell>
+                        <TableCell align="right"><Typography fontWeight={800} color="primary.main">{fmt(combinedRevenue)}</Typography></TableCell>
+                      </TableRow>
+                      <TableRow>
+                        <TableCell>Total Expenses</TableCell>
+                        <TableCell align="right" sx={{ color: "error.main", fontWeight: 700 }}>{fmt(totalCosts)}</TableCell>
+                      </TableRow>
+                      <TableRow sx={{ backgroundColor: combinedProfit >= 0 ? "#e8f5e9" : "#ffebee" }}>
+                        <TableCell><strong>Net {combinedProfit >= 0 ? "Profit" : "Loss"}</strong></TableCell>
+                        <TableCell align="right">
+                          <Typography fontWeight={800} color={combinedProfit >= 0 ? "success.main" : "error.main"}>
+                            {fmt(Math.abs(combinedProfit))}
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              </Grid>
+            </Grid>
+          </>
+        ) : (
+          <Box sx={{ p: 3, textAlign: "center", backgroundColor: "grey.50", borderRadius: 2 }}>
+            <Typography variant="body2" color="text.secondary">
+              Go to Turo → Host menu → Earnings → Download CSV, then upload here to combine earnings.
+            </Typography>
+          </Box>
+        )}
+      </Paper>
 
       {/* ── Cost Editor Dialog ── */}
       {editCosts && (
