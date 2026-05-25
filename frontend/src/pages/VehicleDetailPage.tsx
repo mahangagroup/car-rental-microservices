@@ -1,22 +1,27 @@
 import React, { useEffect, useState } from "react";
 import {
   Box, Typography, Paper, Stack, Chip, Button, Grid,
-  Divider, CircularProgress, Alert, Avatar, Rating,
-  ImageList, ImageListItem, Dialog, DialogContent, IconButton
+  Divider, CircularProgress, Alert, Rating,
+  ImageList, ImageListItem, Dialog, DialogContent, IconButton,
+  Snackbar, Tooltip
 } from "@mui/material";
-import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
-import LocationOnIcon from "@mui/icons-material/LocationOn";
-import SpeedIcon from "@mui/icons-material/Speed";
+import DirectionsCarIcon   from "@mui/icons-material/DirectionsCar";
+import LocationOnIcon      from "@mui/icons-material/LocationOn";
+import SpeedIcon           from "@mui/icons-material/Speed";
 import LocalGasStationIcon from "@mui/icons-material/LocalGasStation";
-import PeopleIcon from "@mui/icons-material/People";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import LocalTaxiIcon from "@mui/icons-material/LocalTaxi";
-import CloseIcon from "@mui/icons-material/Close";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import PeopleIcon          from "@mui/icons-material/People";
+import CheckCircleIcon     from "@mui/icons-material/CheckCircle";
+import LocalTaxiIcon       from "@mui/icons-material/LocalTaxi";
+import CloseIcon           from "@mui/icons-material/Close";
+import ArrowBackIcon       from "@mui/icons-material/ArrowBack";
+import ShareIcon           from "@mui/icons-material/Share";
+import ContentCopyIcon     from "@mui/icons-material/ContentCopy";
+import FacebookIcon        from "@mui/icons-material/Facebook";
+import WhatsAppIcon        from "@mui/icons-material/WhatsApp";
 import { useParams, useNavigate } from "react-router-dom";
-import api from "../api/client";
-import { useAuth } from "../auth/AuthContext";
-import BookingDialog from "../components/BookingDialog";
+import api                 from "../api/client";
+import { useAuth }         from "../auth/AuthContext";
+import BookingDialog       from "../components/BookingDialog";
 
 type Vehicle = {
   id: string; make: string; model: string; year: number;
@@ -77,12 +82,14 @@ const VehicleDetailPage: React.FC = () => {
   const navigate  = useNavigate();
   const { accessToken } = useAuth();
 
-  const [vehicle, setVehicle]             = useState<Vehicle | null>(null);
-  const [locations, setLocations]         = useState<PickupLocation[]>([]);
-  const [loading, setLoading]             = useState(true);
-  const [error, setError]                 = useState<string | null>(null);
-  const [bookingOpen, setBookingOpen]     = useState(false);
-  const [lightbox, setLightbox]           = useState<string | null>(null);
+  const [vehicle, setVehicle]         = useState<Vehicle | null>(null);
+  const [locations, setLocations]     = useState<PickupLocation[]>([]);
+  const [loading, setLoading]         = useState(true);
+  const [error, setError]             = useState<string | null>(null);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [lightbox, setLightbox]       = useState<string | null>(null);
+  const [shareOpen, setShareOpen]     = useState(false);
+  const [copied, setCopied]           = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -92,7 +99,6 @@ const VehicleDetailPage: React.FC = () => {
     ]).then(([vRes, lRes]) => {
       setVehicle(vRes.data);
       const allLocs = Array.isArray(lRes.data) ? lRes.data : [];
-      // Filter to only this vehicle's locations if specified
       const vehicleLocIds = vRes.data.pickupLocationIds;
       setLocations(vehicleLocIds?.length
         ? allLocs.filter((l: PickupLocation) => vehicleLocIds.includes(l.id))
@@ -102,73 +108,158 @@ const VehicleDetailPage: React.FC = () => {
       .finally(() => setLoading(false));
   }, [id]);
 
+  const shareUrl  = `https://drivemcr.com/vehicles/${id}`;
+  const shareText = vehicle
+    ? `🚗 Check out this ${vehicle.year} ${vehicle.make} ${vehicle.model} available to rent at MCR Car Rental! Starting at $${vehicle.dailyRate}/day. Book now:`
+    : "Check out this vehicle at MCR Car Rental!";
+
+  const copyLink = () => {
+    navigator.clipboard.writeText(shareUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const shareToFacebook = () =>
+    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`, "_blank");
+
+  const shareToWhatsApp = () =>
+    window.open(`https://wa.me/?text=${encodeURIComponent(shareText + " " + shareUrl)}`, "_blank");
+
+  const shareToTwitter = () =>
+    window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}&url=${encodeURIComponent(shareUrl)}`, "_blank");
+
+  const nativeShare = async () => {
+    if (navigator.share) {
+      await navigator.share({ title: shareText, url: shareUrl });
+    } else {
+      setShareOpen(true);
+    }
+  };
+
   if (loading) return <Box display="flex" justifyContent="center" mt={8}><CircularProgress /></Box>;
   if (error || !vehicle) return <Alert severity="error">{error || "Vehicle not found."}</Alert>;
 
-  const allPhotos = [vehicle.imageUrl, ...(vehicle.photoUrls ?? [])].filter(Boolean) as string[];
-  const activeFeatures = vehicle.features
-    ? FEATURE_GROUPS.flatMap(g => g.keys.filter(([key]) => (vehicle.features as any)[key]).map(([, label]) => ({ label, group: g.label, color: g.color })))
+  const allPhotos       = [vehicle.imageUrl, ...(vehicle.photoUrls ?? [])].filter(Boolean) as string[];
+  const activeFeatures  = vehicle.features
+    ? FEATURE_GROUPS.flatMap(g =>
+        g.keys.filter(([key]) => (vehicle.features as any)[key])
+          .map(([, label]) => ({ label, group: g.label, color: g.color })))
     : [];
 
   return (
     <Box maxWidth={1000} mx="auto">
-      {/* Back */}
-      <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/")}
-        sx={{ textTransform: "none", mb: 2 }}>
-        Back to Vehicles
-      </Button>
+      {/* Header row */}
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => navigate("/")}
+          sx={{ textTransform: "none" }}>
+          Back to Vehicles
+        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<ShareIcon />} onClick={nativeShare}
+            sx={{ textTransform: "none", borderRadius: 2 }}>
+            Share
+          </Button>
+          <Button variant="contained" size="large"
+            onClick={() => {
+              if (!accessToken) { navigate("/login"); return; }
+              setBookingOpen(true);
+            }}
+            sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2, px: 3 }}>
+            Book Now — ${vehicle.dailyRate}/day
+          </Button>
+        </Stack>
+      </Stack>
 
       {/* Hero image */}
-      <Box sx={{ position: "relative", borderRadius: 3, overflow: "hidden", mb: 3 }}>
-        <Box
-          component="img"
+      <Box sx={{ borderRadius: 3, overflow: "hidden", mb: 3, position: "relative",
+        boxShadow: "0 8px 32px rgba(0,0,0,0.12)" }}>
+        <img
           src={vehicle.imageUrl || CAR_FALLBACK}
-          alt={`${vehicle.make} ${vehicle.model}`}
-          onError={(e: any) => { e.target.src = CAR_FALLBACK; }}
-          sx={{ width: "100%", height: { xs: 220, md: 380 }, objectFit: "cover" }}
+          alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+          style={{ width: "100%", height: 420, objectFit: "cover", display: "block" }}
+          onError={e => { (e.target as HTMLImageElement).src = CAR_FALLBACK; }}
         />
-        <Box sx={{
-          position: "absolute", bottom: 0, left: 0, right: 0,
-          background: "linear-gradient(to top, rgba(0,0,0,0.7), transparent)",
-          p: 3,
-        }}>
-          <Typography variant="h4" fontWeight={700} color="white">
-            {vehicle.make} {vehicle.model}
+        {/* Status badge */}
+        <Box sx={{ position: "absolute", top: 16, left: 16 }}>
+          <Chip
+            label={vehicle.status === "AVAILABLE" ? "✅ Available" : vehicle.status}
+            color={vehicle.status === "AVAILABLE" ? "success" : "default"}
+            sx={{ fontWeight: 700, fontSize: "0.85rem", px: 1 }}
+          />
+        </Box>
+        {vehicle.rideshareEligible && (
+          <Box sx={{ position: "absolute", top: 16, right: 16 }}>
+            <Chip icon={<LocalTaxiIcon />} label="Rideshare OK"
+              color="primary" sx={{ fontWeight: 700 }} />
+          </Box>
+        )}
+      </Box>
+
+      {/* Title + price */}
+      <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between"
+        alignItems={{ xs: "flex-start", sm: "center" }} mb={3} gap={2}>
+        <Box>
+          <Typography variant="h4" fontWeight={800}>
+            {vehicle.year} {vehicle.make} {vehicle.model}
           </Typography>
-          <Stack direction="row" spacing={1} alignItems="center">
-            <Typography variant="h6" color="white" fontWeight={300}>{vehicle.year}</Typography>
-            <Chip label={vehicle.status} size="small"
-              color={vehicle.status === "AVAILABLE" ? "success" : "default"}
-              sx={{ fontWeight: 700 }} />
-            {vehicle.rideshareEligible && (
-              <Chip icon={<LocalTaxiIcon />} label="Rideshare OK" size="small" color="primary" />
+          <Stack direction="row" alignItems="center" spacing={1} mt={0.5}>
+            <LocationOnIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+            <Typography variant="body2" color="text.secondary">{vehicle.location}</Typography>
+            {vehicle.averageRating && (
+              <>
+                <Typography color="text.secondary">·</Typography>
+                <Rating value={vehicle.averageRating} precision={0.5} readOnly size="small" />
+                <Typography variant="body2" color="text.secondary">
+                  {vehicle.averageRating.toFixed(1)}
+                </Typography>
+              </>
             )}
           </Stack>
         </Box>
-      </Box>
+        <Box textAlign={{ xs: "left", sm: "right" }}>
+          <Typography variant="h4" fontWeight={800} color="primary.main">
+            ${vehicle.dailyRate}
+            <Typography component="span" variant="body1" color="text.secondary">/day</Typography>
+          </Typography>
+          <Stack direction="row" spacing={1} justifyContent={{ xs: "flex-start", sm: "flex-end" }}>
+            {vehicle.weeklyRate && (
+              <Typography variant="body2" color="success.main" fontWeight={600}>
+                ${vehicle.weeklyRate}/wk
+              </Typography>
+            )}
+            {vehicle.monthlyRate && (
+              <Typography variant="body2" color="info.main" fontWeight={600}>
+                ${vehicle.monthlyRate}/mo
+              </Typography>
+            )}
+          </Stack>
+        </Box>
+      </Stack>
 
       <Grid container spacing={3}>
         {/* Left column */}
-        <Grid item xs={12} md={7}>
+        <Grid item xs={12} md={8}>
 
           {/* Quick specs */}
           <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-            <Typography variant="h6" fontWeight={700} mb={2}>Vehicle Specs</Typography>
+            <Typography variant="subtitle1" fontWeight={700} mb={2}>Vehicle Details</Typography>
             <Grid container spacing={2}>
               {[
-                { icon: <DirectionsCarIcon />, label: "Transmission", value: vehicle.transmission || "Automatic" },
-                { icon: <LocalGasStationIcon />, label: "Fuel", value: `${vehicle.fuelType || "Regular"}${vehicle.mpg ? ` · ${vehicle.mpg} MPG` : ""}` },
-                { icon: <PeopleIcon />, label: "Seats", value: `${vehicle.seats || 5} passengers` },
-                { icon: <SpeedIcon />, label: "Mileage", value: vehicle.mileageType === "UNLIMITED" ? "Unlimited" : `${vehicle.milesPerDay} mi/day` },
-                { icon: <LocationOnIcon />, label: "Location", value: vehicle.location },
-                { icon: <PeopleIcon />, label: "Min. Age", value: `${vehicle.minAge || 21}+` },
-              ].map(spec => (
-                <Grid item xs={6} sm={4} key={spec.label}>
-                  <Stack direction="row" spacing={1} alignItems="flex-start">
-                    <Box sx={{ color: "primary.main", mt: 0.25, "& svg": { fontSize: 18 } }}>{spec.icon}</Box>
+                { icon: <DirectionsCarIcon />,   label: "Transmission", value: vehicle.transmission || "—" },
+                { icon: <LocalGasStationIcon />, label: "Fuel Type",    value: vehicle.fuelType || "—" },
+                { icon: <SpeedIcon />,           label: "Mileage",      value: vehicle.mileageType === "UNLIMITED" ? "Unlimited" : `${vehicle.milesPerDay} mi/day` },
+                { icon: <PeopleIcon />,          label: "Seats",        value: `${vehicle.seats || "—"} passengers` },
+                { icon: <DirectionsCarIcon />,   label: "Min Age",      value: `${vehicle.minAge || 21}+` },
+                { icon: <LocalGasStationIcon />, label: "MPG",          value: vehicle.mpg ? `${vehicle.mpg} mpg` : "—" },
+              ].map(s => (
+                <Grid item xs={6} sm={4} key={s.label}>
+                  <Stack direction="row" alignItems="center" spacing={1}>
+                    <Box sx={{ color: "primary.main", display: "flex" }}>
+                      {React.cloneElement(s.icon, { sx: { fontSize: 18 } })}
+                    </Box>
                     <Box>
-                      <Typography variant="caption" color="text.secondary">{spec.label}</Typography>
-                      <Typography variant="body2" fontWeight={600}>{spec.value}</Typography>
+                      <Typography variant="caption" color="text.secondary">{s.label}</Typography>
+                      <Typography variant="body2" fontWeight={600}>{s.value}</Typography>
                     </Box>
                   </Stack>
                 </Grid>
@@ -179,8 +270,8 @@ const VehicleDetailPage: React.FC = () => {
           {/* Description */}
           {vehicle.description && (
             <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-              <Typography variant="h6" fontWeight={700} mb={1}>About This Vehicle</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.8 }}>
+              <Typography variant="subtitle1" fontWeight={700} mb={1}>About this vehicle</Typography>
+              <Typography variant="body2" color="text.secondary" lineHeight={1.8}>
                 {vehicle.description}
               </Typography>
             </Paper>
@@ -189,105 +280,46 @@ const VehicleDetailPage: React.FC = () => {
           {/* Features */}
           {activeFeatures.length > 0 && (
             <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-              <Typography variant="h6" fontWeight={700} mb={2}>Vehicle Features</Typography>
-              {FEATURE_GROUPS.map(group => {
-                const groupFeatures = group.keys.filter(([key]) => (vehicle.features as any)?.[key]);
-                if (groupFeatures.length === 0) return null;
-                return (
-                  <Box key={group.label} mb={2}>
-                    <Chip label={group.label} color={group.color} size="small"
-                      sx={{ mb: 1, fontWeight: 700 }} />
-                    <Stack direction="row" spacing={1} flexWrap="wrap">
-                      {groupFeatures.map(([, label]) => (
-                        <Stack key={label} direction="row" alignItems="center" spacing={0.5} sx={{ mb: 0.5 }}>
-                          <CheckCircleIcon sx={{ fontSize: 14, color: "success.main" }} />
-                          <Typography variant="body2">{label}</Typography>
-                        </Stack>
-                      ))}
-                    </Stack>
-                  </Box>
-                );
-              })}
-              {vehicle.features?.customFeatures?.length ? (
-                <Box>
-                  <Chip label="Additional" color="info" size="small" sx={{ mb: 1, fontWeight: 700 }} />
-                  <Stack direction="row" spacing={1} flexWrap="wrap">
-                    {vehicle.features.customFeatures.map(f => (
-                      <Stack key={f} direction="row" alignItems="center" spacing={0.5} sx={{ mb: 0.5 }}>
-                        <CheckCircleIcon sx={{ fontSize: 14, color: "info.main" }} />
-                        <Typography variant="body2">{f}</Typography>
-                      </Stack>
-                    ))}
-                  </Stack>
-                </Box>
-              ) : null}
+              <Typography variant="subtitle1" fontWeight={700} mb={2}>Features</Typography>
+              <Stack direction="row" flexWrap="wrap" gap={1}>
+                {activeFeatures.map(f => (
+                  <Chip key={f.label} label={f.label} color={f.color} size="small"
+                    icon={<CheckCircleIcon />} variant="outlined"
+                    sx={{ fontSize: "0.75rem" }} />
+                ))}
+                {vehicle.features?.customFeatures?.map(f => (
+                  <Chip key={f} label={f} size="small" variant="outlined"
+                    sx={{ fontSize: "0.75rem" }} />
+                ))}
+              </Stack>
             </Paper>
           )}
 
           {/* Rules */}
           <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-            <Typography variant="h6" fontWeight={700} mb={2}>Rules of the Road</Typography>
-            <Stack spacing={0.75}>
-              {vehicle.noSmoking && (
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography variant="body2">🚭</Typography>
-                  <Typography variant="body2">No smoking — $150 fine</Typography>
-                </Stack>
-              )}
-              {!vehicle.petFriendly && (
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography variant="body2">🐾</Typography>
-                  <Typography variant="body2">No pets allowed</Typography>
-                </Stack>
-              )}
-              {vehicle.petFriendly && (
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <CheckCircleIcon sx={{ fontSize: 16, color: "success.main" }} />
-                  <Typography variant="body2">Pet friendly</Typography>
-                </Stack>
-              )}
-              {vehicle.noOffRoading && (
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Typography variant="body2">⛰️</Typography>
-                  <Typography variant="body2">No off-roading</Typography>
-                </Stack>
-              )}
+            <Typography variant="subtitle1" fontWeight={700} mb={2}>Rules & Policies</Typography>
+            <Stack direction="row" flexWrap="wrap" gap={1}>
+              {vehicle.noSmoking   && <Chip label="🚭 No Smoking"  size="small" color="error"   variant="outlined" />}
+              {vehicle.petFriendly && <Chip label="🐾 Pet Friendly" size="small" color="success" variant="outlined" />}
+              {!vehicle.petFriendly && <Chip label="🐾 No Pets"    size="small" color="default" variant="outlined" />}
+              {vehicle.noOffRoading && <Chip label="⛰️ No Off-Roading" size="small" color="warning" variant="outlined" />}
+              {vehicle.rideshareEligible && <Chip label="🚕 Rideshare OK" size="small" color="primary" variant="outlined" />}
               {vehicle.customRules?.map(r => (
-                <Stack key={r} direction="row" spacing={1} alignItems="center">
-                  <Typography variant="body2">•</Typography>
-                  <Typography variant="body2">{r}</Typography>
-                </Stack>
+                <Chip key={r} label={r} size="small" variant="outlined" />
               ))}
             </Stack>
-
-            <Divider sx={{ my: 2 }} />
-            <Typography variant="subtitle2" fontWeight={700} mb={1}>Included in the Price</Typography>
-            {[
-              "Skip the rental counter — use the app for pickup and return",
-              "Add additional drivers for free",
-              "30-minute return grace period",
-              "Free 24/7 roadside assistance",
-              "24/7 customer support",
-            ].map(item => (
-              <Stack key={item} direction="row" spacing={1} alignItems="center" mb={0.5}>
-                <CheckCircleIcon sx={{ fontSize: 14, color: "success.main" }} />
-                <Typography variant="body2" color="text.secondary">{item}</Typography>
-              </Stack>
-            ))}
           </Paper>
 
           {/* Photo gallery */}
           {allPhotos.length > 1 && (
             <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
-              <Typography variant="h6" fontWeight={700} mb={2}>
-                Photos ({allPhotos.length})
-              </Typography>
+              <Typography variant="subtitle1" fontWeight={700} mb={2}>Photos</Typography>
               <ImageList cols={3} gap={8} sx={{ borderRadius: 2, overflow: "hidden" }}>
-                {allPhotos.map((src, i) => (
-                  <ImageListItem key={i} sx={{ cursor: "pointer" }} onClick={() => setLightbox(src)}>
-                    <img src={src} alt={`Photo ${i + 1}`}
-                      style={{ height: 120, objectFit: "cover", borderRadius: 4 }}
-                      onError={(e: any) => { e.target.src = CAR_FALLBACK; }} />
+                {allPhotos.map((url, i) => (
+                  <ImageListItem key={i} sx={{ cursor: "pointer", borderRadius: 1, overflow: "hidden" }}
+                    onClick={() => setLightbox(url)}>
+                    <img src={url} alt={`Photo ${i + 1}`}
+                      style={{ height: 140, objectFit: "cover", borderRadius: 8 }} />
                   </ImageListItem>
                 ))}
               </ImageList>
@@ -295,141 +327,164 @@ const VehicleDetailPage: React.FC = () => {
           )}
         </Grid>
 
-        {/* Right column — pricing + booking + locations */}
-        <Grid item xs={12} md={5}>
+        {/* Right column — sticky booking card */}
+        <Grid item xs={12} md={4}>
           <Box sx={{ position: { md: "sticky" }, top: 24 }}>
-            {/* Pricing card */}
-            <Paper sx={{ p: 3, borderRadius: 3, mb: 3, border: "2px solid", borderColor: "primary.main" }}>
-              <Stack spacing={1.5}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
-                  <Typography variant="h4" fontWeight={700} color="primary.main">
-                    ${Number(vehicle.dailyRate).toFixed(0)}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">/day</Typography>
-                </Stack>
-                {vehicle.weeklyRate && (
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="body2" color="text.secondary">Weekly rate</Typography>
-                    <Typography variant="body2" fontWeight={600} color="success.main">
-                      ${Number(vehicle.weeklyRate).toFixed(0)}/wk
-                    </Typography>
-                  </Stack>
-                )}
-                {vehicle.monthlyRate && (
-                  <Stack direction="row" justifyContent="space-between">
-                    <Typography variant="body2" color="text.secondary">Monthly rate</Typography>
-                    <Typography variant="body2" fontWeight={600} color="info.main">
-                      ${Number(vehicle.monthlyRate).toFixed(0)}/mo
-                    </Typography>
-                  </Stack>
-                )}
-
-                <Divider />
-
-                <Stack direction="row" alignItems="center" spacing={1}>
-                  <Rating value={vehicle.averageRating ?? 0} precision={0.5} readOnly size="small" />
-                  <Typography variant="body2" color="text.secondary">
-                    {vehicle.averageRating ? vehicle.averageRating.toFixed(1) : "No reviews yet"}
-                  </Typography>
-                </Stack>
-
-                <Button
-                  fullWidth
-                  variant="contained"
-                  size="large"
-                  disabled={vehicle.status !== "AVAILABLE"}
-                  onClick={() => {
-                    if (!accessToken) { navigate("/login"); return; }
-                    setBookingOpen(true);
-                  }}
-                  sx={{ borderRadius: 2, fontWeight: 700, textTransform: "none", py: 1.5, fontSize: "1rem" }}
-                >
-                  {vehicle.status === "AVAILABLE"
-                    ? accessToken ? "Book Now" : "Sign In to Book"
-                    : "Currently Unavailable"}
-                </Button>
-
-                {!accessToken && (
-                  <Typography variant="caption" color="text.secondary" textAlign="center">
-                    <Button size="small" onClick={() => navigate("/register")} sx={{ textTransform: "none", p: 0, minWidth: 0 }}>
-                      Create an account
-                    </Button>{" "}
-                    to book this vehicle
-                  </Typography>
-                )}
-              </Stack>
-            </Paper>
-
-            {/* Pickup Locations */}
-            <Paper sx={{ p: 3, borderRadius: 3 }}>
-              <Typography variant="h6" fontWeight={700} mb={2}>
-                <LocationOnIcon sx={{ fontSize: 20, mr: 0.5, verticalAlign: "middle" }} />
-                Pickup Locations
+            <Paper sx={{ p: 3, borderRadius: 3, mb: 2,
+              border: "2px solid", borderColor: "primary.main" }}>
+              <Typography variant="h5" fontWeight={800} color="primary.main" mb={0.5}>
+                ${vehicle.dailyRate}<Typography component="span" variant="body2" color="text.secondary">/day</Typography>
               </Typography>
-              <Stack spacing={1.5}>
-                {locations.map(loc => (
-                  <Box key={loc.id} sx={{
-                    p: 1.5, borderRadius: 2, border: "1px solid",
-                    borderColor: loc.isHomeBase ? "success.main" : "divider",
-                    backgroundColor: loc.isHomeBase ? "success.50" : "grey.50",
-                  }}>
-                    <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                      <Box flex={1}>
-                        <Stack direction="row" spacing={0.5} alignItems="center" mb={0.25}>
-                          <Typography variant="body2" fontWeight={600}>{loc.name}</Typography>
-                          {loc.isHomeBase && (
-                            <Chip label="Free" size="small" color="success" sx={{ fontSize: "0.6rem", height: 16 }} />
-                          )}
-                          {loc.isDelivery && (
-                            <Chip label={`Delivery ≤${loc.deliveryRadius}mi`} size="small" color="info" sx={{ fontSize: "0.6rem", height: 16 }} />
-                          )}
-                        </Stack>
-                        <Typography variant="caption" color="text.secondary">{loc.address}</Typography>
-                      </Box>
-                      {!loc.isHomeBase && (
-                        <Chip
-                          label={`+$${loc.pickupFee.toFixed(0)}`}
-                          size="small"
-                          color="warning"
-                          sx={{ fontWeight: 700, fontSize: "0.7rem", ml: 1 }}
-                        />
-                      )}
-                    </Stack>
-                  </Box>
-                ))}
+              {vehicle.weeklyRate && (
+                <Typography variant="body2" color="success.main" fontWeight={600} mb={0.5}>
+                  ${vehicle.weeklyRate}/week
+                </Typography>
+              )}
+              {vehicle.monthlyRate && (
+                <Typography variant="body2" color="info.main" fontWeight={600} mb={1}>
+                  ${vehicle.monthlyRate}/month
+                </Typography>
+              )}
+              <Divider sx={{ my: 2 }} />
+              <Stack spacing={1} mb={2}>
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="body2" color="text.secondary">Mileage</Typography>
+                  <Typography variant="body2" fontWeight={600}>
+                    {vehicle.mileageType === "UNLIMITED" ? "Unlimited" : `${vehicle.milesPerDay} mi/day`}
+                  </Typography>
+                </Stack>
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="body2" color="text.secondary">Min Driver Age</Typography>
+                  <Typography variant="body2" fontWeight={600}>{vehicle.minAge || 21}+</Typography>
+                </Stack>
+                <Stack direction="row" justifyContent="space-between">
+                  <Typography variant="body2" color="text.secondary">Location</Typography>
+                  <Typography variant="body2" fontWeight={600}>{vehicle.location}</Typography>
+                </Stack>
               </Stack>
+              <Button fullWidth variant="contained" size="large" onClick={() => {
+                if (!accessToken) { navigate("/login"); return; }
+                setBookingOpen(true);
+              }} sx={{ borderRadius: 2, fontWeight: 700, textTransform: "none", py: 1.5, fontSize: "1rem" }}>
+                Book Now
+              </Button>
+              {!accessToken && (
+                <Typography variant="caption" color="text.secondary" display="block"
+                  textAlign="center" mt={1}>
+                  Sign in required to book
+                </Typography>
+              )}
             </Paper>
+
+            {/* Share card */}
+            <Paper sx={{ p: 2.5, borderRadius: 3 }}>
+              <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
+                Share this vehicle
+              </Typography>
+              <Stack spacing={1}>
+                <Button fullWidth variant="outlined" startIcon={<ContentCopyIcon />}
+                  onClick={copyLink} size="small"
+                  sx={{ textTransform: "none", justifyContent: "flex-start" }}>
+                  {copied ? "✓ Link Copied!" : "Copy Link"}
+                </Button>
+                <Button fullWidth variant="outlined" startIcon={<WhatsAppIcon />}
+                  onClick={shareToWhatsApp} size="small"
+                  sx={{ textTransform: "none", justifyContent: "flex-start",
+                    borderColor: "#25D366", color: "#25D366",
+                    "&:hover": { backgroundColor: "#f0fff4", borderColor: "#25D366" } }}>
+                  Share on WhatsApp
+                </Button>
+                <Button fullWidth variant="outlined" startIcon={<FacebookIcon />}
+                  onClick={shareToFacebook} size="small"
+                  sx={{ textTransform: "none", justifyContent: "flex-start",
+                    borderColor: "#1877F2", color: "#1877F2",
+                    "&:hover": { backgroundColor: "#f0f4ff", borderColor: "#1877F2" } }}>
+                  Share on Facebook
+                </Button>
+                <Button fullWidth variant="outlined"
+                  onClick={shareToTwitter} size="small"
+                  sx={{ textTransform: "none", justifyContent: "flex-start",
+                    borderColor: "#000", color: "#000",
+                    "&:hover": { backgroundColor: "#f5f5f5" } }}>
+                  𝕏 Share on X/Twitter
+                </Button>
+              </Stack>
+
+              {/* Direct link display */}
+              <Box sx={{ mt: 2, p: 1.5, backgroundColor: "grey.50", borderRadius: 1,
+                border: "1px solid", borderColor: "divider" }}>
+                <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>
+                  Direct link
+                </Typography>
+                <Typography variant="caption" sx={{
+                  fontFamily: "monospace", fontSize: "0.7rem", wordBreak: "break-all",
+                  color: "primary.main", cursor: "pointer" }}
+                  onClick={copyLink}>
+                  drivemcr.com/vehicles/{id}
+                </Typography>
+              </Box>
+            </Paper>
+
+            {/* Pickup locations */}
+            {locations.length > 0 && (
+              <Paper sx={{ p: 2.5, borderRadius: 3, mt: 2 }}>
+                <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
+                  📍 Pickup Locations
+                </Typography>
+                <Stack spacing={1}>
+                  {locations.map(loc => (
+                    <Box key={loc.id} sx={{ p: 1.5, backgroundColor: "grey.50",
+                      borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
+                      <Typography variant="body2" fontWeight={600}>{loc.name}</Typography>
+                      <Typography variant="caption" color="text.secondary">{loc.address}</Typography>
+                      {loc.pickupFee > 0 && (
+                        <Typography variant="caption" color="warning.main" display="block">
+                          +${loc.pickupFee} pickup fee
+                        </Typography>
+                      )}
+                      {loc.isDelivery && (
+                        <Chip label="Delivery Available" size="small" color="success"
+                          sx={{ mt: 0.5, fontSize: "0.65rem", height: 20 }} />
+                      )}
+                    </Box>
+                  ))}
+                </Stack>
+              </Paper>
+            )}
           </Box>
         </Grid>
       </Grid>
 
       {/* Booking Dialog */}
-      {bookingOpen && (
-        <BookingDialog
-          open={bookingOpen}
-          onClose={() => setBookingOpen(false)}
-          vehicleId={vehicle.id}
-          dailyRate={Number(vehicle.dailyRate)}
-          weeklyRate={vehicle.weeklyRate ? Number(vehicle.weeklyRate) : undefined}
-          monthlyRate={vehicle.monthlyRate ? Number(vehicle.monthlyRate) : undefined}
-          mileageType={vehicle.mileageType}
-          milesPerDay={vehicle.milesPerDay}
-          extraMileRate={vehicle.extraMileRate}
-          rideshareEligible={vehicle.rideshareEligible}
-          onBooked={() => setBookingOpen(false)}
-        />
-      )}
+      <BookingDialog
+        open={bookingOpen}
+        onClose={() => setBookingOpen(false)}
+        vehicleId={vehicle.id}
+        vehicleName={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+        dailyRate={vehicle.dailyRate}
+        weeklyRate={vehicle.weeklyRate}
+        monthlyRate={vehicle.monthlyRate}
+        mileageType={vehicle.mileageType}
+        milesPerDay={vehicle.milesPerDay}
+        extraMileRate={vehicle.extraMileRate}
+        rideshareEligible={vehicle.rideshareEligible}
+        onBooked={() => setBookingOpen(false)}
+      />
 
-      {/* Photo lightbox */}
+      {/* Lightbox */}
       <Dialog open={!!lightbox} onClose={() => setLightbox(null)} maxWidth="lg">
-        <DialogContent sx={{ p: 0, position: "relative" }}>
+        <DialogContent sx={{ p: 0, position: "relative", backgroundColor: "#000" }}>
           <IconButton onClick={() => setLightbox(null)}
-            sx={{ position: "absolute", top: 8, right: 8, backgroundColor: "rgba(0,0,0,0.5)", color: "white", zIndex: 1 }}>
+            sx={{ position: "absolute", top: 8, right: 8, color: "white", zIndex: 1 }}>
             <CloseIcon />
           </IconButton>
-          <img src={lightbox!} alt="Vehicle" style={{ maxWidth: "90vw", maxHeight: "80vh", display: "block" }} />
+          {lightbox && <img src={lightbox} alt="Vehicle" style={{ maxWidth: "90vw", maxHeight: "85vh" }} />}
         </DialogContent>
       </Dialog>
+
+      {/* Snackbar for copy confirmation */}
+      <Snackbar open={copied} autoHideDuration={2000} onClose={() => setCopied(false)}
+        message="✓ Link copied to clipboard!" anchorOrigin={{ vertical: "bottom", horizontal: "center" }} />
     </Box>
   );
 };
