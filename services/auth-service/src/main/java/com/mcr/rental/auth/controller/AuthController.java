@@ -210,44 +210,7 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("accessToken", access));
     }
 
-    // ── GET /api/auth/admin/users — list all users (admin) ───────────────
-    @GetMapping("/admin/users")
-    public ResponseEntity<?> getAllUsers() {
-        return ResponseEntity.ok(userRepository.findAll().stream().map(u -> {
-            java.util.HashMap<String, Object> m = new java.util.HashMap<>();
-            m.put("id",                u.getId());
-            m.put("email",             u.getEmail()      != null ? u.getEmail()      : "");
-            m.put("name",              u.getName()       != null ? u.getName()       : "");
-            m.put("phone",             u.getPhone()      != null ? u.getPhone()      : "");
-            m.put("riskBucket",        u.getRiskBucket() != null ? u.getRiskBucket() : "LOW");
-            m.put("riskScore",         u.getRiskScore());
-            m.put("depositAmount",     u.getDepositAmount());
-            m.put("bookingRestricted", u.isBookingRestricted());
-            m.put("emailVerified",     u.isEmailVerified());
-            m.put("dlStatus",          u.getDlStatus()   != null ? u.getDlStatus()   : "NONE");
-            m.put("dlValid",           u.isDlValid());
-            return m;
-        }).toList());
-    }
 
-    // ── GET /api/auth/admin/users/{userId} — get single user ─────────────
-    // Used internally by booking-service UserClient to get customer name/email/phone
-    @GetMapping("/admin/users/{userId}")
-    public ResponseEntity<?> getUserById(@PathVariable("userId") String userId) {
-        return userRepository.findById(userId)
-            .map(u -> ResponseEntity.ok(Map.<String, Object>of(
-                "id",           u.getId(),
-                "email",        u.getEmail()     != null ? u.getEmail()     : "",
-                "name",         u.getName()      != null ? u.getName()      : "",
-                "phone",        u.getPhone()     != null ? u.getPhone()     : "",
-                "dlStatus",     u.getDlStatus()   != null ? u.getDlStatus()   : "NONE",
-                "dlPhotoUrl",   u.getDlPhotoUrl() != null ? u.getDlPhotoUrl() : "",
-                "dlApprovedAt", u.getDlApprovedAt() != null ? u.getDlApprovedAt().toString() : "",
-                "dlExpiresAt",  u.getDlExpiresAt()  != null ? u.getDlExpiresAt().toString()  : "",
-                "dlValid",      u.isDlValid()
-            )))
-            .orElse(ResponseEntity.notFound().build());
-    }
 
     // ── GET /api/auth/users/me/dl-status — customer checks their own DL ──
     @GetMapping("/users/me/dl-status")
@@ -300,36 +263,5 @@ public class AuthController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
-    // ── POST /api/auth/admin/users/{userId}/dl-approve ────────────────────
-    @PostMapping("/admin/users/{userId}/dl-approve")
-    public ResponseEntity<?> approveDl(
-            @PathVariable("userId") String userId,
-            @RequestHeader(value = "X-User-Id", required = false) String adminId) {
-        return userRepository.findById(userId).map(u -> {
-            u.setDlStatus("APPROVED");
-            u.setDlApprovedBy(adminId);
-            u.setDlApprovedAt(Instant.now());
-            u.setDlRejectionReason(null);
-            userRepository.save(u);
-            return ResponseEntity.ok(Map.of("status", "APPROVED"));
-        }).orElse(ResponseEntity.notFound().build());
-    }
 
-    // ── POST /api/auth/admin/users/{userId}/dl-reject ─────────────────────
-    @PostMapping("/admin/users/{userId}/dl-reject")
-    public ResponseEntity<?> rejectDl(
-            @PathVariable("userId") String userId,
-            @RequestHeader(value = "X-User-Id", required = false) String adminId,
-            @RequestBody(required = false) Map<String, String> body) {
-        String reason = body != null
-            ? body.getOrDefault("reason", "DL not accepted")
-            : "DL not accepted";
-        return userRepository.findById(userId).map(u -> {
-            u.setDlStatus("REJECTED");
-            u.setDlRejectionReason(reason);
-            u.setDlApprovedAt(null);
-            userRepository.save(u);
-            return ResponseEntity.ok(Map.of("status", "REJECTED", "reason", reason));
-        }).orElse(ResponseEntity.notFound().build());
-    }
 }
