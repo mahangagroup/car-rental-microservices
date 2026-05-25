@@ -17,48 +17,48 @@ public class Booking {
     private String  vehicleId;
     private Instant startDate;
     private Instant endDate;
-    private String  status;        // REQUESTED, CONFIRMED, CANCELLED, REJECTED, COMPLETED
+    private String  status; // LICENSE_REVIEW, REQUESTED, CONFIRMED, CANCELLED, REJECTED, COMPLETED
 
-    // ── Pricing ──
+    private double  taxRate    = 8.25;
     private String  rentalType;    // DAILY, WEEKLY, MONTHLY
     private int     rentalDays;
     private double  dailyRate;
     private double  basePrice;
     private double  discountPercent;
     private double  totalPrice;
-    private double  taxRate;
     private double  taxAmount;
     private double  grandTotal;    // totalPrice + taxAmount + insurance cost
 
-    // ── Deposit ──
     private double  depositAmount;
 
-    // ── Mileage ──
     private String  mileageOption; // UNLIMITED, LIMITED
     private Integer milesPerDay;
     private Double  extraMileRate;
 
-    // ── Rideshare ──
     private boolean rideshareBooking;
 
-    // ── Risk ──
     private int     riskScore;
     private String  riskBucket;
 
-    // ── Stripe ──
     private String stripeSessionId;
 
-    // ── Insurance ──
-    // INSURANCE_CONFIRMED | INSURANCE_UPLOADED | INSURANCE_PENDING
     private String            insuranceCheckInStatus;
     private InsuranceSelection insurance;
 
-    // ── Extensions ──
     private List<BookingExtension> extensions = new ArrayList<>();
 
-    // ── Getters & Setters ──
+    // ── Driver License review ─────────────────────────────────────────────
+    private String  dlPhotoUrl;      // S3 URL of uploaded DL photo
+    private String  dlApprovedBy;    // admin userId who approved
+    private Instant dlApprovedAt;    // when DL was approved
+    private Instant dlUploadedAt;    // when customer uploaded DL
+
+    public Booking() {}
+
+    // ── Getters / Setters ─────────────────────────────────────────────────
 
     public String getId() { return id; }
+    public void setId(String id) { this.id = id; }
 
     public String getUserId() { return userId; }
     public void setUserId(String userId) { this.userId = userId; }
@@ -74,6 +74,9 @@ public class Booking {
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+
+    public double getTaxRate() { return taxRate; }
+    public void setTaxRate(double taxRate) { this.taxRate = taxRate; }
 
     public String getRentalType() { return rentalType; }
     public void setRentalType(String rentalType) { this.rentalType = rentalType; }
@@ -92,9 +95,6 @@ public class Booking {
 
     public double getTotalPrice() { return totalPrice; }
     public void setTotalPrice(double totalPrice) { this.totalPrice = totalPrice; }
-
-    public double getTaxRate() { return taxRate; }
-    public void setTaxRate(double taxRate) { this.taxRate = taxRate; }
 
     public double getTaxAmount() { return taxAmount; }
     public void setTaxAmount(double taxAmount) { this.taxAmount = taxAmount; }
@@ -127,21 +127,33 @@ public class Booking {
     public void setStripeSessionId(String stripeSessionId) { this.stripeSessionId = stripeSessionId; }
 
     public String getInsuranceCheckInStatus() { return insuranceCheckInStatus; }
-    public void setInsuranceCheckInStatus(String insuranceCheckInStatus) { this.insuranceCheckInStatus = insuranceCheckInStatus; }
+    public void setInsuranceCheckInStatus(String insuranceCheckInStatus) {
+        this.insuranceCheckInStatus = insuranceCheckInStatus;
+    }
 
     public InsuranceSelection getInsurance() { return insurance; }
     public void setInsurance(InsuranceSelection insurance) {
         this.insurance = insurance;
         // Sync check-in status from the insurance selection
-        if (insurance != null) {
+        if (insurance != null && insurance.getCheckInStatus() != null) {
             this.insuranceCheckInStatus = insurance.getCheckInStatus();
-            // Add insurance cost to grand total
-            if ("PROVIDER".equals(insurance.getType())) {
-                this.grandTotal = this.totalPrice + this.taxAmount + insurance.getTotalCost();
-            }
         }
     }
 
     public List<BookingExtension> getExtensions() { return extensions; }
     public void setExtensions(List<BookingExtension> extensions) { this.extensions = extensions; }
+
+    // ── DL getters/setters ────────────────────────────────────────────────
+
+    public String getDlPhotoUrl() { return dlPhotoUrl; }
+    public void setDlPhotoUrl(String v) { this.dlPhotoUrl = v; }
+
+    public String getDlApprovedBy() { return dlApprovedBy; }
+    public void setDlApprovedBy(String v) { this.dlApprovedBy = v; }
+
+    public Instant getDlApprovedAt() { return dlApprovedAt; }
+    public void setDlApprovedAt(Instant v) { this.dlApprovedAt = v; }
+
+    public Instant getDlUploadedAt() { return dlUploadedAt; }
+    public void setDlUploadedAt(Instant v) { this.dlUploadedAt = v; }
 }

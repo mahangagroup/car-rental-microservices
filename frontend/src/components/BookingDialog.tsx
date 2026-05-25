@@ -502,7 +502,33 @@ const BookingDialog: React.FC<Props> = ({
   const [promoError, setPromoError]     = useState<string | null>(null);
 
   const depositAmount = userDeposit ?? 100;
-  const STEPS = ["Configure", "Insurance", "Pay Deposit", "Confirmed"];
+
+  // DL state
+  const [dlStatus, setDlStatus]         = useState<string>("NONE");
+  const [dlChecked, setDlChecked]       = useState(false);
+  const [dlFile, setDlFile]             = useState<File | null>(null);
+  const [dlUploading, setDlUploading]   = useState(false);
+  const [dlConfirmed, setDlConfirmed]   = useState(false);
+  const [dlError, setDlError]           = useState<string | null>(null);
+
+  // Steps: 0=Configure, 1=DL Upload, 2=Insurance, 3=Pay Deposit, 4=Confirmed
+  // If DL already valid: 0=Configure, 1=Insurance, 2=Pay Deposit, 3=Confirmed
+  const dlValid = dlStatus === "APPROVED";
+  const STEPS = dlValid
+    ? ["Configure", "Insurance", "Pay Deposit", "Confirmed"]
+    : ["Configure", "Driver License", "Insurance", "Pay Deposit", "Confirmed"];
+
+  // Check DL status when dialog opens
+  useEffect(() => {
+    if (open && !dlChecked) {
+      api.get("/api/bookings/dl-check")
+        .then(r => {
+          setDlStatus(r.data?.dlStatus || "NONE");
+          setDlChecked(true);
+        })
+        .catch(() => { setDlStatus("NONE"); setDlChecked(true); });
+    }
+  }, [open]);
 
   // Load booked dates when dialog opens — merge booking conflicts + admin blocked dates
   useEffect(() => {
@@ -523,6 +549,7 @@ const BookingDialog: React.FC<Props> = ({
       setStep(0); setEstimate(null); setClientSecret(null);
       setBookingId(null); setError(null); setRideshare(false);
       setInsuranceType(null); setInsurancePlan(null); setInsuranceCost(0);
+      setDlFile(null); setDlUploading(false); setDlConfirmed(false); setDlError(null); setDlChecked(false);
       setPromoCode(""); setPromoResult(null); setPromoError(null);
     }
   }, [open]);
@@ -614,6 +641,7 @@ const BookingDialog: React.FC<Props> = ({
         promoCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
       });
       setBookingId(res.data.id || "");
+      // If DL is valid go to insurance (step 1), otherwise go to DL upload (step 1 too, but DL step renders)
       setStep(1);
     } catch (e: any) {
       setError(e?.response?.data?.error || "Failed to create booking. Please try again.");
@@ -831,23 +859,108 @@ const BookingDialog: React.FC<Props> = ({
             </>
           )}
 
-          {/* ── Step 1: Insurance ── */}
-          {step === 1 && bookingId && (
-            <InsuranceStep rentalDays={estimate?.days ?? 1}
-              onSelect={handleInsuranceSelect} onBack={() => setStep(0)} />
+          {/* ── Step 1: DL Upload (skipped if DL already valid) ── */}
+          {step === 1 && !dlValid && (
+            <Stack spacing={3} py={1}>
+              {dlStatus === "PENDING_REVIEW" ? (
+                <Box sx={{ textAlign: "center", py: 3 }}>
+                  <Typography variant="h6" fontWeight={700} color="warning.main" mb={1}>
+                    🕐 Driver License Under Review
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Your driver license has been submitted and is being reviewed by our team.
+                    You'll receive an email once it's approved.
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" display="block" mt={2}>
+                    Booking ID: #{bookingId?.slice(-8).toUpperCase()}
+                  </Typography>
+                </Box>
+              ) : dlStatus === "REJECTED" ? (
+                <Alert severity="error" sx={{ mb: 2 }}>
+                  Your previous driver license was not accepted. Please upload a new one.
+                </Alert>
+              ) : null}
+
+              {dlStatus !== "PENDING_REVIEW" && (
+                <>
+                  <Typography variant="subtitle1" fontWeight={700}>
+                    Upload Driver License
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    Please upload a clear photo of your driver license (front side).
+                    Our team will review it before confirming your booking.
+                  </Typography>
+
+                  <Box sx={{ border: "2px dashed", borderColor: dlFile ? "success.main" : "divider",
+                    borderRadius: 2, p: 3, textAlign: "center", backgroundColor: "grey.50",
+                    cursor: "pointer" }}
+                    onClick={() => document.getElementById("dl-upload-input")?.click()}>
+                    <input id="dl-upload-input" type="file" accept="image/*,.pdf" hidden
+                      onChange={e => { if (e.target.files?.[0]) setDlFile(e.target.files[0]); }} />
+                    {dlFile ? (
+                      <Stack alignItems="center" spacing={1}>
+                        <Typography color="success.main" fontWeight={700}>✓ {dlFile.name}</Typography>
+                        <Typography variant="caption" color="text.secondary">Click to change</Typography>
+                      </Stack>
+                    ) : (
+                      <Stack alignItems="center" spacing={1}>
+                        <Typography variant="h4">🪪</Typography>
+                        <Typography variant="body2" fontWeight={600}>Click to upload DL photo</Typography>
+                        <Typography variant="caption" color="text.secondary">JPG, PNG or PDF — max 10MB</Typography>
+                      </Stack>
+                    )}
+                  </Box>
+
+                  {dlError && <Alert severity="error">{dlError}</Alert>}
+
+                  <Stack direction="row" spacing={2}>
+                    <Button variant="outlined" onClick={() => setStep(0)}
+                      sx={{ textTransform: "none" }}>Back</Button>
+                    <Button fullWidth variant="contained" disabled={!dlFile || dlUploading}
+                      onClick={async () => {
+                        if (!dlFile || !bookingId) return;
+                        setDlUploading(true); setDlError(null);
+                        try {
+                          const fd = new FormData();
+                          fd.append("file", dlFile);
+                          await api.post(`/api/bookings/${bookingId}/dl-upload`, fd,
+                            { headers: { "Content-Type": "multipart/form-data" } });
+                          setDlStatus("PENDING_REVIEW");
+                        } catch (e: any) {
+                          setDlError(e?.response?.data?.error || "Upload failed. Please try again.");
+                        } finally { setDlUploading(false); }
+                      }}
+                      sx={{ textTransform: "none", fontWeight: 700 }}>
+                      {dlUploading ? "Uploading..." : "Submit Driver License"}
+                    </Button>
+                  </Stack>
+                </>
+              )}
+            </Stack>
           )}
 
-          {/* ── Step 2: Payment ── */}
-          {step === 2 && clientSecret && (
+          {/* ── Step 1 (DL valid) or Step 2 (DL needed): Insurance ── */}
+          {((dlValid && step === 1) || (!dlValid && step === 2)) && bookingId && (
+            <InsuranceStep rentalDays={estimate?.days ?? 1}
+              onSelect={handleInsuranceSelect} onBack={() => setStep(dlValid ? 0 : 1)} />
+          )}
+
+          {/* ── Step 2 (DL valid) or Step 3 (DL needed): Payment ── */}
+          {((dlValid && step === 2) || (!dlValid && step === 3)) && clientSecret && (
             <Elements stripe={stripePromise} options={{ clientSecret }}>
               <PaymentForm depositAmount={depositAmount}
-                onSuccess={() => { setStep(3); if (bookingId) onBooked?.(bookingId); }}
-                onError={msg => setError(msg)} onBack={() => setStep(1)} />
+                onSuccess={() => {
+                  const confirmedStep = dlValid ? 3 : 4;
+                  setStep(confirmedStep);
+                  if (bookingId) onBooked?.(bookingId);
+                }}
+                onError={msg => setError(msg)}
+                onBack={() => setStep(dlValid ? 1 : 2)} />
             </Elements>
           )}
 
-          {/* ── Step 3: Confirmed ── */}
-          {step === 3 && (
+          {/* ── Step 3 (DL valid) or Step 4 (DL needed): Confirmed ── */}
+          {((dlValid && step === 3) || (!dlValid && step === 4)) && (
             <Stack spacing={2} alignItems="center" py={3}>
               <CheckCircleIcon sx={{ fontSize: 64, color: "success.main" }} />
               <Typography variant="h6" fontWeight={700}>Booking Confirmed!</Typography>

@@ -33,22 +33,32 @@ public class User {
     private String backgroundCheckNotes;
     private Instant backgroundCheckedAt;
 
+    // ── Driver License ────────────────────────────────────────────────────
+    private String  dlPhotoUrl;         // S3 URL of DL photo
+    private String  dlStatus;           // PENDING_REVIEW, APPROVED, REJECTED, EXPIRED
+    private String  dlApprovedBy;       // admin userId who approved
+    private Instant dlApprovedAt;       // when approved
+    private Instant dlExpiresAt;        // DL expiry date (from license itself)
+    private Instant dlUploadedAt;       // when customer uploaded
+    private String  dlRejectionReason;  // if rejected, why
+
     public User() {}
 
     public User(String email, String passwordHash, List<String> roles, String name, String phone) {
-        this.email         = email;
-        this.passwordHash  = passwordHash;
-        this.roles         = roles;
-        this.name          = name;
-        this.phone         = phone;
-        this.createdAt     = Instant.now();
-        this.emailVerified = false;
-        this.riskScore     = 1;
-        this.riskBucket    = "LOW";
-        this.depositAmount = 100.0;
+        this.email             = email;
+        this.passwordHash      = passwordHash;
+        this.roles             = roles;
+        this.name              = name;
+        this.phone             = phone;
+        this.createdAt         = Instant.now();
+        this.emailVerified     = false;
+        this.riskScore         = 1;
+        this.riskBucket        = "LOW";
+        this.depositAmount     = 100.0;
         this.bookingRestricted = false;
     }
 
+    // ── Getters/Setters ───────────────────────────────────────────────────
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
 
@@ -89,5 +99,33 @@ public class User {
     public void setBackgroundCheckNotes(String notes) { this.backgroundCheckNotes = notes; }
 
     public Instant getBackgroundCheckedAt() { return backgroundCheckedAt; }
-    public void setBackgroundCheckedAt(Instant backgroundCheckedAt) { this.backgroundCheckedAt = backgroundCheckedAt; }
+    public void setBackgroundCheckedAt(Instant v) { this.backgroundCheckedAt = v; }
+
+    public String getDlPhotoUrl() { return dlPhotoUrl; }
+    public void setDlPhotoUrl(String v) { this.dlPhotoUrl = v; }
+
+    public String getDlStatus() { return dlStatus; }
+    public void setDlStatus(String v) { this.dlStatus = v; }
+
+    public String getDlApprovedBy() { return dlApprovedBy; }
+    public void setDlApprovedBy(String v) { this.dlApprovedBy = v; }
+
+    public Instant getDlApprovedAt() { return dlApprovedAt; }
+    public void setDlApprovedAt(Instant v) { this.dlApprovedAt = v; }
+
+    public Instant getDlExpiresAt() { return dlExpiresAt; }
+    public void setDlExpiresAt(Instant v) { this.dlExpiresAt = v; }
+
+    public Instant getDlUploadedAt() { return dlUploadedAt; }
+    public void setDlUploadedAt(Instant v) { this.dlUploadedAt = v; }
+
+    public String getDlRejectionReason() { return dlRejectionReason; }
+    public void setDlRejectionReason(String v) { this.dlRejectionReason = v; }
+
+    // Helper: is DL currently valid (approved and not expired)
+    public boolean isDlValid() {
+        if (!"APPROVED".equals(dlStatus)) return false;
+        if (dlExpiresAt != null && dlExpiresAt.isBefore(Instant.now())) return false;
+        return true;
+    }
 }

@@ -44,6 +44,7 @@ public class AuthController {
         this.verificationTokenRepository = verificationTokenRepository;
     }
 
+    // ── POST /api/auth/register ───────────────────────────────────────────
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody Map<String, Object> body) {
         String email    = (String) body.get("email");
@@ -113,6 +114,7 @@ public class AuthController {
         ));
     }
 
+    // ── GET /api/auth/verify-email ────────────────────────────────────────
     @GetMapping("/verify-email")
     public ResponseEntity<?> verifyEmail(@RequestParam String token) {
         try {
@@ -151,6 +153,7 @@ public class AuthController {
         }
     }
 
+    // ── POST /api/auth/login ──────────────────────────────────────────────
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Map<String, String> body) {
         String email    = body.get("email");
@@ -194,6 +197,7 @@ public class AuthController {
         ));
     }
 
+    // ── POST /api/auth/refresh ────────────────────────────────────────────
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(@RequestBody Map<String, String> body) {
         String token = body.get("refreshToken");
@@ -204,5 +208,126 @@ public class AuthController {
         String subject = claims.getSubject();
         String access  = jwtUtil.generateAccessToken(subject, Map.of("userId", subject));
         return ResponseEntity.ok(Map.of("accessToken", access));
+    }
+
+    // ── GET /api/auth/admin/users — list all users (admin) ───────────────
+    @GetMapping("/admin/users")
+    public ResponseEntity<?> getAllUsers() {
+        return ResponseEntity.ok(userRepository.findAll().stream().map(u -> Map.of(
+            "id",           u.getId(),
+            "email",        u.getEmail()     != null ? u.getEmail()     : "",
+            "name",         u.getName()      != null ? u.getName()      : "",
+            "phone",        u.getPhone()     != null ? u.getPhone()     : "",
+            "riskBucket",   u.getRiskBucket() != null ? u.getRiskBucket() : "LOW",
+            "riskScore",    u.getRiskScore(),
+            "depositAmount",u.getDepositAmount(),
+            "bookingRestricted", u.isBookingRestricted(),
+            "emailVerified",u.isEmailVerified(),
+            "dlStatus",     u.getDlStatus()   != null ? u.getDlStatus()   : "NONE",
+            "dlValid",      u.isDlValid()
+        )).toList());
+    }
+
+    // ── GET /api/auth/admin/users/{userId} — get single user ─────────────
+    // Used internally by booking-service UserClient to get customer name/email/phone
+    @GetMapping("/admin/users/{userId}")
+    public ResponseEntity<?> getUserById(@PathVariable("userId") String userId) {
+        return userRepository.findById(userId)
+            .map(u -> ResponseEntity.ok(Map.<String, Object>of(
+                "id",           u.getId(),
+                "email",        u.getEmail()     != null ? u.getEmail()     : "",
+                "name",         u.getName()      != null ? u.getName()      : "",
+                "phone",        u.getPhone()     != null ? u.getPhone()     : "",
+                "dlStatus",     u.getDlStatus()   != null ? u.getDlStatus()   : "NONE",
+                "dlPhotoUrl",   u.getDlPhotoUrl() != null ? u.getDlPhotoUrl() : "",
+                "dlApprovedAt", u.getDlApprovedAt() != null ? u.getDlApprovedAt().toString() : "",
+                "dlExpiresAt",  u.getDlExpiresAt()  != null ? u.getDlExpiresAt().toString()  : "",
+                "dlValid",      u.isDlValid()
+            )))
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ── GET /api/auth/users/me/dl-status — customer checks their own DL ──
+    @GetMapping("/users/me/dl-status")
+    public ResponseEntity<?> getMyDlStatus(
+            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+        if (userId == null || userId.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "X-User-Id header required"));
+        return userRepository.findById(userId)
+            .map(u -> ResponseEntity.ok(Map.<String, Object>of(
+                "dlStatus",     u.getDlStatus()   != null ? u.getDlStatus()   : "NONE",
+                "dlPhotoUrl",   u.getDlPhotoUrl() != null ? u.getDlPhotoUrl() : "",
+                "dlExpiresAt",  u.getDlExpiresAt()  != null ? u.getDlExpiresAt().toString()  : "",
+                "dlApprovedAt", u.getDlApprovedAt() != null ? u.getDlApprovedAt().toString() : "",
+                "dlValid",      u.isDlValid()
+            )))
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ── POST /api/auth/users/me/dl-upload — customer saves DL URL ────────
+    // Called after booking-service uploads photo to S3 and gets back the URL
+    @PostMapping("/users/me/dl-upload")
+    public ResponseEntity<?> saveDlUrl(
+            @RequestHeader(value = "X-User-Id", required = false) String userId,
+            @RequestBody Map<String, String> body) {
+        if (userId == null || userId.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "X-User-Id header required"));
+
+        String photoUrl   = body.get("dlPhotoUrl");
+        String expiresStr = body.get("dlExpiresAt");
+
+        if (photoUrl == null || photoUrl.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "dlPhotoUrl required"));
+
+        return userRepository.findById(userId).map(u -> {
+            u.setDlPhotoUrl(photoUrl);
+            u.setDlStatus("PENDING_REVIEW");
+            u.setDlUploadedAt(Instant.now());
+            u.setDlApprovedAt(null);
+            u.setDlApprovedBy(null);
+            u.setDlRejectionReason(null);
+            if (expiresStr != null && !expiresStr.isBlank()) {
+                try { u.setDlExpiresAt(Instant.parse(expiresStr)); }
+                catch (Exception ignored) {}
+            }
+            userRepository.save(u);
+            return ResponseEntity.ok(Map.of(
+                "status", "PENDING_REVIEW",
+                "message", "DL submitted for review"
+            ));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    // ── POST /api/auth/admin/users/{userId}/dl-approve ────────────────────
+    @PostMapping("/admin/users/{userId}/dl-approve")
+    public ResponseEntity<?> approveDl(
+            @PathVariable("userId") String userId,
+            @RequestHeader(value = "X-User-Id", required = false) String adminId) {
+        return userRepository.findById(userId).map(u -> {
+            u.setDlStatus("APPROVED");
+            u.setDlApprovedBy(adminId);
+            u.setDlApprovedAt(Instant.now());
+            u.setDlRejectionReason(null);
+            userRepository.save(u);
+            return ResponseEntity.ok(Map.of("status", "APPROVED"));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    // ── POST /api/auth/admin/users/{userId}/dl-reject ─────────────────────
+    @PostMapping("/admin/users/{userId}/dl-reject")
+    public ResponseEntity<?> rejectDl(
+            @PathVariable("userId") String userId,
+            @RequestHeader(value = "X-User-Id", required = false) String adminId,
+            @RequestBody(required = false) Map<String, String> body) {
+        String reason = body != null
+            ? body.getOrDefault("reason", "DL not accepted")
+            : "DL not accepted";
+        return userRepository.findById(userId).map(u -> {
+            u.setDlStatus("REJECTED");
+            u.setDlRejectionReason(reason);
+            u.setDlApprovedAt(null);
+            userRepository.save(u);
+            return ResponseEntity.ok(Map.of("status", "REJECTED", "reason", reason));
+        }).orElse(ResponseEntity.notFound().build());
     }
 }

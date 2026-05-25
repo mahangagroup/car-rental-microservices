@@ -1,0 +1,201 @@
+package com.mcr.rental.booking.controller;
+
+import com.mcr.rental.booking.model.Booking;
+import com.mcr.rental.booking.repo.BookingRepository;
+import com.mcr.rental.booking.service.BookingEmailService;
+import com.mcr.rental.booking.service.S3UploadService;
+import com.mcr.rental.booking.client.UserClient;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.beans.factory.annotation.Value;
+
+import java.time.Instant;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Handles Driver License upload and approval flow.
+ *
+ * Flow:
+ *   1. Customer picks dates → POST /api/bookings/{id}/dl-upload (multipart photo)
+ *      → photo saved to S3, booking status → LICENSE_REVIEW
+ *      → admin notified with DL photo
+ *   2. Admin reviews → POST /api/bookings/{id}/dl-approve or /dl-reject
+ *      → if approved: booking status → REQUESTED, customer notified to pay deposit
+ *      → if rejected: booking status → REJECTED, customer notified with reason
+ */
+@RestController
+@RequestMapping("/api/bookings")
+public class BookingDlController {
+
+    private final BookingRepository   repo;
+    private final S3UploadService     s3;
+    private final BookingEmailService emailService;
+    private final UserClient          userClient;
+    private final WebClient           authClient;
+
+    public BookingDlController(BookingRepository repo,
+                                S3UploadService s3,
+                                BookingEmailService emailService,
+                                UserClient userClient,
+                                @Value("${auth.service.url:http://auth-service.railway.internal:80}") String authUrl) {
+        this.repo         = repo;
+        this.s3           = s3;
+        this.emailService = emailService;
+        this.userClient   = userClient;
+        this.authClient   = WebClient.builder().baseUrl(authUrl).build();
+    }
+
+    // ── GET /api/bookings/dl-check — check if user has valid DL on file ──
+    @GetMapping("/dl-check")
+    public ResponseEntity<?> checkDlStatus(
+            @RequestHeader(value = "X-User-Id", required = false) String userId) {
+        if (userId == null) return ResponseEntity.ok(Map.of("dlStatus", "NONE", "dlValid", false));
+        try {
+            Map result = authClient.get()
+                .uri("/api/auth/admin/users/" + userId)
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block();
+            if (result == null) return ResponseEntity.ok(Map.of("dlStatus", "NONE", "dlValid", false));
+            return ResponseEntity.ok(Map.of(
+                "dlStatus",     result.getOrDefault("dlStatus", "NONE"),
+                "dlValid",      result.getOrDefault("dlValid", false),
+                "dlPhotoUrl",   result.getOrDefault("dlPhotoUrl", ""),
+                "dlApprovedAt", result.getOrDefault("dlApprovedAt", ""),
+                "dlExpiresAt",  result.getOrDefault("dlExpiresAt", "")
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.ok(Map.of("dlStatus", "NONE", "dlValid", false));
+        }
+    }
+
+    // ── POST /api/bookings/{id}/dl-upload — upload DL photo for booking ──
+    @PostMapping(value = "/{id}/dl-upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadDl(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Id", required = false) String userId,
+            @RequestPart("file") MultipartFile file) {
+        Optional<Booking> opt = repo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking booking = opt.get();
+
+        try {
+            // Upload to S3
+            String dlUrl = s3.upload(file, "driver-licenses/" + userId);
+
+            // Update booking
+            booking.setDlPhotoUrl(dlUrl);
+            booking.setDlUploadedAt(Instant.now());
+            booking.setStatus("LICENSE_REVIEW");
+            repo.save(booking);
+
+            // Save DL to user profile in auth-service
+            try {
+                authClient.post()
+                    .uri("/api/auth/users/me/dl-upload")
+                    .header("X-User-Id", userId)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue(Map.of("dlPhotoUrl", dlUrl))
+                    .retrieve()
+                    .bodyToMono(Map.class)
+                    .block();
+            } catch (Exception e) {
+                System.err.println("Failed to save DL to user profile: " + e.getMessage());
+            }
+
+            // Notify admin
+            String userEmail   = userClient.getUserEmail(booking.getUserId());
+            String userName    = userClient.getUserName(booking.getUserId());
+            String vehicleName = "Vehicle #" + booking.getVehicleId();
+            try {
+                emailService.sendDlReviewRequired(userEmail, userName, bookingId, vehicleName, dlUrl,
+                    booking.getStartDate(), booking.getEndDate());
+            } catch (Exception e) {
+                System.err.println("Failed to send DL review email: " + e.getMessage());
+            }
+
+            return ResponseEntity.ok(Map.of(
+                "status", "LICENSE_REVIEW",
+                "dlPhotoUrl", dlUrl,
+                "message", "Driver license submitted. An admin will review it shortly."
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                .body(Map.of("error", "Upload failed: " + e.getMessage()));
+        }
+    }
+
+    // ── POST /api/bookings/{id}/dl-approve — admin approves DL ──────────
+    @PostMapping("/{id}/dl-approve")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER')")
+    public ResponseEntity<?> approveDl(@PathVariable("id") String bookingId,
+                                        @RequestHeader("X-User-Id") String adminId) {
+        Optional<Booking> opt = repo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking booking = opt.get();
+
+        if (!"LICENSE_REVIEW".equals(booking.getStatus()))
+            return ResponseEntity.badRequest().body(Map.of("error", "Booking is not in LICENSE_REVIEW state"));
+
+        booking.setStatus("REQUESTED");
+        booking.setDlApprovedAt(Instant.now());
+        booking.setDlApprovedBy(adminId);
+        repo.save(booking);
+
+        // Approve DL in user profile too
+        try {
+            authClient.post()
+                .uri("/api/auth/admin/users/" + booking.getUserId() + "/dl-approve")
+                .header("X-User-Id", adminId)
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block();
+        } catch (Exception e) {
+            System.err.println("Failed to approve DL in user profile: " + e.getMessage());
+        }
+
+        // Notify customer to proceed with deposit
+        try {
+            String userEmail   = userClient.getUserEmail(booking.getUserId());
+            String userName    = userClient.getUserName(booking.getUserId());
+            emailService.sendDlApproved(userEmail, userName, bookingId,
+                booking.getStartDate(), booking.getEndDate(), booking.getDepositAmount());
+        } catch (Exception e) {
+            System.err.println("Failed to send DL approved email: " + e.getMessage());
+        }
+
+        return ResponseEntity.ok(Map.of("status", "REQUESTED",
+            "message", "DL approved. Customer notified to pay deposit."));
+    }
+
+    // ── POST /api/bookings/{id}/dl-reject — admin rejects DL ────────────
+    @PostMapping("/{id}/dl-reject")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER')")
+    public ResponseEntity<?> rejectDl(@PathVariable("id") String bookingId,
+                                       @RequestHeader("X-User-Id") String adminId,
+                                       @RequestBody(required = false) Map<String, String> body) {
+        Optional<Booking> opt = repo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking booking = opt.get();
+
+        String reason = body != null ? body.getOrDefault("reason", "Driver license not accepted") : "Driver license not accepted";
+        booking.setStatus("REJECTED");
+        repo.save(booking);
+
+        // Notify customer
+        try {
+            String userEmail = userClient.getUserEmail(booking.getUserId());
+            String userName  = userClient.getUserName(booking.getUserId());
+            emailService.sendDlRejected(userEmail, userName, bookingId, reason);
+        } catch (Exception e) {
+            System.err.println("Failed to send DL rejected email: " + e.getMessage());
+        }
+
+        return ResponseEntity.ok(Map.of("status", "REJECTED", "reason", reason));
+    }
+}

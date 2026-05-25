@@ -23,6 +23,8 @@ type Booking = {
   startDate: string;
   endDate: string;
   status: string;
+  dlPhotoUrl?: string;
+  dlApprovedAt?: string;
   rentalType: string;
   totalPrice: number;
   grandTotal: number;
@@ -55,6 +57,7 @@ type VehicleInfo = {
 const statusColor = (s: string): "success" | "warning" | "error" | "default" => {
   switch (s) {
     case "CONFIRMED":  return "success";
+    case "LICENSE_REVIEW": return "warning";
     case "REQUESTED":  return "warning";
     case "CANCELLED":
     case "REJECTED":   return "error";
@@ -154,6 +157,7 @@ const AdminBookings: React.FC = () => {
   // Stats
   const stats = {
     total:     bookings.length,
+    dlReview: bookings.filter(b => b.status === "LICENSE_REVIEW").length,
     requested: bookings.filter(b => b.status === "REQUESTED").length,
     confirmed: bookings.filter(b => b.status === "CONFIRMED").length,
     revenue:   bookings.filter(b => b.status === "CONFIRMED" || b.status === "COMPLETED")
@@ -338,6 +342,31 @@ const AdminBookings: React.FC = () => {
                       {/* Actions */}
                       <TableCell align="right">
                         <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                          {b.status === "LICENSE_REVIEW" && (
+                            <Stack spacing={0.5} alignItems="flex-end">
+                              {b.dlPhotoUrl && (
+                                <Button size="small" variant="text" color="primary"
+                                  href={b.dlPhotoUrl} target="_blank"
+                                  sx={{ textTransform: "none", fontSize: "0.7rem", p: 0.5 }}>
+                                  🪪 View DL
+                                </Button>
+                              )}
+                              <Stack direction="row" spacing={0.5}>
+                                <Button size="small" variant="contained" color="success"
+                                  disabled={!!actionLoading}
+                                  onClick={() => approveDl(b.id)}
+                                  sx={{ textTransform: "none", fontSize: "0.7rem", minWidth: 80 }}>
+                                  {actionLoading === b.id + "_dl_approve" ? "..." : "✅ Approve DL"}
+                                </Button>
+                                <Button size="small" variant="outlined" color="error"
+                                  disabled={!!actionLoading}
+                                  onClick={() => rejectDl(b.id)}
+                                  sx={{ textTransform: "none", fontSize: "0.7rem", minWidth: 70 }}>
+                                  {actionLoading === b.id + "_dl_reject" ? "..." : "❌ Reject"}
+                                </Button>
+                              </Stack>
+                            </Stack>
+                          )}
                           {b.status === "REQUESTED" && (
                             <>
                               <Button size="small" variant="contained" color="success"
@@ -363,17 +392,10 @@ const AdminBookings: React.FC = () => {
                               </IconButton>
                             </Tooltip>
                           )}
-                          {(b.status === "CONFIRMED" || b.status === "REQUESTED") && (
+                          {(b.status === "CONFIRMED" || b.status === "REQUESTED" || b.status === "LICENSE_REVIEW") && (
                             <Tooltip title="Cancel booking">
                               <IconButton size="small" color="warning" onClick={() => setCancelId(b.id)}>
                                 <CancelIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-                          {(b.status === "CANCELLED" || b.status === "REJECTED") && (
-                            <Tooltip title="Delete booking">
-                              <IconButton size="small" color="error" onClick={() => setDeleteId(b.id)}>
-                                <DeleteForeverIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
                           )}

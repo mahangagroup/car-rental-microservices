@@ -313,6 +313,150 @@ public class BookingEmailService {
             </div>""".formatted(eventType, shortId, customerEmail, vehicleName, details, baseUrl);
     }
 
+
+    // ── DL Review Required — notifies admin + confirms to customer ────────
+    public void sendDlReviewRequired(String customerEmail, String customerName,
+                                      String bookingId, String vehicleName,
+                                      String dlPhotoUrl,
+                                      Instant startDate, Instant endDate) {
+        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy")
+            .withZone(ZoneId.of("America/Chicago"));
+
+        // Admin notification
+        String adminHtml = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+                <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;">Driver License Review Required</p>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#f57c00;margin-top:0;">&#x1FAA9; New DL Review &mdash; Booking #%s</h2>
+                <p><strong>Customer:</strong> %s (%s)</p>
+                <p><strong>Vehicle:</strong> %s</p>
+                <p><strong>Dates:</strong> %s &mdash; %s</p>
+                <div style="margin:20px 0;padding:16px;background:#fff8e1;border-left:4px solid #f57c00;border-radius:4px;">
+                  <p style="margin:0;font-weight:700;">Driver License Photo:</p>
+                  <a href="%s" target="_blank" style="color:#1565C0;">&#x1F517; View Driver License</a>
+                </div>
+                <a href="https://drivemcr.com/admin"
+                   style="display:inline-block;background:#2e7d32;color:white;padding:12px 24px;
+                          text-decoration:none;border-radius:6px;font-weight:700;margin-top:8px;">
+                  Review in Admin Dashboard &#x2192;
+                </a>
+                <p style="color:#666;font-size:13px;margin-top:16px;">
+                  Find booking #%s and click <strong>Approve DL</strong> or <strong>Reject DL</strong>.
+                </p>
+              </div>
+            </div>
+            """.formatted(shortId, customerName, customerEmail, vehicleName,
+                fmt.format(startDate), fmt.format(endDate), dlPhotoUrl, shortId);
+
+        sendEmail(supportEmail,
+            "&#x1FAA9; DL Review Required &mdash; Booking #" + shortId + " &mdash; " + customerName,
+            adminHtml, null, null);
+
+        // Customer confirmation
+        String customerHtml = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#f57c00;margin-top:0;">&#x1FAA9; Driver License Received &mdash; Under Review</h2>
+                <p>Hi %s,</p>
+                <p>Thank you for uploading your driver license for booking <strong>#%s</strong>.</p>
+                <p>Our team will review it shortly. Once approved, you&#x27;ll receive an email
+                   with instructions to pay the security deposit and confirm your booking.</p>
+                <div style="background:#f5f5f5;padding:16px;border-radius:8px;margin:16px 0;">
+                  <p style="margin:0;"><strong>Vehicle:</strong> %s</p>
+                  <p style="margin:8px 0 0;"><strong>Dates:</strong> %s &mdash; %s</p>
+                </div>
+                <p style="color:#666;font-size:13px;">
+                  Questions? Contact us at <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>
+                </p>
+              </div>
+            </div>
+            """.formatted(customerName, shortId, vehicleName,
+                fmt.format(startDate), fmt.format(endDate));
+
+        sendEmail(customerEmail,
+            "&#x2705; Driver License Received &mdash; MCR Car Rental #" + shortId,
+            customerHtml, null, null);
+    }
+
+    // ── DL Approved — customer notified to pay deposit ───────────────────
+    public void sendDlApproved(String toEmail, String customerName,
+                                String bookingId, Instant startDate,
+                                Instant endDate, double depositAmount) {
+        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy")
+            .withZone(ZoneId.of("America/Chicago"));
+
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#2e7d32;margin-top:0;">&#x2705; Driver License Approved!</h2>
+                <p>Hi %s,</p>
+                <p>Your driver license for booking <strong>#%s</strong> has been
+                   <strong style="color:#2e7d32;">approved</strong>.</p>
+                <p>To confirm your booking, please log in and pay the security deposit:</p>
+                <div style="background:#e8f5e9;padding:16px;border-radius:8px;margin:16px 0;border-left:4px solid #2e7d32;">
+                  <p style="margin:0;font-size:20px;font-weight:800;color:#2e7d32;">
+                    Security Deposit: $%.2f
+                  </p>
+                  <p style="margin:8px 0 0;color:#555;">Dates: %s &mdash; %s</p>
+                </div>
+                <a href="https://drivemcr.com/profile"
+                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
+                          text-decoration:none;border-radius:8px;font-weight:700;margin:16px 0;">
+                  Pay Deposit &amp; Confirm Booking &#x2192;
+                </a>
+                <p style="color:#666;font-size:13px;">Your booking will be confirmed once the deposit is received.</p>
+              </div>
+            </div>
+            """.formatted(customerName, shortId, depositAmount,
+                fmt.format(startDate), fmt.format(endDate));
+
+        sendEmail(toEmail,
+            "&#x2705; DL Approved &mdash; Pay Deposit to Confirm Booking #" + shortId,
+            html, null, null);
+    }
+
+    // ── DL Rejected — customer notified ──────────────────────────────────
+    public void sendDlRejected(String toEmail, String customerName,
+                                String bookingId, String reason) {
+        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#c62828;margin-top:0;">&#x274C; Driver License Not Accepted</h2>
+                <p>Hi %s,</p>
+                <p>Unfortunately we were unable to accept the driver license submitted for booking
+                   <strong>#%s</strong>.</p>
+                <div style="background:#ffebee;padding:16px;border-radius:8px;margin:16px 0;border-left:4px solid #c62828;">
+                  <p style="margin:0;font-weight:700;">Reason:</p>
+                  <p style="margin:8px 0 0;">%s</p>
+                </div>
+                <p>Please contact us at
+                   <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>
+                   or make a new booking with an updated driver license.</p>
+              </div>
+            </div>
+            """.formatted(customerName, shortId, reason);
+
+        sendEmail(toEmail,
+            "&#x274C; Driver License Not Accepted &mdash; MCR Car Rental #" + shortId,
+            html, null, null);
+    }
+
     private void sendEmail(String toEmail, String subject, String htmlContent,
                             String attachmentBase64, String attachmentFilename) {
         if (toEmail == null || toEmail.isBlank()) return;

@@ -30,8 +30,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,  "/api/bookings/active-vehicle-ids").permitAll()
                 .requestMatchers(HttpMethod.GET,  "/api/bookings/vehicle/*/booked-dates").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/webhooks/turo-email").permitAll()
-                .requestMatchers(HttpMethod.GET,  "/api/turo-earnings").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
-                .requestMatchers(HttpMethod.POST, "/api/turo-earnings").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
+                .requestMatchers(HttpMethod.GET,  "/api/webhooks/turo-email").permitAll()
+
+                // DL upload and review
+                .requestMatchers(HttpMethod.GET,  "/api/bookings/dl-check").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/bookings/*/dl-upload").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/bookings/*/dl-approve").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER")
+                .requestMatchers(HttpMethod.POST, "/api/bookings/*/dl-reject").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER")
                 .requestMatchers(HttpMethod.GET,  "/api/webhooks/turo-email").permitAll()
 
                 // ── Authenticated customer endpoints ──────────────────────
