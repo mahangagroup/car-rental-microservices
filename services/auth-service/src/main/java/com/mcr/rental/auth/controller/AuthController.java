@@ -213,19 +213,21 @@ public class AuthController {
     // ── GET /api/auth/admin/users — list all users (admin) ───────────────
     @GetMapping("/admin/users")
     public ResponseEntity<?> getAllUsers() {
-        return ResponseEntity.ok(userRepository.findAll().stream().map(u -> Map.of(
-            "id",           u.getId(),
-            "email",        u.getEmail()     != null ? u.getEmail()     : "",
-            "name",         u.getName()      != null ? u.getName()      : "",
-            "phone",        u.getPhone()     != null ? u.getPhone()     : "",
-            "riskBucket",   u.getRiskBucket() != null ? u.getRiskBucket() : "LOW",
-            "riskScore",    u.getRiskScore(),
-            "depositAmount",u.getDepositAmount(),
-            "bookingRestricted", u.isBookingRestricted(),
-            "emailVerified",u.isEmailVerified(),
-            "dlStatus",     u.getDlStatus()   != null ? u.getDlStatus()   : "NONE",
-            "dlValid",      u.isDlValid()
-        )).toList());
+        return ResponseEntity.ok(userRepository.findAll().stream().map(u -> {
+            java.util.HashMap<String, Object> m = new java.util.HashMap<>();
+            m.put("id",                u.getId());
+            m.put("email",             u.getEmail()      != null ? u.getEmail()      : "");
+            m.put("name",              u.getName()       != null ? u.getName()       : "");
+            m.put("phone",             u.getPhone()      != null ? u.getPhone()      : "");
+            m.put("riskBucket",        u.getRiskBucket() != null ? u.getRiskBucket() : "LOW");
+            m.put("riskScore",         u.getRiskScore());
+            m.put("depositAmount",     u.getDepositAmount());
+            m.put("bookingRestricted", u.isBookingRestricted());
+            m.put("emailVerified",     u.isEmailVerified());
+            m.put("dlStatus",          u.getDlStatus()   != null ? u.getDlStatus()   : "NONE");
+            m.put("dlValid",           u.isDlValid());
+            return m;
+        }).toList());
     }
 
     // ── GET /api/auth/admin/users/{userId} — get single user ─────────────
