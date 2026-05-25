@@ -41,6 +41,13 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: turo-earnings
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/turo-earnings/**
+          filters:
+            - PreserveHostHeader
+
         - id: promo-codes
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:

@@ -108,14 +108,21 @@ const AdminFinancials: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [bookRes, vehRes] = await Promise.all([
+      const [bookRes, vehRes, turoRes] = await Promise.all([
         api.get("/api/bookings"),
         api.get("/api/vehicles"),
+        api.get("/api/turo-earnings").catch(() => ({ data: null })),
       ]);
       setBookings(Array.isArray(bookRes.data) ? bookRes.data : []);
       setVehicles(Array.isArray(vehRes.data) ? vehRes.data : []);
 
-      // Load costs from localStorage (persisted per browser session)
+      // Auto-load saved Turo data
+      if (turoRes.data?.trips?.length) {
+        setTuroData(turoRes.data.trips);
+        setTuroFileName(turoRes.data.fileName || "Saved Turo data");
+      }
+
+      // Load costs from localStorage
       const saved = localStorage.getItem("mcr_vehicle_costs");
       if (saved) setCosts(JSON.parse(saved));
     } catch (e: any) {
@@ -238,6 +245,19 @@ const AdminFinancials: React.FC = () => {
       }
       setTuroData(trips);
       setTuroFileName(file.name);
+
+      // Auto-save to backend
+      const totalEarnings = trips.reduce((s, t) => s + t.totalEarnings, 0);
+      api.post("/api/turo-earnings", {
+        fileName:      file.name,
+        tripCount:     trips.length,
+        totalEarnings,
+        trips,
+      }).then(() => {
+        console.log("Turo data saved to server");
+      }).catch(e => {
+        console.error("Failed to save Turo data:", e.message);
+      });
     };
     reader.readAsText(file);
   };
