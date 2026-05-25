@@ -18,7 +18,21 @@ public class SpaController {
             .GET("/", request -> ServerResponse.ok()
                 .contentType(org.springframework.http.MediaType.TEXT_HTML)
                 .bodyValue(index))
+            // Single-level: /login /admin /vehicles /contact
             .GET("/{path:[^\\.]*}", request -> ServerResponse.ok()
+                .contentType(org.springframework.http.MediaType.TEXT_HTML)
+                .bodyValue(index))
+            // Two-level: /vehicles/abc123 /admin/financials /bookings/xyz/audit
+            .GET("/vehicles/{id}", request -> ServerResponse.ok()
+                .contentType(org.springframework.http.MediaType.TEXT_HTML)
+                .bodyValue(index))
+            .GET("/admin/financials", request -> ServerResponse.ok()
+                .contentType(org.springframework.http.MediaType.TEXT_HTML)
+                .bodyValue(index))
+            .GET("/bookings/{id}/audit", request -> ServerResponse.ok()
+                .contentType(org.springframework.http.MediaType.TEXT_HTML)
+                .bodyValue(index))
+            .GET("/bookings/{id}/{path}", request -> ServerResponse.ok()
                 .contentType(org.springframework.http.MediaType.TEXT_HTML)
                 .bodyValue(index))
             .build();
