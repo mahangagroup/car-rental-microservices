@@ -41,6 +41,13 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: rental-settings
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/rental-settings/**
+          filters:
+            - PreserveHostHeader
+
         - id: turo-earnings
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:

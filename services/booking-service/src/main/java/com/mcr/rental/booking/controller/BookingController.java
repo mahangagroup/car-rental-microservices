@@ -8,6 +8,8 @@ import com.mcr.rental.booking.model.BookingExtension;
 import com.mcr.rental.booking.model.InsurancePlan;
 import com.mcr.rental.booking.model.InsuranceSelection;
 import com.mcr.rental.booking.repo.BookingRepository;
+import com.mcr.rental.booking.repo.RentalSettingsRepository;
+import com.mcr.rental.booking.model.RentalSettings;
 import com.mcr.rental.booking.service.BookingEmailService;
 import com.mcr.rental.booking.service.InsuranceService;
 import org.springframework.http.ResponseEntity;
@@ -32,17 +34,20 @@ public class BookingController {
     private final InsuranceService    insuranceService;
     private final BookingEmailService emailService;
     private final UserClient          userClient;
+    private final RentalSettingsRepository settingsRepo;
 
     public BookingController(BookingRepository repo,
                              VehicleClient vehicleClient,
                              InsuranceService insuranceService,
                              BookingEmailService emailService,
-                             UserClient userClient) {
+                             UserClient userClient,
+                             RentalSettingsRepository settingsRepo) {
         this.repo             = repo;
         this.vehicleClient    = vehicleClient;
         this.insuranceService = insuranceService;
         this.emailService     = emailService;
         this.userClient       = userClient;
+        this.settingsRepo    = settingsRepo;
     }
 
     // -----------------------------------------------------------------------
@@ -156,11 +161,38 @@ public class BookingController {
         if (userId.isBlank() || vehicleId.isBlank() || start.isBlank() || end.isBlank())
             return ResponseEntity.badRequest().body(Map.of("error", "userId, vehicleId, startDate, endDate required"));
 
+        String pickupTime = body.getOrDefault("pickupTime", "10:00").toString();
+        String dropoffTime = body.getOrDefault("dropoffTime", pickupTime).toString();
+
         Instant startDate, endDate;
         try { startDate = Instant.parse(start); endDate = Instant.parse(end); }
         catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Dates must be ISO-8601")); }
         if (!endDate.isAfter(startDate))
             return ResponseEntity.badRequest().body(Map.of("error", "endDate must be after startDate"));
+
+        // Validate lead time
+        RentalSettings settings = settingsRepo.findById("global").orElse(new RentalSettings());
+        int minLeadHours = settings.getMinLeadTimeHours();
+        if (minLeadHours > 0) {
+            Instant minAllowedStart = Instant.now().plusSeconds(minLeadHours * 3600L);
+            if (startDate.isBefore(minAllowedStart)) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Booking must be made at least " + minLeadHours +
+                             " hour" + (minLeadHours == 1 ? "" : "s") + " before pickup time."
+                ));
+            }
+        }
+
+        // Same-day check
+        if (!settings.isSameDayBookingAllowed()) {
+            java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("America/Chicago"));
+            java.time.LocalDate pickupDate = startDate.atZone(java.time.ZoneId.of("America/Chicago")).toLocalDate();
+            if (pickupDate.equals(today)) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Same-day bookings are not available. Please book in advance."
+                ));
+            }
+        }
 
         VehicleDto vehicle = vehicleClient.getVehicleById(vehicleId);
         if (vehicle == null) return ResponseEntity.badRequest().body(Map.of("error", "vehicle not found"));
@@ -203,6 +235,8 @@ public class BookingController {
         b.setDepositAmount(deposit);  b.setMileageOption(mileageOption);
         b.setMilesPerDay(vehicle.getMilesPerDay());
         b.setExtraMileRate(vehicle.getExtraMileRate());
+        b.setPickupTime(pickupTime);
+        b.setDropoffTime(dropoffTime);
         b.setRideshareBooking(rideshare);
         b.setRiskScore(riskScore);    b.setRiskBucket(riskBucket);
         b.setInsuranceCheckInStatus("INSURANCE_PENDING");
@@ -334,14 +368,26 @@ public class BookingController {
             return ResponseEntity.badRequest().body(Map.of("error", "newEndDate must be after current end date"));
 
         Instant currentEnd = b.getEndDate();
+        // Apply dropoff buffer from settings
+        RentalSettings extSettings = settingsRepo.findById("global").orElse(new RentalSettings());
+        int bufferHours = extSettings.getDropoffBufferHours();
+        Instant bufferedNewEnd = newEndDate.plusSeconds(bufferHours * 3600L);
+
         List<Booking> conflicts = repo.findAll().stream()
             .filter(other -> !other.getId().equals(id))
             .filter(other -> b.getVehicleId().equals(other.getVehicleId()))
-            .filter(other -> !"CANCELLED".equals(other.getStatus()) && !"REJECTED".equals(other.getStatus()))
-            .filter(other -> currentEnd.isBefore(other.getEndDate()) && newEndDate.isAfter(other.getStartDate()))
+            .filter(other -> !"CANCELLED".equals(other.getStatus()) && !"REJECTED".equals(other.getStatus())
+                          && !"LICENSE_REVIEW".equals(other.getStatus()))
+            .filter(other -> currentEnd.isBefore(other.getEndDate()) && bufferedNewEnd.isAfter(other.getStartDate()))
             .collect(Collectors.toList());
-        if (!conflicts.isEmpty())
-            return ResponseEntity.status(409).body(Map.of("error", "Extension conflicts with existing booking"));
+        if (!conflicts.isEmpty()) {
+            Booking next = conflicts.get(0);
+            return ResponseEntity.status(409).body(Map.of(
+                "error", "Extension conflicts with an existing booking starting " +
+                    next.getStartDate().toString() +
+                    (bufferHours > 0 ? " (includes " + bufferHours + "hr cleanup buffer)" : "")
+            ));
+        }
 
         int    additionalDays = (int) Duration.between(currentEnd, newEndDate).toDays();
         double extensionCost  = additionalDays * b.getDailyRate();

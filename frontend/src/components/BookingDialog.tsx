@@ -503,6 +503,12 @@ const BookingDialog: React.FC<Props> = ({
 
   const depositAmount = userDeposit ?? 100;
 
+  // Pickup time
+  const [pickupTime, setPickupTime]       = useState<string>("10:00");
+  const [allowedTimes, setAllowedTimes]   = useState<string[]>([]);
+  const [minLeadHours, setMinLeadHours]   = useState<number>(2);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+
   // DL state
   const [dlStatus, setDlStatus]         = useState<string>("NONE");
   const [dlChecked, setDlChecked]       = useState(false);
@@ -517,6 +523,23 @@ const BookingDialog: React.FC<Props> = ({
   const STEPS = dlValid
     ? ["Configure", "Insurance", "Pay Deposit", "Confirmed"]
     : ["Configure", "Driver License", "Insurance", "Pay Deposit", "Confirmed"];
+
+  // Load rental settings and DL status when dialog opens
+  useEffect(() => {
+    if (open && !settingsLoaded) {
+      api.get("/api/rental-settings")
+        .then(r => {
+          setAllowedTimes(r.data?.allowedPickupTimes || []);
+          setMinLeadHours(r.data?.minLeadTimeHours || 2);
+          setSettingsLoaded(true);
+          // Set default pickup time to first allowed time
+          if (r.data?.allowedPickupTimes?.length > 0 && pickupTime === "10:00") {
+            setPickupTime(r.data.allowedPickupTimes[0]);
+          }
+        })
+        .catch(() => setSettingsLoaded(true));
+    }
+  }, [open]);
 
   // Check DL status when dialog opens
   useEffect(() => {
@@ -550,6 +573,7 @@ const BookingDialog: React.FC<Props> = ({
       setBookingId(null); setError(null); setRideshare(false);
       setInsuranceType(null); setInsurancePlan(null); setInsuranceCost(0);
       setDlFile(null); setDlUploading(false); setDlConfirmed(false); setDlError(null); setDlChecked(false);
+      setSettingsLoaded(false);
       setPromoCode(""); setPromoResult(null); setPromoError(null);
     }
   }, [open]);
@@ -637,6 +661,8 @@ const BookingDialog: React.FC<Props> = ({
         userId: userId ?? "unknown", vehicleId,
         startDate: start!.toISOString(), endDate: end!.toISOString(),
         rentalType, mileageOption: rideshare ? "UNLIMITED" : mileageOption,
+        pickupTime,
+        dropoffTime: pickupTime,
         rideshareBooking: rideshare,
         promoCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
       });
@@ -770,6 +796,37 @@ const BookingDialog: React.FC<Props> = ({
               )}
 
               {/* Rideshare */}
+              {/* Pickup Time Selector */}
+              {allowedTimes.length > 0 && (
+                <Box>
+                  <Typography variant="subtitle2" fontWeight={700} mb={1}>
+                    🕐 Pickup Time
+                  </Typography>
+                  <Stack direction="row" flexWrap="wrap" gap={1}>
+                    {allowedTimes.map(t => {
+                      const [h, m] = t.split(":").map(Number);
+                      const ampm = h >= 12 ? "PM" : "AM";
+                      const h12  = h % 12 || 12;
+                      const label = `${h12}:${m.toString().padStart(2,"0")} ${ampm}`;
+                      return (
+                        <Chip key={t} label={label}
+                          onClick={() => setPickupTime(t)}
+                          color={pickupTime === t ? "primary" : "default"}
+                          variant={pickupTime === t ? "filled" : "outlined"}
+                          size="small"
+                          sx={{ cursor: "pointer", fontWeight: pickupTime === t ? 700 : 400 }}
+                        />
+                      );
+                    })}
+                  </Stack>
+                  {minLeadHours > 0 && (
+                    <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+                      ⏰ Must book at least {minLeadHours}hr before pickup
+                    </Typography>
+                  )}
+                </Box>
+              )}
+
               {rideshareEligible && (
                 <Box sx={{ p: 1.5, backgroundColor: "primary.50", borderRadius: 2,
                   border: "1px solid", borderColor: "primary.100" }}>

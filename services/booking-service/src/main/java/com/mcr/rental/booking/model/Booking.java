@@ -17,6 +17,8 @@ public class Booking {
     private String  vehicleId;
     private Instant startDate;
     private Instant endDate;
+    private String  pickupTime;      // "HH:mm" e.g. "10:00"
+    private String  dropoffTime;     // "HH:mm" e.g. "10:00" (same as pickup for rolling day)
     private String  status; // LICENSE_REVIEW, REQUESTED, CONFIRMED, CANCELLED, REJECTED, COMPLETED
 
     private double  taxRate    = 8.25;
@@ -46,6 +48,12 @@ public class Booking {
     private InsuranceSelection insurance;
 
     private List<BookingExtension> extensions = new ArrayList<>();
+
+    public String getPickupTime() { return pickupTime; }
+    public void setPickupTime(String v) { this.pickupTime = v; }
+
+    public String getDropoffTime() { return dropoffTime; }
+    public void setDropoffTime(String v) { this.dropoffTime = v; }
 
     // ── Driver License review ─────────────────────────────────────────────
     private String  dlPhotoUrl;      // S3 URL of uploaded DL photo

@@ -32,6 +32,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/webhooks/turo-email").permitAll()
                 .requestMatchers(HttpMethod.GET,  "/api/webhooks/turo-email").permitAll()
 
+                // Rental settings
+                .requestMatchers(HttpMethod.GET,  "/api/rental-settings").permitAll()
+                .requestMatchers(HttpMethod.GET,  "/api/rental-settings/pickup-times").permitAll()
+                .requestMatchers(HttpMethod.PUT,  "/api/rental-settings").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER")
+
                 // DL upload and review
                 .requestMatchers(HttpMethod.GET,  "/api/bookings/dl-check").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/bookings/*/dl-upload").authenticated()

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Box, Tabs, Tab, Typography, Stack, Button } from "@mui/material";
+import { Box, Tabs, Tab, Typography } from "@mui/material";
 import BookOnlineIcon        from "@mui/icons-material/BookOnline";
 import CalendarMonthIcon     from "@mui/icons-material/CalendarMonth";
 import DirectionsCarIcon     from "@mui/icons-material/DirectionsCar";
@@ -11,6 +11,7 @@ import GroupIcon             from "@mui/icons-material/Group";
 import AssignmentIcon        from "@mui/icons-material/Assignment";
 import LocalOfferIcon        from "@mui/icons-material/LocalOffer";
 import BarChartIcon          from "@mui/icons-material/BarChart";
+import TuneIcon              from "@mui/icons-material/Tune";
 import AdminBookings         from "../components/AdminBookings";
 import AdminVehicleCalendar  from "../components/AdminVehicleCalendar";
 import AdminVehicleManagement from "../components/AdminVehicleManagement";
@@ -22,8 +23,8 @@ import AdminUserManagement   from "../components/AdminUserManagement";
 import AdminTripAudit        from "../components/AdminTripAudit";
 import AdminPromoCodes       from "../components/AdminPromoCodes";
 import AdminFinancials       from "../components/AdminFinancials";
+import AdminRentalSettings   from "../components/AdminRentalSettings";
 import { useAuth }           from "../auth/AuthContext";
-import { useNavigate }       from "react-router-dom";
 
 const TabPanel: React.FC<{ children?: React.ReactNode; index: number; value: number }> = ({
   children, value, index
@@ -38,28 +39,18 @@ const AdminPage: React.FC = () => {
   const isAdmin     = roles?.includes("ADMIN");
   const isFinancial = roles?.includes("ADMIN") || roles?.includes("DELEGATE_FINANCIAL");
   const [tab, setTab] = useState(0);
-  const navigate = useNavigate();
 
   // Tab indices:
   // ADMIN:            0-Bookings 1-TripAudits 2-Calendar 3-Users 4-VehicleMgmt
-  //                   5-AddVehicle 6-Pickup 7-Delegates 8-PromoCodes 9-Payments 10-Financials
+  //                   5-AddVehicle 6-Pickup 7-Delegates 8-PromoCodes 9-BookingSettings 10-Payments 11-Financials
   // DELEGATE_FINANCIAL: 0-Bookings 1-Payments 2-Financials
 
   return (
     <Box sx={{ px: { xs: 2, md: 3 }, py: 3, maxWidth: 1200, mx: "auto" }}>
       <Typography variant="h5" fontWeight={700} mb={0.5}>Admin Dashboard</Typography>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
-        <Typography variant="body2" color="text.secondary">
-          Manage vehicles, users, bookings, trips, delegates and payments.
-        </Typography>
-        {isFinancial && (
-          <Button variant="outlined" size="small" startIcon={<BarChartIcon />}
-            onClick={() => navigate("/admin/financials")}
-            sx={{ textTransform: "none" }}>
-            Financial Dashboard
-          </Button>
-        )}
-      </Stack>
+      <Typography variant="body2" color="text.secondary" mb={3}>
+        Manage vehicles, users, bookings, trips, delegates and payments.
+      </Typography>
 
       <Box sx={{ borderBottom: 1, borderColor: "divider", overflowX: "auto" }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable"
@@ -100,6 +91,10 @@ const AdminPage: React.FC = () => {
             <Tab icon={<LocalOfferIcon />} iconPosition="start" label="Promo Codes"
               sx={{ textTransform: "none" }} />
           )}
+          {isAdmin && (
+            <Tab icon={<TuneIcon />} iconPosition="start" label="Booking Settings"
+              sx={{ textTransform: "none" }} />
+          )}
           {isFinancial && (
             <Tab icon={<PaymentsIcon />} iconPosition="start" label="Payments"
               sx={{ textTransform: "none" }} />
@@ -126,19 +121,20 @@ const AdminPage: React.FC = () => {
           <TabPanel value={tab} index={6}><AdminPickupLocations /></TabPanel>
           <TabPanel value={tab} index={7}><AdminDelegateManager /></TabPanel>
           <TabPanel value={tab} index={8}><AdminPromoCodes /></TabPanel>
+          <TabPanel value={tab} index={9}><AdminRentalSettings /></TabPanel>
         </>
       )}
 
       {/* Payments — tab 9 for admin, tab 1 for delegate */}
       {isFinancial && (
-        <TabPanel value={tab} index={isAdmin ? 9 : 1}>
+        <TabPanel value={tab} index={isAdmin ? 10 : 1}>
           <AdminPayments />
         </TabPanel>
       )}
 
       {/* Financials — tab 10 for admin, tab 2 for delegate */}
       {isFinancial && (
-        <TabPanel value={tab} index={isAdmin ? 10 : 2}>
+        <TabPanel value={tab} index={isAdmin ? 11 : 2}>
           <AdminFinancials />
         </TabPanel>
       )}
