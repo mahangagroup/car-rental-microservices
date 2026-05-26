@@ -42,11 +42,17 @@ public class VehicleAdminController {
     }
 
     @PostMapping("/{id}/blocked-dates")
-    @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> blockDates(
             @PathVariable("id") String id,
-            @RequestHeader(value = "X-User-Id", required = false) String adminId,
+            @RequestHeader(value = "X-User-Id",   required = false) String adminId,
+            @RequestHeader(value = "X-User-Role",  required = false) String userRole,
             @RequestBody Map<String, String> body) {
+        // Allow ADMIN users or internal service calls (turo-sync)
+        boolean isAdmin    = "ADMIN".equals(userRole);
+        boolean isInternal = "turo-sync".equals(adminId) || "ADMIN".equals(adminId);
+        if (!isAdmin && !isInternal) {
+            return ResponseEntity.status(403).body(Map.of("error", "Forbidden"));
+        }
 
         String start  = body.get("startDate");
         String end    = body.get("endDate");
