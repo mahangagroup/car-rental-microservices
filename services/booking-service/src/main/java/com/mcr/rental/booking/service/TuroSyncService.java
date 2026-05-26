@@ -108,13 +108,19 @@ public class TuroSyncService {
 
     private String extractVehicleFromSubject(String subject) {
         if (subject == null) return null;
-        // "Larry's trip with your GMC Yukon is booked!"
-        // "Your Cadillac XT4 trip is confirmed"
-        Matcher m = Pattern.compile(
-            "(?:with your|your)\\s+([A-Z][a-zA-Z]+(?:\\s+[A-Z][a-zA-Z0-9]+){0,3})(?:\\s+is|\\s+trip|\\s+at|$)",
-            Pattern.CASE_INSENSITIVE
-        ).matcher(subject);
-        if (m.find()) return m.group(1).trim();
+        // Only extract if a known make is mentioned — prevents false matches like "trip is booked"
+        String[] knownMakes = {"GMC", "Cadillac", "Honda", "Ford", "Toyota", "Chevrolet", "Dodge", "Chrysler"};
+        String subjectLower = subject.toLowerCase();
+        for (String make : knownMakes) {
+            if (subjectLower.contains(make.toLowerCase())) {
+                Matcher m = Pattern.compile(
+                    "(" + make + "\\s+[A-Z][a-zA-Z0-9]+(?:\\s+[A-Z][a-zA-Z0-9]+)?)",
+                    Pattern.CASE_INSENSITIVE
+                ).matcher(subject);
+                if (m.find()) return m.group(1).trim();
+                return make;
+            }
+        }
         return null;
     }
 
