@@ -270,7 +270,7 @@ public class TuroSyncService {
 
             ZoneId ct       = ZoneId.of("America/Chicago");
             String startIso = trip.startDate.atStartOfDay(ct).toInstant().toString();
-            String endIso   = trip.endDate.atStartOfDay(ct).toInstant().toString();
+            String endIso   = trip.endDate.plusDays(1).atStartOfDay(ct).toInstant().toString();
 
             Map<String, String> blockBody = new HashMap<>();
             blockBody.put("startDate", startIso);
