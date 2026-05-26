@@ -278,7 +278,7 @@ public class TuroSyncService {
             blockBody.put("reason",    "TURO_TRIP" + (trip.turoTripId != null ? "_" + trip.turoTripId : ""));
 
             webClient.post()
-                .uri("/api/admin/vehicles/" + vehicleId + "/blocked-dates")
+                .uri("/api/vehicles/" + vehicleId + "/blocked-dates")
                 .header("X-User-Id",   turoSyncAdminId)
                 .header("X-User-Role", "ADMIN")
                 .contentType(MediaType.APPLICATION_JSON)
