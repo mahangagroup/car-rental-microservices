@@ -34,6 +34,7 @@ type Props = {
   open: boolean;
   onClose: () => void;
   vehicleId: string;
+  referralCode?: string;
   vehicleName?: string;
   onBooked?: (bookingId: string) => void;
   dailyRate?: number;
@@ -664,6 +665,7 @@ const BookingDialog: React.FC<Props> = ({
         pickupTime,
         dropoffTime: pickupTime,
         rideshareBooking: rideshare,
+        referralCode: referralCode || undefined,
         promoCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
       });
       setBookingId(res.data.id || "");

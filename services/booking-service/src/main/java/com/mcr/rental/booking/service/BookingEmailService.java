@@ -457,6 +457,73 @@ public class BookingEmailService {
             html, null, null);
     }
 
+
+    // ── Referral Credit — sent to referrer when friend books ─────────────
+    public void sendReferralCredit(String toEmail, String referrerName,
+                                    String creditCode, double creditAmount,
+                                    String newUserEmail) {
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#2e7d32;margin-top:0;">&#x1F389; You earned a referral credit!</h2>
+                <p>Hi %s,</p>
+                <p>Great news! Someone you referred just completed a booking on MCR Car Rental.</p>
+                <div style="background:#e8f5e9;padding:20px;border-radius:8px;margin:20px 0;
+                            border-left:4px solid #2e7d32;text-align:center;">
+                  <p style="margin:0;font-size:14px;color:#555;">Your referral credit</p>
+                  <p style="margin:8px 0;font-size:32px;font-weight:800;color:#2e7d32;">$%.2f OFF</p>
+                  <p style="margin:0;font-size:20px;font-weight:700;letter-spacing:2px;
+                            background:white;padding:8px 16px;border-radius:4px;
+                            border:2px dashed #2e7d32;display:inline-block;">%s</p>
+                </div>
+                <p>Use this code on your next booking at MCR Car Rental. Valid for 1 year.</p>
+                <a href="https://drivemcr.com"
+                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
+                          text-decoration:none;border-radius:8px;font-weight:700;margin:8px 0;">
+                  Book Now &#x2192;
+                </a>
+                <p style="color:#666;font-size:13px;margin-top:16px;">
+                  Keep sharing your referral link to earn more credits!
+                  Every friend who books earns you a reward.
+                </p>
+              </div>
+            </div>
+            """.formatted(referrerName, creditAmount, creditCode);
+
+        sendEmail(toEmail, "&#x1F389; You earned $" + String.format("%.0f", creditAmount) +
+            " referral credit — MCR Car Rental", html, null, null);
+    }
+
+    // ── Referral Welcome — sent to new customer who used a referral code ──
+    public void sendReferralWelcome(String toEmail, String newUserName,
+                                     String referrerName, double discountAmount) {
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#1565C0;margin-top:0;">Welcome to MCR Car Rental!</h2>
+                <p>Hi %s,</p>
+                <p>%s referred you to MCR Car Rental and you saved
+                   <strong style="color:#2e7d32;">$%.2f</strong> on your booking!</p>
+                <p>After your trip, you&#x27;ll get your own referral link to share with friends
+                   and earn credits for future bookings.</p>
+                <a href="https://drivemcr.com"
+                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
+                          text-decoration:none;border-radius:8px;font-weight:700;margin:8px 0;">
+                  View Our Fleet &#x2192;
+                </a>
+              </div>
+            </div>
+            """.formatted(newUserName, referrerName, discountAmount);
+
+        sendEmail(toEmail, "Welcome to MCR Car Rental — referred by " + referrerName, html, null, null);
+    }
+
     private void sendEmail(String toEmail, String subject, String htmlContent,
                             String attachmentBase64, String attachmentFilename) {
         if (toEmail == null || toEmail.isBlank()) return;
