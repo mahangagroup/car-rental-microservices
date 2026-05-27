@@ -197,6 +197,25 @@ public class AuthController {
         ));
     }
 
+
+    // ── POST /api/auth/support/contact — contact form (public) ───────────
+    @PostMapping("/support/contact")
+    public ResponseEntity<?> contactForm(@RequestBody Map<String, String> body) {
+        String name    = body.getOrDefault("name", "").trim();
+        String email   = body.getOrDefault("email", "").trim();
+        String message = body.getOrDefault("message", "").trim();
+
+        if (name.isBlank() || email.isBlank() || message.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "name, email and message required"));
+
+        try {
+            emailService.sendContactForm(name, email, message);
+            return ResponseEntity.ok(Map.of("status", "sent"));
+        } catch (Exception e) {
+            System.err.println("Failed to send contact form: " + e.getMessage());
+            return ResponseEntity.status(500).body(Map.of("error", "Failed to send message"));
+        }
+    }
     // ── POST /api/auth/refresh ────────────────────────────────────────────
     @PostMapping("/refresh")
     public ResponseEntity<?> refresh(@RequestBody Map<String, String> body) {

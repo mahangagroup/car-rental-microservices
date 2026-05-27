@@ -266,4 +266,38 @@ public class EmailService {
             System.err.println("Failed to send email [" + subject + "]: " + e.getMessage());
         }
     }
+    public void sendContactForm(String fromName, String fromEmail, String message) {
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+                <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;">New Contact Form Submission</p>
+              </div>
+              <div style="padding:24px;">
+                <table style="width:100%;border-collapse:collapse;">
+                  <tr><td style="padding:8px 0;color:#666;width:120px;">From</td>
+                      <td style="padding:8px 0;font-weight:700;">%s</td></tr>
+                  <tr><td style="padding:8px 0;color:#666;">Email</td>
+                      <td style="padding:8px 0;"><a href="mailto:%s">%s</a></td></tr>
+                </table>
+                <div style="margin-top:16px;padding:16px;background:#f5f5f5;border-radius:8px;
+                            border-left:4px solid #1565C0;">
+                  <p style="margin:0;font-weight:700;color:#333;margin-bottom:8px;">Message:</p>
+                  <p style="margin:0;color:#444;line-height:1.7;white-space:pre-wrap;">%s</p>
+                </div>
+                <p style="margin-top:16px;">
+                  <a href="mailto:%s?subject=Re: Your MCR Car Rental inquiry"
+                     style="background:#1565C0;color:white;padding:10px 20px;text-decoration:none;
+                            border-radius:6px;font-weight:700;">
+                    Reply to %s
+                  </a>
+                </p>
+              </div>
+            </div>
+            """.formatted(fromName, fromEmail, fromEmail, message, fromEmail, fromName);
+
+        sendEmail(supportEmail, "New Contact Form: " + fromName + " <" + fromEmail + ">", html);
+    }
+
+
 }
