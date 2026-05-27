@@ -40,6 +40,7 @@ const VehiclesPage: React.FC = () => {
   const [reviewVehicle, setReviewVehicle]       = useState<Vehicle | null>(null);
   const { accessToken } = useAuth();
   const navigate = useNavigate();
+  const referralCode = localStorage.getItem("mcr_referral_code") || undefined;
   const [activeFilter, setActiveFilter] = useState<string>("All");
 
   const FILTERS = [
@@ -327,6 +328,7 @@ const VehiclesPage: React.FC = () => {
           milesPerDay={selectedVehicle.milesPerDay}
           extraMileRate={selectedVehicle.extraMileRate}
           rideshareEligible={selectedVehicle.rideshareEligible}
+          referralCode={referralCode}
           onBooked={() => setDialogOpen(false)}
         />
       )}
