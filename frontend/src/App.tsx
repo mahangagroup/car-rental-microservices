@@ -1,5 +1,5 @@
 import React from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { ThemeProvider, CssBaseline } from "@mui/material";
 import theme from "./theme";
 import MainLayout from "./layout/MainLayout";
@@ -19,6 +19,14 @@ import TripAuditPage from "./pages/TripAuditPage";
 import { AdminRoute } from "./auth/AdminRoute";
 
 const AppRoutes: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  React.useEffect(() => {
+    const ref = searchParams.get("ref");
+    if (ref) {
+      localStorage.setItem("mcr_referral_code", ref.toUpperCase());
+      console.log("Referral code captured:", ref);
+    }
+  }, []);
   const { accessToken, logout } = useAuth();
   const isAuth = !!accessToken;
   const location = useLocation();
