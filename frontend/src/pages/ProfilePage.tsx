@@ -17,6 +17,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import { useNavigate } from "react-router-dom";
 import api from "../api/client";
+import ReferralCard from "../components/ReferralCard";
 import { useAuth } from "../auth/AuthContext";
 
 type Booking = {
