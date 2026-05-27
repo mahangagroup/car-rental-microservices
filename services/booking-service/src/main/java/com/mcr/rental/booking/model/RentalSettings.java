@@ -55,11 +55,26 @@ public class RentalSettings {
     private String businessHours    = "Mon-Sat: 8am-8pm, Sun: 10am-6pm";
     private String supportAgentName = "MCR Support Team";
 
+    // ── Contact Info ─────────────────────────────────────────────────────
+    private String whatsappNumber   = "19047186455";
+    private String supportEmail     = "support@drivemcr.com";
+    private String businessHours    = "Mon-Sat: 8am-8pm, Sun: 10am-6pm";
+    private String supportAgentName = "MCR Support Team";
+
     // ── Same Day Booking ──────────────────────────────────────────────────
     // Whether same-day bookings are allowed at all
     private boolean sameDayBookingAllowed = true;
 
     // ── Metadata ──────────────────────────────────────────────────────────
+    public String getWhatsappNumber()   { return whatsappNumber; }
+    public void setWhatsappNumber(String v)   { this.whatsappNumber = v; }
+    public String getSupportEmail()     { return supportEmail; }
+    public void setSupportEmail(String v)     { this.supportEmail = v; }
+    public String getBusinessHours()    { return businessHours; }
+    public void setBusinessHours(String v)    { this.businessHours = v; }
+    public String getSupportAgentName() { return supportAgentName; }
+    public void setSupportAgentName(String v) { this.supportAgentName = v; }
+
     public String getWhatsappNumber()   { return whatsappNumber; }
     public void setWhatsappNumber(String v)   { this.whatsappNumber = v; }
     public String getSupportEmail()     { return supportEmail; }

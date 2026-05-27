@@ -17,6 +17,10 @@ type RentalSettings = {
   dayCalculationMethod: string;
   dropoffBufferHours: number;
   sameDayBookingAllowed: boolean;
+  whatsappNumber: string;
+  supportEmail: string;
+  businessHours: string;
+  supportAgentName: string;
   updatedBy?: string;
   updatedAt?: string;
 };
@@ -182,6 +186,43 @@ const AdminRentalSettings: React.FC = () => {
                   </Box>
                 }
               />
+            </Paper>
+          </Grid>
+
+          {/* Contact Info */}
+          <Grid item xs={12}>
+            <Paper sx={{ p: 3, borderRadius: 3 }}>
+              <Stack direction="row" alignItems="center" spacing={1} mb={2}>
+                <Typography variant="subtitle1" fontWeight={700}>Contact & Support Info</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  — shown on the Contact page and used for customer notifications
+                </Typography>
+              </Stack>
+              <Grid container spacing={2}>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="WhatsApp Number" size="small"
+                    value={draft.whatsappNumber || ""}
+                    onChange={e => setDraft({ ...draft, whatsappNumber: e.target.value })}
+                    helperText="Include country code, no spaces (e.g. 19047186455)" />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Support Email" size="small"
+                    value={draft.supportEmail || ""}
+                    onChange={e => setDraft({ ...draft, supportEmail: e.target.value })} />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Business Hours" size="small"
+                    value={draft.businessHours || ""}
+                    onChange={e => setDraft({ ...draft, businessHours: e.target.value })}
+                    helperText='e.g. "Mon-Sat: 8am-8pm, Sun: 10am-6pm"' />
+                </Grid>
+                <Grid item xs={12} sm={6}>
+                  <TextField fullWidth label="Support Agent / Team Name" size="small"
+                    value={draft.supportAgentName || ""}
+                    onChange={e => setDraft({ ...draft, supportAgentName: e.target.value })}
+                    helperText="Shown in AI chat and emails (e.g. MCR Support Team)" />
+                </Grid>
+              </Grid>
             </Paper>
           </Grid>
 
