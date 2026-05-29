@@ -524,6 +524,71 @@ public class BookingEmailService {
         sendEmail(toEmail, "Welcome to MCR Car Rental — referred by " + referrerName, html, null, null);
     }
 
+
+    // ── Review Request — sent after booking is confirmed ─────────────────
+    public void sendReviewRequest(String toEmail, String customerName,
+                                   String bookingId, String vehicleName,
+                                   String vehicleId) {
+        String shortId    = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String reviewUrl  = "https://drivemcr.com/vehicles/" + vehicleId;
+        String googleUrl  = "https://g.page/r/drivemcr/review"; // update with real Google review link
+
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#1565C0;margin-top:0;">&#x2B50; How was your rental?</h2>
+                <p>Hi %s,</p>
+                <p>Thank you for choosing MCR Car Rental for your recent trip in the
+                   <strong>%s</strong> (Booking #%s).</p>
+                <p>We hope you had a great experience! Your feedback helps us improve and
+                   helps other customers make informed decisions.</p>
+
+                <div style="margin:24px 0;">
+                  <p style="font-weight:700;margin-bottom:12px;">Please take 1 minute to leave a review:</p>
+
+                  <table style="width:100%;border-spacing:0 8px;">
+                    <tr>
+                      <td style="padding:4px;">
+                        <a href="%s"
+                           style="display:block;background:#1565C0;color:white;padding:14px 20px;
+                                  text-decoration:none;border-radius:8px;font-weight:700;
+                                  text-align:center;">
+                          &#x2B50; Review on MCR Car Rental
+                        </a>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td style="padding:4px;">
+                        <a href="%s"
+                           style="display:block;background:#EA4335;color:white;padding:14px 20px;
+                                  text-decoration:none;border-radius:8px;font-weight:700;
+                                  text-align:center;">
+                          &#x1F4CD; Review on Google
+                        </a>
+                      </td>
+                    </tr>
+                  </table>
+                </div>
+
+                <p style="color:#666;font-size:13px;">
+                  Both reviews take less than a minute and make a huge difference for our small business.
+                  Thank you for your support!
+                </p>
+                <p style="color:#666;font-size:13px;">
+                  Questions or concerns about your rental? Reply to this email or
+                  WhatsApp us at +1 (904) 718-6455.
+                </p>
+              </div>
+            </div>
+            """.formatted(customerName, vehicleName, shortId, reviewUrl, googleUrl);
+
+        sendEmail(toEmail, "How was your " + vehicleName + " rental? Leave a review &#x2B50;",
+            html, null, null);
+    }
+
     private void sendEmail(String toEmail, String subject, String htmlContent,
                             String attachmentBase64, String attachmentFilename) {
         if (toEmail == null || toEmail.isBlank()) return;
