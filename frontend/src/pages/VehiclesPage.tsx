@@ -196,7 +196,7 @@ const VehiclesPage: React.FC = () => {
         ))}
       </Box>
 
-      <Box mt={4} mb={2} id="fleet-section">
+      <Box mt={4} mb={2} id="fleet-section" sx={{ width: "100vw", position: "relative", left: "50%", ml: "-50vw", px: { xs: 2, sm: 4, md: 8, lg: 12 } }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.5}>
           <Typography variant="h5" fontWeight={600}>Our Fleet</Typography>
           <Typography variant="caption" color="text.secondary">
