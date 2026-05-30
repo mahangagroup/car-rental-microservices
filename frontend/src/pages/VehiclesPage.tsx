@@ -144,9 +144,8 @@ const VehiclesPage: React.FC = () => {
           <Box component="span" sx={{ color: "#64b5f6" }}>No Platform Fees.</Box>
         </Typography>
 
-        <Typography variant="h6" color="rgba(255,255,255,0.8)" fontWeight={300}
-          sx={{ mb: 3, maxWidth: 480, fontSize: { xs: "1rem", md: "1.15rem" } }}>
-          Book direct and save 15–35% vs Turo.
+        <Typography variant="h6" color="rgba(255,255,255,0.85)" fontWeight={400}
+          sx={{ mb: 3, maxWidth: 480, fontSize: { xs: "1rem", md: "1.1rem" } }}>
           Luxury SUVs, vans &amp; rideshare-ready vehicles from&nbsp;
           <Box component="span" sx={{ color: "#fff", fontWeight: 700 }}>$66/day.</Box>
         </Typography>
