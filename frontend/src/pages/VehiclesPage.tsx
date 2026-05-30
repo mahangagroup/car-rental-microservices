@@ -148,7 +148,7 @@ const VehiclesPage: React.FC = () => {
         <Typography variant="h6" color="rgba(255,255,255,0.85)" fontWeight={400}
           sx={{ mb: 3, maxWidth: 480, fontSize: { xs: "1rem", md: "1.1rem" } }}>
           Luxury SUVs, vans &amp; rideshare-ready vehicles from&nbsp;
-          <Box component="span" sx={{ color: "#fff", fontWeight: 700 }}>$66/day.</Box>
+          <Box component="span" sx={{ color: "#fff", fontWeight: 700 }}>$52/day.</Box>
         </Typography>
 
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
