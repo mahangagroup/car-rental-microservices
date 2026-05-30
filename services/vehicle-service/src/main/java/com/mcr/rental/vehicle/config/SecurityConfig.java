@@ -23,7 +23,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.GET, "/api/vehicles/**").permitAll()
                 // Allow internal service calls to blocked-dates (turo-sync webhook)
-                .requestMatchers(HttpMethod.POST, "/api/vehicles/*/blocked-dates").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/vehicles/**/blocked-dates").permitAll()
+                .requestMatchers(HttpMethod.DELETE, "/api/vehicles/*/blocked-dates/*").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/vehicles/**").hasAuthority("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/vehicles/**").hasAuthority("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/vehicles/**").hasAuthority("ADMIN")
