@@ -124,7 +124,7 @@ const VehiclesPage: React.FC = () => {
           url(https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1800&q=85)`,
         backgroundSize: "cover", backgroundPosition: "center 40%",
         display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center",
-        px: { xs: 3, md: 8 }, mx: { xs: -2, sm: -3, md: -4, lg: -6, xl: -8 }, mt: -4,
+        px: { xs: 3, md: 8 }, width: "100vw", position: "relative", left: "50%", right: "50%", ml: "-50vw", mr: "-50vw", mt: -4,
       }}>
         {/* Location pill */}
         <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75,
@@ -173,16 +173,16 @@ const VehiclesPage: React.FC = () => {
 
       {/* ── Trust badges ── */}
       <Box sx={{
-        mx: { xs: -2, sm: -3, md: -4, lg: -6, xl: -8 }, px: { xs: 2, md: 6 }, py: 2,
+        width: "100vw", position: "relative", left: "50%", right: "50%", ml: "-50vw", mr: "-50vw", px: { xs: 2, md: 6 }, py: 2,
         backgroundColor: "#0d2b6b",
         display: "flex", flexWrap: "wrap", gap: { xs: 1.5, md: 3 },
         justifyContent: "center", alignItems: "center",
       }}>
         {[
           "No hidden fees",
-          "Rideshare eligible vehicles",
-          "Serving DFW since 2024",
-          "Instant online booking",
+          "Rideshare eligible",
+          "Serving DFW",
+          "Instant booking",
           "Refundable deposit",
           "Daily · Weekly · Monthly",
         ].map(badge => (
