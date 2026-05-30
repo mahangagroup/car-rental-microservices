@@ -15,6 +15,7 @@ import SpeedIcon         from "@mui/icons-material/Speed";
 import LocalTaxiIcon     from "@mui/icons-material/LocalTaxi";
 import CloseIcon         from "@mui/icons-material/Close";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import VerifiedIcon           from "@mui/icons-material/Verified";
 import { useAuth }       from "../auth/AuthContext";
 import { useNavigate }   from "react-router-dom";
 import dayjs             from "dayjs";
@@ -401,11 +402,21 @@ const VehiclesPage: React.FC = () => {
             <Typography fontWeight={900} color="white" fontSize={18}>T</Typography>
           </Box>
           <Box>
-            <Typography variant="body2" color="white" fontWeight={700}>
-              Prefer booking through Turo?
-            </Typography>
+            <Stack direction="row" alignItems="center" spacing={0.75} mb={0.25}>
+              <Typography variant="body2" color="white" fontWeight={700}>
+                Also available on Turo
+              </Typography>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 0.4,
+                backgroundColor: "rgba(255,255,255,0.15)", borderRadius: 10,
+                px: 0.75, py: 0.25 }}>
+                <VerifiedIcon sx={{ fontSize: 12, color: "#4caf50" }} />
+                <Typography variant="caption" color="#4caf50" fontWeight={700} fontSize={10}>
+                  Verified Host
+                </Typography>
+              </Box>
+            </Stack>
             <Typography variant="caption" color="rgba(255,255,255,0.65)">
-              Find our vehicles on the Turo platform
+              Prefer Turo? Find our vehicles on the platform
             </Typography>
           </Box>
         </Stack>
