@@ -390,6 +390,33 @@ const VehiclesPage: React.FC = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Turo option */}
+      <Box sx={{ mt: 4, p: 2.5, borderRadius: 3, backgroundColor: "#0f2d5e",
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+        flexWrap: "wrap", gap: 2 }}>
+        <Stack direction="row" alignItems="center" spacing={2}>
+          <Box sx={{ width: 40, height: 40, borderRadius: "50%", backgroundColor: "#1a3f7a",
+            display: "flex", alignItems: "center", justifyContent: "center" }}>
+            <Typography fontWeight={900} color="white" fontSize={18}>T</Typography>
+          </Box>
+          <Box>
+            <Typography variant="body2" color="white" fontWeight={700}>
+              Prefer booking through Turo?
+            </Typography>
+            <Typography variant="caption" color="rgba(255,255,255,0.65)">
+              Find our vehicles on the Turo platform
+            </Typography>
+          </Box>
+        </Stack>
+        <Button variant="contained" size="small"
+          href="https://turo.com/us/en/host/31865739"
+          target="_blank"
+          sx={{ textTransform: "none", fontWeight: 700, backgroundColor: "#00a0e3",
+            "&:hover": { backgroundColor: "#0088c2" }, borderRadius: 2 }}>
+          Book on Turo ↗
+        </Button>
+      </Box>
     </>
   );
 };
