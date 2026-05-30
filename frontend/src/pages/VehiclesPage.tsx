@@ -40,7 +40,6 @@ const VehiclesPage: React.FC = () => {
   const [reviewVehicle, setReviewVehicle]       = useState<Vehicle | null>(null);
   const { accessToken } = useAuth();
   const navigate = useNavigate();
-  const referralCode = localStorage.getItem("mcr_referral_code") || undefined;
   const [activeFilter, setActiveFilter] = useState<string>("All");
 
   const FILTERS = [
@@ -116,43 +115,87 @@ const VehiclesPage: React.FC = () => {
 
   return (
     <>
-      {/* Hero Banner */}
+      {/* ── Hero ── */}
       <Box sx={{
-        position: "relative", height: { xs: 260, md: 400 },
-        backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.45), rgba(0,0,0,0.75)),
-          url(https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1600&q=80)`,
-        backgroundSize: "cover", backgroundPosition: "center",
-        display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-        textAlign: "center", px: 2, mx: -3, mt: -4,
+        position: "relative",
+        height: { xs: 320, sm: 420, md: 520 },
+        backgroundImage: `linear-gradient(135deg, rgba(10,30,80,0.82) 0%, rgba(10,30,80,0.55) 60%, rgba(0,0,0,0.3) 100%),
+          url(https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1800&q=85)`,
+        backgroundSize: "cover", backgroundPosition: "center 40%",
+        display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center",
+        px: { xs: 3, md: 8 }, mx: -3, mt: -4,
       }}>
-        <Typography variant="h3" fontWeight={700} color="white"
-          sx={{ fontSize: { xs: "2rem", md: "3rem" }, letterSpacing: 1 }}>
-          Drive in Style
+        {/* Location pill */}
+        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75,
+          backgroundColor: "rgba(255,255,255,0.15)", backdropFilter: "blur(8px)",
+          borderRadius: 10, px: 1.5, py: 0.5, mb: 2,
+          border: "1px solid rgba(255,255,255,0.25)" }}>
+          <Box sx={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: "#4caf50" }} />
+          <Typography variant="caption" color="white" fontWeight={600} letterSpacing={0.5}>
+            Prosper, TX — Serving all DFW
+          </Typography>
+        </Box>
+
+        <Typography variant="h2" fontWeight={800} color="white"
+          sx={{ fontSize: { xs: "2rem", sm: "2.75rem", md: "3.5rem" },
+                lineHeight: 1.15, mb: 1.5, maxWidth: 600 }}>
+          Rent Premium Cars.<br/>
+          <Box component="span" sx={{ color: "#64b5f6" }}>No Platform Fees.</Box>
         </Typography>
-        <Typography variant="h6" color="rgba(255,255,255,0.85)" mt={1} fontWeight={300}>
-          Premium vehicles for every journey
+
+        <Typography variant="h6" color="rgba(255,255,255,0.8)" fontWeight={300}
+          sx={{ mb: 3, maxWidth: 480, fontSize: { xs: "1rem", md: "1.15rem" } }}>
+          Book direct and save 15–35% vs Turo.
+          Luxury SUVs, vans &amp; rideshare-ready vehicles from&nbsp;
+          <Box component="span" sx={{ color: "#fff", fontWeight: 700 }}>$66/day.</Box>
         </Typography>
-        {!accessToken && (
-          <Stack direction="row" spacing={2} mt={3}>
-            <Button variant="contained" size="large" onClick={() => navigate("/login")}
-              sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", px: 4,
-                backgroundColor: "white", color: "primary.main",
-                "&:hover": { backgroundColor: "rgba(255,255,255,0.9)" } }}>
-              Sign In
-            </Button>
+
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+          <Button variant="contained" size="large"
+            onClick={() => document.getElementById("fleet-section")?.scrollIntoView({ behavior: "smooth" })}
+            sx={{ borderRadius: 2, fontWeight: 700, textTransform: "none", px: 4, py: 1.4,
+              fontSize: "1rem", backgroundColor: "#1976d2",
+              "&:hover": { backgroundColor: "#1565C0", transform: "translateY(-1px)" },
+              boxShadow: "0 4px 16px rgba(25,118,210,0.4)", transition: "all 0.2s" }}>
+            Browse Our Fleet
+          </Button>
+          {!accessToken && (
             <Button variant="outlined" size="large" onClick={() => navigate("/register")}
-              sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", px: 4,
-                borderColor: "white", color: "white",
+              sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", px: 4, py: 1.4,
+                fontSize: "1rem", borderColor: "rgba(255,255,255,0.6)", color: "white",
                 "&:hover": { borderColor: "white", backgroundColor: "rgba(255,255,255,0.1)" } }}>
-              Register
+              Create Account
             </Button>
-          </Stack>
-        )}
+          )}
+        </Stack>
       </Box>
 
-      <TuroBanner />
+      {/* ── Trust badges ── */}
+      <Box sx={{
+        mx: -3, px: { xs: 2, md: 6 }, py: 2,
+        backgroundColor: "#0d2b6b",
+        display: "flex", flexWrap: "wrap", gap: { xs: 1.5, md: 3 },
+        justifyContent: "center", alignItems: "center",
+      }}>
+        {[
+          "No hidden fees",
+          "Rideshare eligible vehicles",
+          "Serving DFW since 2024",
+          "Instant online booking",
+          "Refundable deposit",
+          "Daily · Weekly · Monthly",
+        ].map(badge => (
+          <Stack key={badge} direction="row" alignItems="center" spacing={0.75}>
+            <CheckCircleOutlineIcon sx={{ fontSize: 15, color: "#4caf50" }} />
+            <Typography variant="caption" color="rgba(255,255,255,0.9)"
+              fontWeight={500} sx={{ whiteSpace: "nowrap" }}>
+              {badge}
+            </Typography>
+          </Stack>
+        ))}
+      </Box>
 
-      <Box mt={4} mb={2}>
+      <Box mt={4} mb={2} id="fleet-section">
         <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.5}>
           <Typography variant="h5" fontWeight={600}>Our Fleet</Typography>
           <Typography variant="caption" color="text.secondary">
@@ -328,7 +371,6 @@ const VehiclesPage: React.FC = () => {
           milesPerDay={selectedVehicle.milesPerDay}
           extraMileRate={selectedVehicle.extraMileRate}
           rideshareEligible={selectedVehicle.rideshareEligible}
-          referralCode={referralCode}
           onBooked={() => setDialogOpen(false)}
         />
       )}
