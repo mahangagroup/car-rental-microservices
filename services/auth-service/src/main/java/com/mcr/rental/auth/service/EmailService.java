@@ -393,7 +393,7 @@ public class EmailService {
               </div>
             </div>
             """.formatted(count, baseUrl);
-        sendEmail(adminEmail, count + " DL review(s) pending > 48hrs — MCR", html);
+        sendEmail(supportEmail, count + " DL review(s) pending > 48hrs — MCR", html);
     }
 
 
