@@ -125,7 +125,7 @@ const VehiclesPage: React.FC = () => {
           url(https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1800&q=85)`,
         backgroundSize: "cover", backgroundPosition: "center 40%",
         display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center",
-        px: { xs: 3, md: 8 }, width: "100vw", position: "relative", left: "50%", right: "50%", ml: "-50vw", mr: "-50vw", mt: -4,
+        px: { xs: 3, md: 8 }, width: "100vw", left: "50%", right: "50%", ml: "-50vw", mr: "-50vw", mt: -4,
       }}>
         {/* Location pill */}
         <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75,
