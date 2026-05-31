@@ -60,7 +60,7 @@ const FlaggedUsersPage: React.FC = () => {
   const [bookingBlocked, setBookingBlocked] = useState(true);
   const [source,       setSource]       = useState("INTERNAL");
 
-  const token   = localStorage.getItem("mcr_token");
+  const token   = localStorage.getItem("accessToken");
   const headers = { Authorization: `Bearer ${token}` };
 
   const fetchFlags = async () => {

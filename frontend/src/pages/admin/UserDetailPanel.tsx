@@ -71,7 +71,7 @@ const UserDetailPanel: React.FC<Props> = ({ userId, open, onClose, onUserUpdated
   const [rejectionReason, setRejectionReason] = useState("");
   const [actionLoading,   setActionLoading]   = useState(false);
 
-  const token = localStorage.getItem("mcr_token");
+  const token = localStorage.getItem("accessToken");
   const headers = { Authorization: `Bearer ${token}` };
 
   const fetchAll = async () => {
