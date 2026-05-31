@@ -57,9 +57,9 @@ const AdminPage: React.FC = () => {
         <Typography variant="h5" fontWeight={700} mb={0.5}>Admin Dashboard</Typography>
         <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
           <Tabs value={tab} onChange={(_, v) => setTab(v)}>
-            <Tab icon={<BookOnlineIcon />} iconPosition="start" label="Bookings" sx={{ textTransform: "none" }} />
-            <Tab icon={<PaymentsIcon />}   iconPosition="start" label="Payments"   sx={{ textTransform: "none" }} />
-            <Tab icon={<BarChartIcon />}   iconPosition="start" label="Financials" sx={{ textTransform: "none" }} />
+            <Tab icon={<BookOnlineIcon />} iconPosition="start" label="Bookings" sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+            <Tab icon={<PaymentsIcon />}   iconPosition="start" label="Payments"   sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+            <Tab icon={<BarChartIcon />}   iconPosition="start" label="Financials" sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
           </Tabs>
         </Box>
         <TabPanel value={tab} index={0}><AdminBookings /></TabPanel>
@@ -80,20 +80,20 @@ const AdminPage: React.FC = () => {
       <Box sx={{ borderBottom: 1, borderColor: "divider", overflowX: "auto" }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable"
           scrollButtons="auto" allowScrollButtonsMobile>
-          <Tab icon={<BookOnlineIcon />}       iconPosition="start" label="Bookings"          sx={{ textTransform: "none" }} />
-          <Tab icon={<AssignmentIcon />}       iconPosition="start" label="Trip Audits"       sx={{ textTransform: "none" }} />
-          <Tab icon={<CalendarMonthIcon />}    iconPosition="start" label="Calendar"          sx={{ textTransform: "none" }} />
-          <Tab icon={<PeopleIcon />}           iconPosition="start" label="Users"             sx={{ textTransform: "none" }} />
-          <Tab icon={<DirectionsCarIcon />}    iconPosition="start" label="Vehicles"          sx={{ textTransform: "none" }} />
-          <Tab icon={<AddCircleOutlineIcon />} iconPosition="start" label="Add Vehicle"       sx={{ textTransform: "none" }} />
-          <Tab icon={<LocationOnIcon />}       iconPosition="start" label="Pickup Locations"  sx={{ textTransform: "none" }} />
-          <Tab icon={<GroupIcon />}            iconPosition="start" label="Delegates"         sx={{ textTransform: "none" }} />
-          <Tab icon={<LocalOfferIcon />}       iconPosition="start" label="Promo Codes"       sx={{ textTransform: "none" }} />
-          <Tab icon={<TuneIcon />}             iconPosition="start" label="Booking Settings"  sx={{ textTransform: "none" }} />
-          <Tab icon={<PaymentsIcon />}         iconPosition="start" label="Payments"          sx={{ textTransform: "none" }} />
-          <Tab icon={<BarChartIcon />}         iconPosition="start" label="Financials"        sx={{ textTransform: "none" }} />
-          <Tab icon={<FlagIcon />}             iconPosition="start" label="Flagged Users"
-            sx={{ textTransform: "none", "& .MuiTab-iconWrapper": { color: "error.main" } }} />
+          <Tab icon={<BookOnlineIcon />}       iconPosition="start" label="Bookings"          sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<AssignmentIcon />}       iconPosition="start" label="Audits"       sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<CalendarMonthIcon />}    iconPosition="start" label="Calendar"          sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<PeopleIcon />}           iconPosition="start" label="Users"             sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<DirectionsCarIcon />}    iconPosition="start" label="Vehicles"          sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<AddCircleOutlineIcon />} iconPosition="start" label="Add Vehicle"       sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<LocationOnIcon />}       iconPosition="start" label="Locations"  sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<GroupIcon />}            iconPosition="start" label="Delegates"         sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<LocalOfferIcon />}       iconPosition="start" label="Promo Codes"       sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<TuneIcon />}             iconPosition="start" label="Settings"  sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<PaymentsIcon />}         iconPosition="start" label="Payments"          sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<BarChartIcon />}         iconPosition="start" label="Financials"        sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
+          <Tab icon={<FlagIcon />}             iconPosition="start" label="Flagged"
+            sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem", "& .MuiTab-iconWrapper": { color: "error.main" } }} />
         </Tabs>
       </Box>
 
