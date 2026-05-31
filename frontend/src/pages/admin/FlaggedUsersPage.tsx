@@ -139,7 +139,7 @@ const FlaggedUsersPage: React.FC = () => {
         bookingBlocked, source,
         incidentDate: incidentDate ? new Date(incidentDate).toISOString() : undefined,
         incidentLocation: incidentLoc, vehicleDescription: vehicleDesc,
-        policeReportNumber: policeReport, evidenceUrl,
+        policeReportNumber: policeReport, evidenceUrl: finalEvidenceUrl,
         damageAmount: damageAmt ? parseFloat(damageAmt) : 0,
       }, { headers });
       setDialog(false);
