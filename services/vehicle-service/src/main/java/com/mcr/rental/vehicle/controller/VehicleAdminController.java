@@ -48,9 +48,12 @@ public class VehicleAdminController {
             @RequestHeader(value = "X-User-Role",  required = false) String userRole,
             @RequestBody Map<String, String> body) {
         // Allow ADMIN users or internal service calls (turo-sync)
+        System.out.println(">>> blockDates called: adminId=" + adminId + " userRole=" + userRole);
         boolean isAdmin    = "ADMIN".equals(userRole);
         boolean isInternal = "turo-sync".equals(adminId) || "ADMIN".equals(adminId);
+        System.out.println(">>> isAdmin=" + isAdmin + " isInternal=" + isInternal);
         if (!isAdmin && !isInternal) {
+            System.out.println(">>> BLOCKED: returning 403");
             return ResponseEntity.status(403).body(Map.of("error", "Forbidden"));
         }
 
