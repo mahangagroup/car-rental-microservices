@@ -25,7 +25,7 @@ public class JwtAuthenticationFilter implements GlobalFilter {
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         String path = exchange.getRequest().getURI().getPath();
 
-        if (isPublicPath(path)) {
+        if (isPublicPath(path, exchange)) {
             return chain.filter(exchange);
         }
 
@@ -56,7 +56,7 @@ public class JwtAuthenticationFilter implements GlobalFilter {
         return chain.filter(mutated);
     }
 
-    private boolean isPublicPath(String path) {
+    private boolean isPublicPath(String path, ServerWebExchange exchange) {
         return path.startsWith("/api/auth/login")
             || path.startsWith("/api/auth/register")
             || path.startsWith("/api/auth/refresh")
