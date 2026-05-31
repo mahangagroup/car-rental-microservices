@@ -116,7 +116,7 @@ public class AuthController {
 
     // ── GET /api/auth/verify-email ────────────────────────────────────────
     @GetMapping("/verify-email")
-    public ResponseEntity<?> verifyEmail(@RequestParam String token) {
+    public ResponseEntity<?> verifyEmail(@RequestParam(name = "token") String token) {
         try {
             Optional<VerificationToken> vtOpt = verificationTokenRepository.findByToken(token);
             if (vtOpt.isEmpty()) {
