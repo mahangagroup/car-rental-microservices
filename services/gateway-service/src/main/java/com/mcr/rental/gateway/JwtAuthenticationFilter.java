@@ -56,13 +56,17 @@ public class JwtAuthenticationFilter implements GlobalFilter {
         return chain.filter(mutated);
     }
 
+    private boolean isGetRequest(ServerWebExchange exchange) {
+        return exchange.getRequest().getMethod() == org.springframework.http.HttpMethod.GET;
+    }
+
     private boolean isPublicPath(String path) {
         return path.startsWith("/api/auth/login")
             || path.startsWith("/api/auth/register")
             || path.startsWith("/api/auth/refresh")
             || path.startsWith("/api/auth/verify-email")
             || path.startsWith("/api/auth/delegates/accept")
-            || path.startsWith("/api/vehicles")
+            || (path.startsWith("/api/vehicles") && isGetRequest(exchange))
             || path.equals("/api/bookings/active-vehicle-ids")
             || path.matches("/api/bookings/vehicle/.*/booked-dates")
             || path.startsWith("/api/webhooks")
