@@ -300,4 +300,101 @@ public class EmailService {
     }
 
 
+    // ── 24hr / 72hr unverified follow-up ─────────────────────────────────
+    public void sendVerificationFollowUp(String toEmail, String name, String token, String type) {
+        String verifyUrl = baseUrl + "/verify-email?token=" + token;
+        boolean is72h    = "72h".equals(type);
+        String subject   = is72h
+            ? "⏰ Final reminder — please verify your MCR account"
+            : "⏰ Don't forget — verify your MCR Car Rental account";
+        String urgency   = is72h
+            ? "<p style=\'color:#d32f2f;font-weight:700;\'>This is our final reminder. Unverified accounts may be removed after 7 days.</p>"
+            : "<p>You\'re almost there — just one click to activate your account.</p>";
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1976d2;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:28px;">
+                <h2>Hi %s, your account is waiting!</h2>
+                %s
+                <p>Please verify your email to access MCR Car Rental and book your first vehicle.</p>
+                <div style="text-align:center;margin:28px 0;">
+                  <a href="%s" style="background:#1976d2;color:white;padding:14px 32px;
+                     text-decoration:none;border-radius:8px;font-weight:700;font-size:16px;">
+                    Verify My Email
+                  </a>
+                </div>
+                <p style="color:#666;font-size:13px;">
+                  Having trouble? Reply to this email and we will help you get set up.
+                </p>
+              </div>
+            </div>
+            """.formatted(name != null ? name : "there", urgency, verifyUrl);
+        sendEmail(toEmail, subject, html);
+    }
+
+    // ── DL expiry warning ─────────────────────────────────────────────────
+    public void sendDlExpiryWarning(String toEmail, String name, String expiryDate) {
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#e65100;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:28px;">
+                <h2 style="color:#e65100;">Your Driver License Is Expiring Soon</h2>
+                <p>Hi %s, your driver license expires on <strong>%s</strong>.</p>
+                <p>Please renew it and upload the updated copy to continue booking.</p>
+                <div style="text-align:center;margin:24px 0;">
+                  <a href="%s/profile" style="background:#e65100;color:white;padding:12px 28px;
+                     text-decoration:none;border-radius:8px;font-weight:700;">Update My License</a>
+                </div>
+              </div>
+            </div>
+            """.formatted(name != null ? name : "there", expiryDate, baseUrl);
+        sendEmail(toEmail, "Your driver license is expiring — MCR Car Rental", html);
+    }
+
+    // ── DL expired notice ─────────────────────────────────────────────────
+    public void sendDlExpiredNotice(String toEmail, String name) {
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#d32f2f;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:28px;">
+                <h2 style="color:#d32f2f;">Your Driver License Has Expired</h2>
+                <p>Hi %s, your driver license has expired and booking access has been suspended.</p>
+                <p>Please renew your license and upload the new copy in your profile.</p>
+                <div style="text-align:center;margin:24px 0;">
+                  <a href="%s/profile" style="background:#1976d2;color:white;padding:12px 28px;
+                     text-decoration:none;border-radius:8px;font-weight:700;">Upload New License</a>
+                </div>
+              </div>
+            </div>
+            """.formatted(name != null ? name : "there", baseUrl);
+        sendEmail(toEmail, "Booking suspended — expired driver license — MCR Car Rental", html);
+    }
+
+    // ── Stale pending DL alert to admin ───────────────────────────────────
+    public void sendStaleDlAlert(int count) {
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#f57c00;padding:20px;text-align:center;">
+                <h2 style="color:white;margin:0;">DL Reviews Pending Action</h2>
+              </div>
+              <div style="padding:24px;">
+                <p><strong>%d driver license submission(s)</strong> have been waiting for review
+                   for more than 48 hours.</p>
+                <div style="text-align:center;margin:20px 0;">
+                  <a href="%s/admin" style="background:#f57c00;color:white;padding:12px 28px;
+                     text-decoration:none;border-radius:8px;font-weight:700;">Review Pending DLs</a>
+                </div>
+              </div>
+            </div>
+            """.formatted(count, baseUrl);
+        sendEmail(adminEmail, count + " DL review(s) pending > 48hrs — MCR", html);
+    }
+
+
 }
