@@ -12,6 +12,7 @@ import AssignmentIcon        from "@mui/icons-material/Assignment";
 import LocalOfferIcon        from "@mui/icons-material/LocalOffer";
 import BarChartIcon          from "@mui/icons-material/BarChart";
 import TuneIcon              from "@mui/icons-material/Tune";
+import FlagIcon              from "@mui/icons-material/Flag";
 import AdminBookings         from "../components/AdminBookings";
 import AdminVehicleCalendar  from "../components/AdminVehicleCalendar";
 import AdminVehicleManagement from "../components/AdminVehicleManagement";
@@ -24,6 +25,7 @@ import AdminTripAudit        from "../components/AdminTripAudit";
 import AdminPromoCodes       from "../components/AdminPromoCodes";
 import AdminFinancials       from "../components/AdminFinancials";
 import AdminRentalSettings   from "../components/AdminRentalSettings";
+import FlaggedUsersPage      from "./admin/FlaggedUsersPage";
 import { useAuth }           from "../auth/AuthContext";
 
 const TabPanel: React.FC<{ children?: React.ReactNode; index: number; value: number }> = ({
@@ -40,11 +42,34 @@ const AdminPage: React.FC = () => {
   const isFinancial = roles?.includes("ADMIN") || roles?.includes("DELEGATE_FINANCIAL");
   const [tab, setTab] = useState(0);
 
-  // Tab indices:
-  // ADMIN:            0-Bookings 1-TripAudits 2-Calendar 3-Users 4-VehicleMgmt
-  //                   5-AddVehicle 6-Pickup 7-Delegates 8-PromoCodes 9-BookingSettings 10-Payments 11-Financials
-  // DELEGATE_FINANCIAL: 0-Bookings 1-Payments 2-Financials
+  if (!isAdmin && !isFinancial) return null;
 
+  // Fixed tab indices — no conditional rendering of Tab components
+  // ADMIN tabs:     0-Bookings 1-TripAudits 2-Calendar 3-Users 4-Vehicles
+  //                 5-AddVehicle 6-Pickup 7-Delegates 8-PromoCodes 9-Settings
+  //                 10-Payments 11-Financials 12-FlaggedUsers
+  // FINANCIAL only: 0-Bookings 1-Payments 2-Financials
+
+  if (!isAdmin) {
+    // Delegate financial view — simple 3 tabs
+    return (
+      <Box sx={{ px: { xs: 2, md: 3 }, py: 3, maxWidth: 1200, mx: "auto" }}>
+        <Typography variant="h5" fontWeight={700} mb={0.5}>Admin Dashboard</Typography>
+        <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
+          <Tabs value={tab} onChange={(_, v) => setTab(v)}>
+            <Tab icon={<BookOnlineIcon />} iconPosition="start" label="Bookings" sx={{ textTransform: "none" }} />
+            <Tab icon={<PaymentsIcon />}   iconPosition="start" label="Payments"   sx={{ textTransform: "none" }} />
+            <Tab icon={<BarChartIcon />}   iconPosition="start" label="Financials" sx={{ textTransform: "none" }} />
+          </Tabs>
+        </Box>
+        <TabPanel value={tab} index={0}><AdminBookings /></TabPanel>
+        <TabPanel value={tab} index={1}><AdminPayments /></TabPanel>
+        <TabPanel value={tab} index={2}><AdminFinancials /></TabPanel>
+      </Box>
+    );
+  }
+
+  // Full admin view — all tabs with fixed indices
   return (
     <Box sx={{ px: { xs: 2, md: 3 }, py: 3, maxWidth: 1200, mx: "auto" }}>
       <Typography variant="h5" fontWeight={700} mb={0.5}>Admin Dashboard</Typography>
@@ -55,89 +80,36 @@ const AdminPage: React.FC = () => {
       <Box sx={{ borderBottom: 1, borderColor: "divider", overflowX: "auto" }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable"
           scrollButtons="auto" allowScrollButtonsMobile>
-
-          <Tab icon={<BookOnlineIcon />} iconPosition="start" label="Bookings"
-            sx={{ textTransform: "none" }} />
-
-          {isAdmin && (
-            <Tab icon={<AssignmentIcon />} iconPosition="start" label="Trip Audits"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isAdmin && (
-            <Tab icon={<CalendarMonthIcon />} iconPosition="start" label="Calendar"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isAdmin && (
-            <Tab icon={<PeopleIcon />} iconPosition="start" label="Users"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isAdmin && (
-            <Tab icon={<DirectionsCarIcon />} iconPosition="start" label="Vehicle Management"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isAdmin && (
-            <Tab icon={<AddCircleOutlineIcon />} iconPosition="start" label="Add Vehicle"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isAdmin && (
-            <Tab icon={<LocationOnIcon />} iconPosition="start" label="Pickup Locations"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isAdmin && (
-            <Tab icon={<GroupIcon />} iconPosition="start" label="Delegates"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isAdmin && (
-            <Tab icon={<LocalOfferIcon />} iconPosition="start" label="Promo Codes"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isAdmin && (
-            <Tab icon={<TuneIcon />} iconPosition="start" label="Booking Settings"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isFinancial && (
-            <Tab icon={<PaymentsIcon />} iconPosition="start" label="Payments"
-              sx={{ textTransform: "none" }} />
-          )}
-          {isFinancial && (
-            <Tab icon={<BarChartIcon />} iconPosition="start" label="Financials"
-              sx={{ textTransform: "none" }} />
-          )}
+          <Tab icon={<BookOnlineIcon />}       iconPosition="start" label="Bookings"          sx={{ textTransform: "none" }} />
+          <Tab icon={<AssignmentIcon />}       iconPosition="start" label="Trip Audits"       sx={{ textTransform: "none" }} />
+          <Tab icon={<CalendarMonthIcon />}    iconPosition="start" label="Calendar"          sx={{ textTransform: "none" }} />
+          <Tab icon={<PeopleIcon />}           iconPosition="start" label="Users"             sx={{ textTransform: "none" }} />
+          <Tab icon={<DirectionsCarIcon />}    iconPosition="start" label="Vehicles"          sx={{ textTransform: "none" }} />
+          <Tab icon={<AddCircleOutlineIcon />} iconPosition="start" label="Add Vehicle"       sx={{ textTransform: "none" }} />
+          <Tab icon={<LocationOnIcon />}       iconPosition="start" label="Pickup Locations"  sx={{ textTransform: "none" }} />
+          <Tab icon={<GroupIcon />}            iconPosition="start" label="Delegates"         sx={{ textTransform: "none" }} />
+          <Tab icon={<LocalOfferIcon />}       iconPosition="start" label="Promo Codes"       sx={{ textTransform: "none" }} />
+          <Tab icon={<TuneIcon />}             iconPosition="start" label="Booking Settings"  sx={{ textTransform: "none" }} />
+          <Tab icon={<PaymentsIcon />}         iconPosition="start" label="Payments"          sx={{ textTransform: "none" }} />
+          <Tab icon={<BarChartIcon />}         iconPosition="start" label="Financials"        sx={{ textTransform: "none" }} />
+          <Tab icon={<FlagIcon />}             iconPosition="start" label="Flagged Users"
+            sx={{ textTransform: "none", "& .MuiTab-iconWrapper": { color: "error.main" } }} />
         </Tabs>
       </Box>
 
-      {/* Tab 0 — Bookings */}
-      <TabPanel value={tab} index={0}>
-        <AdminBookings />
-      </TabPanel>
-
-      {isAdmin && (
-        <>
-          <TabPanel value={tab} index={1}><AdminTripAudit /></TabPanel>
-          <TabPanel value={tab} index={2}><AdminVehicleCalendar /></TabPanel>
-          <TabPanel value={tab} index={3}><AdminUserManagement /></TabPanel>
-          <TabPanel value={tab} index={4}><AdminVehicleManagement /></TabPanel>
-          <TabPanel value={tab} index={5}><AdminVehicleEditor mode="create" /></TabPanel>
-          <TabPanel value={tab} index={6}><AdminPickupLocations /></TabPanel>
-          <TabPanel value={tab} index={7}><AdminDelegateManager /></TabPanel>
-          <TabPanel value={tab} index={8}><AdminPromoCodes /></TabPanel>
-          <TabPanel value={tab} index={9}><AdminRentalSettings /></TabPanel>
-        </>
-      )}
-
-      {/* Payments — tab 9 for admin, tab 1 for delegate */}
-      {isFinancial && (
-        <TabPanel value={tab} index={isAdmin ? 10 : 1}>
-          <AdminPayments />
-        </TabPanel>
-      )}
-
-      {/* Financials — tab 10 for admin, tab 2 for delegate */}
-      {isFinancial && (
-        <TabPanel value={tab} index={isAdmin ? 11 : 2}>
-          <AdminFinancials />
-        </TabPanel>
-      )}
+      <TabPanel value={tab} index={0}><AdminBookings /></TabPanel>
+      <TabPanel value={tab} index={1}><AdminTripAudit /></TabPanel>
+      <TabPanel value={tab} index={2}><AdminVehicleCalendar /></TabPanel>
+      <TabPanel value={tab} index={3}><AdminUserManagement /></TabPanel>
+      <TabPanel value={tab} index={4}><AdminVehicleManagement /></TabPanel>
+      <TabPanel value={tab} index={5}><AdminVehicleEditor mode="create" /></TabPanel>
+      <TabPanel value={tab} index={6}><AdminPickupLocations /></TabPanel>
+      <TabPanel value={tab} index={7}><AdminDelegateManager /></TabPanel>
+      <TabPanel value={tab} index={8}><AdminPromoCodes /></TabPanel>
+      <TabPanel value={tab} index={9}><AdminRentalSettings /></TabPanel>
+      <TabPanel value={tab} index={10}><AdminPayments /></TabPanel>
+      <TabPanel value={tab} index={11}><AdminFinancials /></TabPanel>
+      <TabPanel value={tab} index={12}><FlaggedUsersPage /></TabPanel>
     </Box>
   );
 };
