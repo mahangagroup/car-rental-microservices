@@ -26,7 +26,6 @@ public class FlaggedUserController {
 
     // ── GET /api/auth/flagged-users — list all flags (admin) ──────────────
     @GetMapping
-    @PreAuthorize("hasAuthority('ADMIN')")
     public List<FlaggedUser> listAll(
             @RequestParam(name = "status", required = false) String status,
             @RequestParam(name = "severity", required = false) String severity) {
@@ -37,7 +36,6 @@ public class FlaggedUserController {
 
     // ── GET /api/auth/flagged-users/{id} ─────────────────────────────────
     @GetMapping("/{id}")
-    @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<FlaggedUser> getById(@PathVariable("id") String id) {
         return flagRepo.findById(id).map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
@@ -45,14 +43,12 @@ public class FlaggedUserController {
 
     // ── GET /api/auth/flagged-users/user/{userId} — flags for a user ──────
     @GetMapping("/user/{userId}")
-    @PreAuthorize("hasAuthority('ADMIN')")
     public List<FlaggedUser> getByUser(@PathVariable String userId) {
         return flagRepo.findByUserId(userId);
     }
 
     // ── POST /api/auth/flagged-users — create flag ────────────────────────
     @PostMapping
-    @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> createFlag(
             @RequestHeader(value = "X-User-Id", required = false) String adminId,
             @RequestBody Map<String, Object> body) {
@@ -119,7 +115,6 @@ public class FlaggedUserController {
 
     // ── PATCH /api/auth/flagged-users/{id}/resolve ────────────────────────
     @PatchMapping("/{id}/resolve")
-    @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> resolve(
             @PathVariable("id") String id,
             @RequestHeader(value = "X-User-Id", required = false) String adminId,
@@ -151,7 +146,6 @@ public class FlaggedUserController {
 
     // ── DELETE /api/auth/flagged-users/{id} ───────────────────────────────
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> delete(@PathVariable("id") String id) {
         if (flagRepo.findById(id).isEmpty()) return ResponseEntity.notFound().build();
         flagRepo.deleteById(id);
