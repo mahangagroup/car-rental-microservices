@@ -29,8 +29,8 @@ public class FlaggedUserController {
     @GetMapping
     @PreAuthorize("hasAuthority('ADMIN')")
     public List<FlaggedUser> listAll(
-            @RequestParam(required = false) String status,
-            @RequestParam(required = false) String severity) {
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "severity", required = false) String severity) {
         if (status   != null) return flagRepo.findByStatus(status);
         if (severity != null) return flagRepo.findBySeverity(severity);
         return flagRepo.findAll();
@@ -39,7 +39,7 @@ public class FlaggedUserController {
     // ── GET /api/auth/flagged-users/{id} ─────────────────────────────────
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('ADMIN')")
-    public ResponseEntity<FlaggedUser> getById(@PathVariable String id) {
+    public ResponseEntity<FlaggedUser> getById(@PathVariable("id") String id) {
         return flagRepo.findById(id).map(ResponseEntity::ok)
             .orElse(ResponseEntity.notFound().build());
     }
@@ -122,7 +122,7 @@ public class FlaggedUserController {
     @PatchMapping("/{id}/resolve")
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> resolve(
-            @PathVariable String id,
+            @PathVariable("id") String id,
             @RequestHeader(value = "X-User-Id", required = false) String adminId,
             @RequestBody(required = false) Map<String, String> body) {
 
@@ -153,7 +153,7 @@ public class FlaggedUserController {
     // ── DELETE /api/auth/flagged-users/{id} ───────────────────────────────
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('ADMIN')")
-    public ResponseEntity<?> delete(@PathVariable String id) {
+    public ResponseEntity<?> delete(@PathVariable("id") String id) {
         if (flagRepo.findById(id).isEmpty()) return ResponseEntity.notFound().build();
         flagRepo.deleteById(id);
         return ResponseEntity.ok(Map.of("status", "deleted"));
@@ -163,9 +163,9 @@ public class FlaggedUserController {
     // Called by booking-service before allowing a booking
     @GetMapping("/check")
     public ResponseEntity<?> checkForBooking(
-            @RequestParam(required = false) String email,
-            @RequestParam(required = false) String phone,
-            @RequestParam(required = false) String userId) {
+            @RequestParam(name = "email", required = false) String email,
+            @RequestParam(name = "phone", required = false) String phone,
+            @RequestParam(name = "userId", required = false) String userId) {
 
         // Check by userId
         if (userId != null && !userId.isBlank()) {
