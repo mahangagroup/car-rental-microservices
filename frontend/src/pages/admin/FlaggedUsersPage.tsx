@@ -101,7 +101,7 @@ const FlaggedUsersPage: React.FC = () => {
     setPoliceReport(flag.policeReportNumber || ""); setEvidenceUrl(flag.evidenceUrl || "");
     setDamageAmt(flag.damageAmount ? String(flag.damageAmount) : "");
     setBookingBlocked(flag.bookingBlocked); setSource(flag.source || "INTERNAL");
-    setEvidenceFile(null); setError(null); setEditingId(null); setDialog(true);
+    setEvidenceFile(null); setError(null); setDialog(true);
   };
 
   const save = async () => {
