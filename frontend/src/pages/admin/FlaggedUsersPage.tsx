@@ -11,6 +11,7 @@ import AddIcon     from "@mui/icons-material/Add";
 import FlagIcon    from "@mui/icons-material/Flag";
 import CheckIcon   from "@mui/icons-material/Check";
 import DeleteIcon  from "@mui/icons-material/Delete";
+import EditIcon    from "@mui/icons-material/Edit";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import axios       from "axios";
 import dayjs       from "dayjs";
@@ -61,6 +62,7 @@ const FlaggedUsersPage: React.FC = () => {
   const [source,       setSource]       = useState("INTERNAL");
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [uploading,    setUploading]    = useState(false);
+  const [editingId,    setEditingId]    = useState<string | null>(null);
 
   const token   = localStorage.getItem("accessToken");
   const headers = { Authorization: `Bearer ${token}` };
@@ -88,6 +90,20 @@ const FlaggedUsersPage: React.FC = () => {
     setError(null); setDialog(true);
   };
 
+  const openEdit = (flag: FlaggedUser) => {
+    setEditingId(flag.id);
+    setName(flag.name || ""); setEmail(flag.email || "");
+    setPhone(flag.phone || ""); setDlNumber(flag.dlNumber || "");
+    setFlagType(flag.flagType || "DAMAGE"); setSeverity(flag.severity || "HIGH");
+    setReason(flag.reason || ""); setNotes(flag.notes || "");
+    setIncidentDate(flag.incidentDate ? flag.incidentDate.split("T")[0] : "");
+    setIncidentLoc(flag.incidentLocation || ""); setVehicleDesc(flag.vehicleDescription || "");
+    setPoliceReport(flag.policeReportNumber || ""); setEvidenceUrl(flag.evidenceUrl || "");
+    setDamageAmt(flag.damageAmount ? String(flag.damageAmount) : "");
+    setBookingBlocked(flag.bookingBlocked); setSource(flag.source || "INTERNAL");
+    setEvidenceFile(null); setError(null); setEditingId(null); setDialog(true);
+  };
+
   const save = async () => {
     if (!name || !reason) { setError("Name and reason required"); return; }
     setSaving(true); setError(null);
@@ -103,6 +119,20 @@ const FlaggedUsersPage: React.FC = () => {
         });
         finalEvidenceUrl = uploadRes.data.url;
         setUploading(false);
+      }
+      if (editingId) {
+        await axios.patch(`/api/auth/flagged-users/${editingId}`, {
+          name, email, phone, dlNumber, flagType, severity, reason, notes,
+          bookingBlocked, source,
+          incidentDate: incidentDate ? new Date(incidentDate).toISOString() : undefined,
+          incidentLocation: incidentLoc, vehicleDescription: vehicleDesc,
+          policeReportNumber: policeReport, evidenceUrl: finalEvidenceUrl,
+          damageAmount: damageAmt ? parseFloat(damageAmt) : 0,
+        }, { headers });
+        setDialog(false);
+        setSuccess("Flag updated successfully");
+        fetchFlags();
+        return;
       }
       await axios.post("/api/auth/flagged-users", {
         name, email, phone, dlNumber, flagType, severity, reason, notes,
@@ -288,6 +318,11 @@ const FlaggedUsersPage: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={0.5}>
+                      <Tooltip title="Edit flag">
+                        <IconButton size="small" color="primary" onClick={() => openEdit(flag)}>
+                          <EditIcon sx={{ fontSize: 16 }} />
+                        </IconButton>
+                      </Tooltip>
                       {flag.status === "ACTIVE" && (
                         <Tooltip title="Resolve flag">
                           <IconButton size="small" color="success" onClick={() => resolve(flag.id)}>
@@ -314,7 +349,7 @@ const FlaggedUsersPage: React.FC = () => {
         <DialogTitle fontWeight={700}>
           <Stack direction="row" alignItems="center" spacing={1}>
             <FlagIcon color="error" />
-            <span>Flag User / Create Incident Report</span>
+            <span>{editingId ? "Edit Flag Record" : "Flag User / Create Incident Report"}</span>
           </Stack>
         </DialogTitle>
         <DialogContent>
@@ -432,7 +467,7 @@ const FlaggedUsersPage: React.FC = () => {
           <Button onClick={() => setDialog(false)} sx={{ textTransform: "none" }}>Cancel</Button>
           <Button variant="contained" color="error" onClick={save} disabled={saving}
             sx={{ textTransform: "none", fontWeight: 700 }}>
-            {saving ? <CircularProgress size={18} color="inherit" /> : "Create Flag Record"}
+            {saving ? <CircularProgress size={18} color="inherit" /> : editingId ? "Save Changes" : "Create Flag Record"}
           </Button>
         </DialogActions>
       </Dialog>
