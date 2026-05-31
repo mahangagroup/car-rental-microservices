@@ -152,6 +152,41 @@ public class FlaggedUserController {
         return ResponseEntity.ok(Map.of("status", "deleted"));
     }
 
+
+    // ── PATCH /api/auth/flagged-users/{id} — update flag ─────────────────
+    @PatchMapping("/{id}")
+    public ResponseEntity<?> update(
+            @PathVariable("id") String id,
+            @RequestBody Map<String, Object> body) {
+
+        return flagRepo.findById(id).map(flag -> {
+            if (body.containsKey("name"))              flag.setName(str(body, "name"));
+            if (body.containsKey("email"))             flag.setEmail(str(body, "email").toLowerCase().trim());
+            if (body.containsKey("phone"))             flag.setPhone(str(body, "phone"));
+            if (body.containsKey("dlNumber"))          flag.setDlNumber(str(body, "dlNumber"));
+            if (body.containsKey("flagType"))          flag.setFlagType(str(body, "flagType"));
+            if (body.containsKey("severity"))          flag.setSeverity(str(body, "severity"));
+            if (body.containsKey("reason"))            flag.setReason(str(body, "reason"));
+            if (body.containsKey("notes"))             flag.setNotes(str(body, "notes"));
+            if (body.containsKey("incidentLocation"))  flag.setIncidentLocation(str(body, "incidentLocation"));
+            if (body.containsKey("vehicleDescription"))flag.setVehicleDescription(str(body, "vehicleDescription"));
+            if (body.containsKey("policeReportNumber"))flag.setPoliceReportNumber(str(body, "policeReportNumber"));
+            if (body.containsKey("evidenceUrl"))       flag.setEvidenceUrl(str(body, "evidenceUrl"));
+            if (body.containsKey("source"))            flag.setSource(str(body, "source"));
+            if (body.containsKey("bookingBlocked"))
+                flag.setBookingBlocked(Boolean.parseBoolean(body.get("bookingBlocked").toString()));
+            try {
+                if (body.containsKey("incidentDate"))
+                    flag.setIncidentDate(java.time.Instant.parse(str(body, "incidentDate")));
+                if (body.containsKey("damageAmount"))
+                    flag.setDamageAmount(Double.parseDouble(body.get("damageAmount").toString()));
+            } catch (Exception ignored) {}
+            flag.setUpdatedAt(java.time.Instant.now());
+            flagRepo.save(flag);
+            return ResponseEntity.ok(flag);
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     // ── GET /api/auth/flagged-users/check?email=X&phone=Y — booking check ─
     // Called by booking-service before allowing a booking
     @GetMapping("/check")
