@@ -59,6 +59,8 @@ const FlaggedUsersPage: React.FC = () => {
   const [damageAmt,    setDamageAmt]    = useState("");
   const [bookingBlocked, setBookingBlocked] = useState(true);
   const [source,       setSource]       = useState("INTERNAL");
+  const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
+  const [uploading,    setUploading]    = useState(false);
 
   const token   = localStorage.getItem("accessToken");
   const headers = { Authorization: `Bearer ${token}` };
@@ -90,6 +92,18 @@ const FlaggedUsersPage: React.FC = () => {
     if (!name || !reason) { setError("Name and reason required"); return; }
     setSaving(true); setError(null);
     try {
+      // Upload evidence file first if provided
+      let finalEvidenceUrl = evidenceUrl;
+      if (evidenceFile) {
+        setUploading(true);
+        const fd = new FormData();
+        fd.append("file", evidenceFile);
+        const uploadRes = await axios.post("/api/uploads/evidence", fd, {
+          headers: { ...headers, "Content-Type": "multipart/form-data" }
+        });
+        finalEvidenceUrl = uploadRes.data.url;
+        setUploading(false);
+      }
       await axios.post("/api/auth/flagged-users", {
         name, email, phone, dlNumber, flagType, severity, reason, notes,
         bookingBlocked, source,
@@ -383,9 +397,22 @@ const FlaggedUsersPage: React.FC = () => {
             <Stack direction="row" spacing={2}>
               <TextField fullWidth label="Damage Amount ($)" type="number" value={damageAmt}
                 onChange={e => setDamageAmt(e.target.value)} size="small" />
-              <TextField fullWidth label="Evidence URL (S3 / Google Drive)" value={evidenceUrl}
+              <TextField fullWidth label="Evidence URL (optional)" value={evidenceUrl}
                 onChange={e => setEvidenceUrl(e.target.value)} size="small"
                 placeholder="https://..." />
+            </Stack>
+            <Stack direction="row" spacing={2} alignItems="center">
+              <Button variant="outlined" component="label" size="small"
+                sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+                {evidenceFile ? `✓ ${evidenceFile.name}` : "📎 Attach Evidence Photo"}
+                <input type="file" hidden accept="image/*,.pdf"
+                  onChange={e => setEvidenceFile(e.target.files?.[0] || null)} />
+              </Button>
+              {evidenceFile && (
+                <Typography variant="caption" color="text.secondary">
+                  {(evidenceFile.size / 1024).toFixed(0)} KB
+                </Typography>
+              )}
             </Stack>
 
             <Alert severity={bookingBlocked ? "error" : "warning"}
