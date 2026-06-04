@@ -1,0 +1,50 @@
+// ═══════════════════════════════════════════════════════════════════════
+// ADD THESE FIELDS TO User.java (after dlRejectionReason field)
+// ═══════════════════════════════════════════════════════════════════════
+
+    // ── DL back photo (new — front + back required) ───────────────────────
+    private String  dlBackPhotoUrl;     // S3 URL of DL back photo
+    private String  dlFrontPhotoUrl;    // rename dlPhotoUrl alias for clarity
+    private String  dlSelfieUrl;        // selfie photo for face match
+    private String  dlNumber;           // DL number (entered by user)
+    private String  dlState;            // issuing state
+
+    // ── KYC follow-up tracking ────────────────────────────────────────────
+    private Boolean sent24hFollowUp;    // 24hr unverified email sent
+    private Boolean sent72hFollowUp;    // 72hr unverified email sent
+    private Boolean sentDlExpiryWarning;// DL expiry warning sent
+    private String  verifyToken;        // email verification token
+
+    // ── Flag tracking ─────────────────────────────────────────────────────
+    private boolean flagged;            // quick lookup field
+    private String  flagReason;         // summary reason (for JWT/booking check)
+    private int     flagCount;          // total active flags
+
+// ═══════════════════════════════════════════════════════════════════════
+// ADD THESE GETTERS/SETTERS TO User.java
+// ═══════════════════════════════════════════════════════════════════════
+
+    public String getDlBackPhotoUrl()             { return dlBackPhotoUrl; }
+    public void setDlBackPhotoUrl(String v)       { this.dlBackPhotoUrl = v; }
+    public String getDlFrontPhotoUrl()            { return dlFrontPhotoUrl; }
+    public void setDlFrontPhotoUrl(String v)      { this.dlFrontPhotoUrl = v; }
+    public String getDlSelfieUrl()                { return dlSelfieUrl; }
+    public void setDlSelfieUrl(String v)          { this.dlSelfieUrl = v; }
+    public String getDlNumber()                   { return dlNumber; }
+    public void setDlNumber(String v)             { this.dlNumber = v; }
+    public String getDlState()                    { return dlState; }
+    public void setDlState(String v)              { this.dlState = v; }
+    public Boolean getSent24hFollowUp()           { return sent24hFollowUp; }
+    public void setSent24hFollowUp(Boolean v)     { this.sent24hFollowUp = v; }
+    public Boolean getSent72hFollowUp()           { return sent72hFollowUp; }
+    public void setSent72hFollowUp(Boolean v)     { this.sent72hFollowUp = v; }
+    public Boolean getSentDlExpiryWarning()       { return sentDlExpiryWarning; }
+    public void setSentDlExpiryWarning(Boolean v) { this.sentDlExpiryWarning = v; }
+    public String getVerifyToken()                { return verifyToken; }
+    public void setVerifyToken(String v)          { this.verifyToken = v; }
+    public boolean isFlagged()                    { return flagged; }
+    public void setFlagged(boolean v)             { this.flagged = v; }
+    public String getFlagReason()                 { return flagReason; }
+    public void setFlagReason(String v)           { this.flagReason = v; }
+    public int getFlagCount()                     { return flagCount; }
+    public void setFlagCount(int v)               { this.flagCount = v; }

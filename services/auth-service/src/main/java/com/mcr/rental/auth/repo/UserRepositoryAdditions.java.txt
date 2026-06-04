@@ -1,0 +1,5 @@
+// ADD THESE METHODS TO UserRepository.java (extends MongoRepository<User, String>)
+
+    List<User> findByEmailVerifiedFalse();
+    List<User> findByDlStatus(String dlStatus);
+    Optional<User> findByVerifyToken(String token);
