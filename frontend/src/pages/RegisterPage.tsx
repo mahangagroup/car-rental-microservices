@@ -74,6 +74,10 @@ const RegisterPage: React.FC = () => {
       setError("Driver's license number is required.");
       return;
     }
+    if (!licenseState.trim()) {
+      setError("License issuing state is required.");
+      return;
+    }
     if (!privacyConsent) {
       setError("You must consent to the background check and privacy policy to register.");
       return;
@@ -232,12 +236,13 @@ const RegisterPage: React.FC = () => {
           />
           <TextField
             select
-            label="License Issuing State"
+            label="License Issuing State *"
             value={licenseState}
             onChange={e => setLicenseState(e.target.value)}
             fullWidth
             required
-            helperText="State that issued your driver's license"
+            error={!licenseState}
+            helperText={!licenseState ? "License issuing state is required" : "State that issued your driver's license"}
             SelectProps={{ native: true }}
           >
             {["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA",
