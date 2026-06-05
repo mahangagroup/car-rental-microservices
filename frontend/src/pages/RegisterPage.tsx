@@ -54,6 +54,7 @@ const RegisterPage: React.FC = () => {
   const [phone, setPhone]       = useState("");
   const [dob, setDob]           = useState("");
   const [licenseNumber, setLicenseNumber] = useState("");
+  const [licenseState, setLicenseState]   = useState("TX");
 
   // Privacy consent
   const [privacyConsent, setPrivacyConsent] = useState(false);
@@ -97,6 +98,7 @@ const RegisterPage: React.FC = () => {
         dateOfBirth:        dob,
         age,
         licenseNumber,
+        driverLicenseState: licenseState,
         hasDrivingRecord:   true,
         hasDUI:             false,
         hasMinorOffenses:   false,
@@ -228,6 +230,23 @@ const RegisterPage: React.FC = () => {
             required
             helperText="Required for background check"
           />
+          <TextField
+            select
+            label="License Issuing State"
+            value={licenseState}
+            onChange={e => setLicenseState(e.target.value)}
+            fullWidth
+            required
+            helperText="State that issued your driver's license"
+            SelectProps={{ native: true }}
+          >
+            {["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA",
+              "KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
+              "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT",
+              "VA","WA","WV","WI","WY","DC"].map(s => (
+              <option key={s} value={s}>{s}</option>
+            ))}
+          </TextField>
 
           <Divider />
 
