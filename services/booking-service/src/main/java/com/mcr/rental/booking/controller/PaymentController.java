@@ -35,54 +35,72 @@ public class PaymentController {
         Stripe.apiKey = stripeSecretKey;
     }
 
-    // -----------------------------------------------------------------------
-    // POST /api/payments/create-intent
-    // Creates a Stripe PaymentIntent for a booking deposit
-    // -----------------------------------------------------------------------
+    // ── POST /api/payments/create-intent ─────────────────────────────────────
+    // Creates a Stripe PaymentIntent — supports card, Apple Pay, Google Pay.
+    // Pass cashAmount if guest is paying part in cash (reduces card charge).
+    // ─────────────────────────────────────────────────────────────────────────
     @PostMapping("/create-intent")
     public ResponseEntity<?> createPaymentIntent(@RequestBody Map<String, Object> body) {
         try {
-            double amount    = Double.parseDouble(body.get("amount").toString());
-            String currency  = body.getOrDefault("currency", "usd").toString();
-            String bookingId = body.getOrDefault("bookingId", "").toString();
+            double totalAmount = Double.parseDouble(body.get("amount").toString());
+            double cashAmount  = body.containsKey("cashAmount")
+                ? Double.parseDouble(body.get("cashAmount").toString()) : 0.0;
+            String currency    = body.getOrDefault("currency", "usd").toString();
+            String bookingId   = body.getOrDefault("bookingId", "").toString();
 
-            PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
-                .setAmount((long) (amount * 100)) // Stripe uses cents
+            // Card charge = total - cash portion
+            double cardAmount = totalAmount - cashAmount;
+            if (cardAmount < 0.50) {
+                // Stripe minimum is $0.50 — if card portion is less, don't create intent
+                return ResponseEntity.ok(Map.of(
+                    "status",      "CASH_ONLY",
+                    "message",     "Full amount covered by cash payment",
+                    "cashAmount",  cashAmount,
+                    "cardAmount",  0.0
+                ));
+            }
+
+            PaymentIntentCreateParams.Builder builder = PaymentIntentCreateParams.builder()
+                .setAmount((long) (cardAmount * 100)) // Stripe uses cents
                 .setCurrency(currency)
-                .putMetadata("bookingId", bookingId)
+                .putMetadata("bookingId",  bookingId)
+                .putMetadata("totalAmount", String.valueOf(totalAmount))
+                .putMetadata("cashAmount",  String.valueOf(cashAmount))
+                .putMetadata("cardAmount",  String.valueOf(cardAmount))
+                // AutomaticPaymentMethods enables card, Apple Pay, Google Pay automatically
                 .setAutomaticPaymentMethods(
                     PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
                         .setEnabled(true)
                         .build()
-                )
-                .build();
+                );
 
-            PaymentIntent intent = PaymentIntent.create(params);
+            PaymentIntent intent = PaymentIntent.create(builder.build());
 
             return ResponseEntity.ok(Map.of(
                 "clientSecret",    intent.getClientSecret(),
                 "paymentIntentId", intent.getId(),
-                "amount",          amount,
-                "currency",        currency
+                "totalAmount",     totalAmount,
+                "cashAmount",      cashAmount,
+                "cardAmount",      cardAmount,
+                "currency",        currency,
+                "message",         cashAmount > 0
+                    ? String.format("Pay $%.2f by card/Apple Pay. Cash portion ($%.2f) pending admin approval.", cardAmount, cashAmount)
+                    : String.format("Pay $%.2f by card, Apple Pay, or Google Pay.", cardAmount)
             ));
         } catch (StripeException e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
         }
     }
 
-    // -----------------------------------------------------------------------
-    // POST /api/payments/payout
-    // Move funds to connected Stripe account (ADMIN or DELEGATE_FINANCIAL only)
-    // -----------------------------------------------------------------------
+    // ── POST /api/payments/payout ─────────────────────────────────────────────
     @PostMapping("/payout")
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('DELEGATE_FINANCIAL')")
     public ResponseEntity<?> createPayout(@RequestBody Map<String, Object> body) {
         if (connectAccountId == null || connectAccountId.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of(
-                "error", "Stripe Connect account ID not configured. Set stripe.connect-account-id in application.yml"
+                "error", "Stripe Connect account ID not configured."
             ));
         }
-
         try {
             double amount   = Double.parseDouble(body.get("amount").toString());
             String currency = body.getOrDefault("currency", "usd").toString();
@@ -110,18 +128,13 @@ public class PaymentController {
         }
     }
 
-    // -----------------------------------------------------------------------
-    // GET /api/payments/history
-    // View transaction history (ADMIN or DELEGATE_FINANCIAL only)
-    // -----------------------------------------------------------------------
+    // ── GET /api/payments/history ─────────────────────────────────────────────
     @GetMapping("/history")
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('DELEGATE_FINANCIAL')")
     public ResponseEntity<?> getPaymentHistory() {
         try {
             BalanceTransactionListParams params = BalanceTransactionListParams.builder()
-                .setLimit(50L)
-                .build();
-
+                .setLimit(50L).build();
             BalanceTransactionCollection transactions = BalanceTransaction.list(params);
 
             List<Map<String, Object>> results = new ArrayList<>();
@@ -136,17 +149,13 @@ public class PaymentController {
                     "description", tx.getDescription() != null ? tx.getDescription() : ""
                 ));
             }
-
             return ResponseEntity.ok(results);
         } catch (StripeException e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
         }
     }
 
-    // -----------------------------------------------------------------------
-    // GET /api/payments/balance
-    // View current Stripe balance (ADMIN or DELEGATE_FINANCIAL only)
-    // -----------------------------------------------------------------------
+    // ── GET /api/payments/balance ─────────────────────────────────────────────
     @GetMapping("/balance")
     @PreAuthorize("hasAuthority('ADMIN') or hasAuthority('DELEGATE_FINANCIAL')")
     public ResponseEntity<?> getBalance() {
@@ -165,10 +174,7 @@ public class PaymentController {
                 "currency", fund.getCurrency()
             )));
 
-            return ResponseEntity.ok(Map.of(
-                "available", available,
-                "pending",   pending
-            ));
+            return ResponseEntity.ok(Map.of("available", available, "pending", pending));
         } catch (StripeException e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
         }

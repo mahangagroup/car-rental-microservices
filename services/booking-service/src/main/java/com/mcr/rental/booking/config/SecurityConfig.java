@@ -67,6 +67,12 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/bookings/{id}/reject").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER", "DELEGATE_FINANCIAL")
 
                 // ── Payments ──────────────────────────────────────────────
+                .requestMatchers(HttpMethod.POST, "/api/payments/cash/submit").authenticated()
+                .requestMatchers(HttpMethod.GET,  "/api/payments/cash/booking/**").authenticated()
+                .requestMatchers(HttpMethod.GET,  "/api/payments/cash/pending").hasAnyAuthority("ADMIN","DELEGATE_FINANCIAL","DELEGATE_MANAGER")
+                .requestMatchers(HttpMethod.GET,  "/api/payments/cash/all").hasAnyAuthority("ADMIN","DELEGATE_FINANCIAL","DELEGATE_MANAGER")
+                .requestMatchers(HttpMethod.POST, "/api/payments/cash/*/approve").hasAnyAuthority("ADMIN","DELEGATE_FINANCIAL","DELEGATE_MANAGER")
+                .requestMatchers(HttpMethod.POST, "/api/payments/cash/*/reject").hasAnyAuthority("ADMIN","DELEGATE_FINANCIAL","DELEGATE_MANAGER")
                 .requestMatchers(HttpMethod.POST, "/api/payments/create-intent").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/payments/payout").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
                 .requestMatchers(HttpMethod.GET,  "/api/payments/history").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
