@@ -373,7 +373,7 @@ const VehiclesPage: React.FC = () => {
                           onClick={() => {
                             if (!accessToken) { navigate("/login"); return; }
                             setSelectedVehicle(v);
-                            setDialogOpen(true);
+                            navigate(`/book/${v.id}`);
                           }}
                           sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", py: 1 }}>
                           {v.status !== "AVAILABLE" && !onTrip && !block ? "Unavailable" : "Book Now"}
