@@ -747,7 +747,7 @@ const BookingDialog: React.FC<Props> = ({
       )}
 
       <DialogContent sx={{ pt: 1.5, pb: 1, overflowY: "auto" }}>
-        <Stack spacing={2}>
+        <Stack spacing={1.5}>
 
           {/* ── Step 0: Configure ── */}
           {step === 0 && (
@@ -761,28 +761,25 @@ const BookingDialog: React.FC<Props> = ({
                 </Alert>
               )}
 
-              {/* Rental type */}
-              <Box>
-                <Typography variant="subtitle2" mb={1}>Rental Type</Typography>
-                <ToggleButtonGroup value={rentalType} exclusive fullWidth size="small"
-                  onChange={(_, v) => { if (v) { setRentalType(v); setEstimate(null); setPromoResult(null); }}}>
-                  <ToggleButton value="DAILY" sx={{ textTransform: "none", fontSize: 12 }}>
-                    Daily{dailyRate ? ` ($${dailyRate}/day)` : ""}
+              {/* Rental type — compact, no label */}
+              <ToggleButtonGroup value={rentalType} exclusive fullWidth size="small"
+                onChange={(_, v) => { if (v) { setRentalType(v); setEstimate(null); setPromoResult(null); }}}>
+                <ToggleButton value="DAILY" sx={{ textTransform: "none", fontSize: 12 }}>
+                  Daily{dailyRate ? ` ($${dailyRate}/day)` : ""}
+                </ToggleButton>
+                {weeklyRate && (
+                  <ToggleButton value="WEEKLY" sx={{ textTransform: "none", fontSize: 12 }}>
+                    Weekly (${weeklyRate}/wk)
                   </ToggleButton>
-                  {weeklyRate && (
-                    <ToggleButton value="WEEKLY" sx={{ textTransform: "none", fontSize: 12 }}>
-                      Weekly (${weeklyRate}/wk)
-                    </ToggleButton>
-                  )}
-                  {monthlyRate && (
-                    <ToggleButton value="MONTHLY" sx={{ textTransform: "none", fontSize: 12 }}>
-                      Monthly (${monthlyRate}/mo)
-                    </ToggleButton>
-                  )}
-                </ToggleButtonGroup>
-              </Box>
+                )}
+                {monthlyRate && (
+                  <ToggleButton value="MONTHLY" sx={{ textTransform: "none", fontSize: 12 }}>
+                    Monthly (${monthlyRate}/mo)
+                  </ToggleButton>
+                )}
+              </ToggleButtonGroup>
 
-              {/* Dates with disabled booked days */}
+              {/* Dates */}
               <Stack direction="row" spacing={1.5}>
                 <DatePicker label="Start date" value={start}
                   onChange={v => { setStart(v); setEnd(null); setEstimate(null); setPromoResult(null); }}
@@ -804,95 +801,62 @@ const BookingDialog: React.FC<Props> = ({
                 />
               </Stack>
 
-              {/* Mileage */}
+              {/* Mileage — compact no label */}
               {mileageType !== "UNLIMITED" && !rideshare && (
-                <Box>
-                  <Typography variant="subtitle2" mb={1}>
-                    Mileage Option
-                    <Tooltip title={`Limited: ${milesPerDay} mi/day. Extra: $${extraMileRate}/mi`}>
-                      <InfoOutlinedIcon sx={{ fontSize: 14, ml: 0.5, verticalAlign: "middle", color: "text.secondary" }} />
-                    </Tooltip>
-                  </Typography>
-                  <ToggleButtonGroup value={mileageOption} exclusive fullWidth size="small"
-                    onChange={(_, v) => { if (v) { setMileageOption(v); setEstimate(null); }}}>
-                    <ToggleButton value="UNLIMITED" sx={{ textTransform: "none", fontSize: 12 }}>
-                      <SpeedIcon sx={{ fontSize: 14, mr: 0.5 }} /> Unlimited Miles
-                    </ToggleButton>
-                    <ToggleButton value="LIMITED" sx={{ textTransform: "none", fontSize: 12 }}>
-                      {milesPerDay} mi/day (${extraMileRate}/extra mi)
-                    </ToggleButton>
-                  </ToggleButtonGroup>
-                </Box>
+                <ToggleButtonGroup value={mileageOption} exclusive fullWidth size="small"
+                  onChange={(_, v) => { if (v) { setMileageOption(v); setEstimate(null); }}}>
+                  <ToggleButton value="UNLIMITED" sx={{ textTransform: "none", fontSize: 12 }}>
+                    <SpeedIcon sx={{ fontSize: 14, mr: 0.5 }} /> Unlimited Miles
+                  </ToggleButton>
+                  <ToggleButton value="LIMITED" sx={{ textTransform: "none", fontSize: 12 }}>
+                    {milesPerDay} mi/day — ${extraMileRate}/extra mi
+                  </ToggleButton>
+                </ToggleButtonGroup>
               )}
 
-              {/* Rideshare */}
-              {/* Pickup & Dropoff Time Selectors */}
+              {/* Pickup & Dropoff Time — compact inline */}
               {allowedTimes.length > 0 && (
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                  <Box flex={1}>
-                    <Typography variant="subtitle2" fontWeight={700} mb={0.5}>
-                      🕐 Pickup Time
-                    </Typography>
-                    <TextField select fullWidth size="small"
-                      value={pickupTime}
-                      onChange={e => { setPickupTime(e.target.value); setEstimate(null); }}
-                      SelectProps={{ native: true }}>
-                      {allowedTimes.map(t => {
-                        const [h, m] = t.split(":").map(Number);
-                        const ampm = h >= 12 ? "PM" : "AM";
-                        const h12  = h % 12 || 12;
-                        return (
-                          <option key={t} value={t}>
-                            {`${h12}:${m.toString().padStart(2,"0")} ${ampm}`}
-                          </option>
-                        );
-                      })}
-                    </TextField>
-                    {minLeadHours > 0 && (
-                      <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
-                        ⏰ Must book at least {minLeadHours}hr before pickup
-                      </Typography>
-                    )}
-                  </Box>
-                  <Box flex={1}>
-                    <Typography variant="subtitle2" fontWeight={700} mb={0.5}>
-                      🕕 Dropoff Time
-                    </Typography>
-                    <TextField select fullWidth size="small"
-                      value={dropoffTime}
-                      onChange={e => setDropoffTime(e.target.value)}
-                      SelectProps={{ native: true }}>
-                      {allowedTimes.map(t => {
-                        const [h, m] = t.split(":").map(Number);
-                        const ampm = h >= 12 ? "PM" : "AM";
-                        const h12  = h % 12 || 12;
-                        return (
-                          <option key={t} value={t}>
-                            {`${h12}:${m.toString().padStart(2,"0")} ${ampm}`}
-                          </option>
-                        );
-                      })}
-                    </TextField>
-                  </Box>
+                <Stack direction="row" spacing={1}>
+                  <TextField select fullWidth size="small" label="Pickup time"
+                    value={pickupTime}
+                    onChange={e => { setPickupTime(e.target.value); setEstimate(null); }}
+                    SelectProps={{ native: true }}>
+                    {allowedTimes.map(t => {
+                      const [h, m] = t.split(":").map(Number);
+                      const ampm = h >= 12 ? "PM" : "AM";
+                      const h12  = h % 12 || 12;
+                      return <option key={t} value={t}>{`${h12}:${m.toString().padStart(2,"0")} ${ampm}`}</option>;
+                    })}
+                  </TextField>
+                  <TextField select fullWidth size="small" label="Dropoff time"
+                    value={dropoffTime}
+                    onChange={e => setDropoffTime(e.target.value)}
+                    SelectProps={{ native: true }}>
+                    {allowedTimes.map(t => {
+                      const [h, m] = t.split(":").map(Number);
+                      const ampm = h >= 12 ? "PM" : "AM";
+                      const h12  = h % 12 || 12;
+                      return <option key={t} value={t}>{`${h12}:${m.toString().padStart(2,"0")} ${ampm}`}</option>;
+                    })}
+                  </TextField>
                 </Stack>
+              )}
+              {minLeadHours > 0 && (
+                <Typography variant="caption" color="text.secondary">
+                  ⏰ Must book at least {minLeadHours}hr before pickup
+                </Typography>
               )}
 
               {rideshareEligible && (
-                <Box sx={{ p: 1.5, backgroundColor: "primary.50", borderRadius: 2,
-                  border: "1px solid", borderColor: "primary.100" }}>
-                  <FormControlLabel
-                    control={<Switch checked={rideshare} onChange={e => setRideshare(e.target.checked)} color="primary" size="small" />}
-                    label={
-                      <Stack direction="row" alignItems="center" spacing={0.5}>
-                        <LocalTaxiIcon sx={{ fontSize: 16, color: "primary.main" }} />
-                        <Box>
-                          <Typography variant="body2" fontWeight={600}>Rideshare Use (Uber/Lyft/DoorDash)</Typography>
-                          <Typography variant="caption" color="text.secondary">Includes unlimited miles</Typography>
-                        </Box>
-                      </Stack>
-                    }
-                  />
-                </Box>
+                <FormControlLabel sx={{ m: 0 }}
+                  control={<Switch checked={rideshare} onChange={e => setRideshare(e.target.checked)} color="primary" size="small" />}
+                  label={
+                    <Stack direction="row" alignItems="center" spacing={0.5}>
+                      <LocalTaxiIcon sx={{ fontSize: 16, color: "primary.main" }} />
+                      <Typography variant="body2" fontWeight={600}>Rideshare Use (Uber/Lyft/DoorDash)</Typography>
+                    </Stack>
+                  }
+                />
               )}
 
               {/* Discount notice */}
