@@ -1107,10 +1107,11 @@ const BookingDialog: React.FC<Props> = ({
       {step === 0 && (
         <DialogActions sx={{ px: 3, pb: 2, pt: 1 }}>
           <Button onClick={onClose} sx={{ textTransform: "none" }}>Cancel</Button>
-          <Button variant="contained" onClick={proceedToInsurance}
+          <Button variant="contained" onClick={estimate ? proceedToInsurance : computeEstimate}
+                  disabled={loading}
             disabled={loading || !estimate}
             sx={{ textTransform: "none", fontWeight: 600, minWidth: 160 }}>
-            {loading ? <CircularProgress size={20} color="inherit" /> : "Continue to Insurance"}
+            {loading ? <CircularProgress size={20} color="inherit" /> : estimate ? "Continue to Insurance" : "Calculate Price First"}
           </Button>
         </DialogActions>
       )}
