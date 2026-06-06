@@ -504,8 +504,9 @@ const BookingDialog: React.FC<Props> = ({
 
   const depositAmount = userDeposit ?? 100;
 
-  // Pickup time
+  // Pickup/dropoff time
   const [pickupTime, setPickupTime]       = useState<string>("10:00");
+  const [dropoffTime, setDropoffTime]     = useState<string>("10:00");
   const [allowedTimes, setAllowedTimes]   = useState<string[]>([]);
   const [minLeadHours, setMinLeadHours]   = useState<number>(2);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
@@ -663,7 +664,7 @@ const BookingDialog: React.FC<Props> = ({
         startDate: start!.toISOString(), endDate: end!.toISOString(),
         rentalType, mileageOption: rideshare ? "UNLIMITED" : mileageOption,
         pickupTime,
-        dropoffTime: pickupTime,
+        dropoffTime: dropoffTime,
         rideshareBooking: rideshare,
         referralCode: referralCode || undefined,
         promoCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
@@ -798,35 +799,55 @@ const BookingDialog: React.FC<Props> = ({
               )}
 
               {/* Rideshare */}
-              {/* Pickup Time Selector */}
+              {/* Pickup & Dropoff Time Selectors */}
               {allowedTimes.length > 0 && (
-                <Box>
-                  <Typography variant="subtitle2" fontWeight={700} mb={1}>
-                    🕐 Pickup Time
-                  </Typography>
-                  <Stack direction="row" flexWrap="wrap" gap={1}>
-                    {allowedTimes.map(t => {
-                      const [h, m] = t.split(":").map(Number);
-                      const ampm = h >= 12 ? "PM" : "AM";
-                      const h12  = h % 12 || 12;
-                      const label = `${h12}:${m.toString().padStart(2,"0")} ${ampm}`;
-                      return (
-                        <Chip key={t} label={label}
-                          onClick={() => setPickupTime(t)}
-                          color={pickupTime === t ? "primary" : "default"}
-                          variant={pickupTime === t ? "filled" : "outlined"}
-                          size="small"
-                          sx={{ cursor: "pointer", fontWeight: pickupTime === t ? 700 : 400 }}
-                        />
-                      );
-                    })}
-                  </Stack>
-                  {minLeadHours > 0 && (
-                    <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
-                      ⏰ Must book at least {minLeadHours}hr before pickup
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                  <Box flex={1}>
+                    <Typography variant="subtitle2" fontWeight={700} mb={0.5}>
+                      🕐 Pickup Time
                     </Typography>
-                  )}
-                </Box>
+                    <TextField select fullWidth size="small"
+                      value={pickupTime}
+                      onChange={e => { setPickupTime(e.target.value); setEstimate(null); }}
+                      SelectProps={{ native: true }}>
+                      {allowedTimes.map(t => {
+                        const [h, m] = t.split(":").map(Number);
+                        const ampm = h >= 12 ? "PM" : "AM";
+                        const h12  = h % 12 || 12;
+                        return (
+                          <option key={t} value={t}>
+                            {`${h12}:${m.toString().padStart(2,"0")} ${ampm}`}
+                          </option>
+                        );
+                      })}
+                    </TextField>
+                    {minLeadHours > 0 && (
+                      <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+                        ⏰ Must book at least {minLeadHours}hr before pickup
+                      </Typography>
+                    )}
+                  </Box>
+                  <Box flex={1}>
+                    <Typography variant="subtitle2" fontWeight={700} mb={0.5}>
+                      🕕 Dropoff Time
+                    </Typography>
+                    <TextField select fullWidth size="small"
+                      value={dropoffTime}
+                      onChange={e => setDropoffTime(e.target.value)}
+                      SelectProps={{ native: true }}>
+                      {allowedTimes.map(t => {
+                        const [h, m] = t.split(":").map(Number);
+                        const ampm = h >= 12 ? "PM" : "AM";
+                        const h12  = h % 12 || 12;
+                        return (
+                          <option key={t} value={t}>
+                            {`${h12}:${m.toString().padStart(2,"0")} ${ampm}`}
+                          </option>
+                        );
+                      })}
+                    </TextField>
+                  </Box>
+                </Stack>
               )}
 
               {rideshareEligible && (
