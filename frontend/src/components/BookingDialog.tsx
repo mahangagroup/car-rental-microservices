@@ -657,6 +657,8 @@ const BookingDialog: React.FC<Props> = ({
 
   const proceedToInsurance = async () => {
     if (!estimate) { setError("Please calculate the price first."); return; }
+    if (!start || !end) { setError("Please select your start and end dates."); return; }
+    if (!pickupTime) { setError("Please select a pickup time."); return; }
     setLoading(true); setError(null);
     try {
       const res = await api.post("/api/bookings", {
