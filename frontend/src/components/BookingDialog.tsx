@@ -594,7 +594,19 @@ const BookingDialog: React.FC<Props> = ({
 
   // Check if selecting this start date would conflict with any booking
   const isStartDateDisabled = (day: Dayjs): boolean => {
+    // Disable past days
     if (day.isBefore(dayjs(), "day")) return true;
+    // Disable today if we are within lead time window
+    if (day.isSame(dayjs(), "day")) {
+      const minAllowed = dayjs().add(minLeadHours > 0 ? minLeadHours : 2, "hour");
+      // If the latest pickup time today is before minAllowed, disable today entirely
+      if (allowedTimes.length > 0) {
+        const lastTime = allowedTimes[allowedTimes.length - 1];
+        const [h, m] = lastTime.split(":").map(Number);
+        const lastPickupToday = day.hour(h).minute(m);
+        if (lastPickupToday.isBefore(minAllowed)) return true;
+      }
+    }
     return isDateBooked(day);
   };
 
@@ -774,7 +786,7 @@ const BookingDialog: React.FC<Props> = ({
               <Stack direction="row" spacing={1.5}>
                 <DatePicker label="Start date" value={start}
                   onChange={v => { setStart(v); setEnd(null); setEstimate(null); setPromoResult(null); }}
-                  minDate={dayjs()}
+                  minDate={dayjs().add(minLeadHours > 0 ? minLeadHours : 2, 'hour')}
                   shouldDisableDate={isStartDateDisabled}
                   slotProps={{
                     textField: { fullWidth: true, size: "small" },
