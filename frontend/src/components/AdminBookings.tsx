@@ -501,12 +501,28 @@ const AdminBookings: React.FC = () => {
             {manualError   && <Alert severity="error"   onClose={() => setManualError(null)}>{manualError}</Alert>}
             {manualSuccess && <Alert severity="success" onClose={() => setManualSuccess(null)}>{manualSuccess}</Alert>}
 
-            <TextField fullWidth label="Customer User ID" value={mUserId}
+            <TextField select fullWidth label="Select Customer" value={mUserId}
               onChange={e => setMUserId(e.target.value)}
-              helperText="Find in Users tab — copy the user ID"/>
-            <TextField fullWidth label="Vehicle ID" value={mVehicleId}
-              onChange={e => setMVehicleId(e.target.value)}
-              helperText="e.g. 69b608e95700dd67374d6704"/>
+              SelectProps={{ native: true }}
+              helperText="Select the customer for this booking">
+              <option value="">-- Select customer --</option>
+              {Object.entries(users).map(([id, u]: any) => (
+                <option key={id} value={id}>{(u.name || u.email)} ({u.email})</option>
+              ))}
+            </TextField>
+            <TextField select fullWidth label="Select Vehicle" value={mVehicleId}
+              onChange={e => {
+                setMVehicleId(e.target.value);
+                const v = (vehicles as any)[e.target.value];
+                if (v && !mDailyRate) setMDailyRate(String(v.dailyRate || ""));
+              }}
+              SelectProps={{ native: true }}
+              helperText="Select the vehicle to book">
+              <option value="">-- Select vehicle --</option>
+              {Object.entries(vehicles).map(([id, v]: any) => (
+                <option key={id} value={id}>{v.year} {v.make} {v.model} -- ${v.dailyRate}/day</option>
+              ))}
+            </TextField>
             <Stack direction="row" spacing={2}>
               <TextField fullWidth label="Start Date" type="date" value={mStartDate}
                 onChange={e => setMStartDate(e.target.value)}
