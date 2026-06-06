@@ -218,4 +218,34 @@ public class RentalContractService {
     }
 
     private String nvl(String s) { return s != null ? s : "—"; }
+
+    public String generateContract(
+            com.mcr.rental.booking.model.Booking booking,
+            String customerName, String customerEmail,
+            String customerPhone, String vehicleMake,
+            String vehicleModel, int vehicleYear, Object unused) {
+
+        RentalContract c = new RentalContract();
+        c.setBookingId(booking.getId());
+        c.setUserId(booking.getUserId());
+        c.setVehicleId(booking.getVehicleId());
+        c.setVehicleName(vehicleYear + " " + vehicleMake + " " + vehicleModel);
+        c.setRenterName(customerName);
+        c.setRenterEmail(customerEmail);
+        c.setRenterPhone(customerPhone != null ? customerPhone : "");
+        c.setStartDate(booking.getStartDate() != null ? booking.getStartDate().toString() : "");
+        c.setEndDate(booking.getEndDate() != null ? booking.getEndDate().toString() : "");
+        c.setPickupTime(booking.getPickupTime());
+        c.setDropoffTime(booking.getDropoffTime());
+        c.setDailyRate(booking.getDailyRate());
+        c.setTotalAmount(booking.getGrandTotal());
+        c.setDepositAmount(booking.getDepositAmount());
+        c.setMileageOption(booking.getMileageOption() != null ? booking.getMileageOption() : "UNLIMITED");
+        c.setMilesPerDay(booking.getMilesPerDay());
+        c.setExtraMileRate(booking.getExtraMileRate() != null ? booking.getExtraMileRate() : 0);
+        c.setRideshareAllowed(booking.isRideshareBooking());
+        c.setStatus("PENDING_SIGNATURE");
+        return generateContractHtml(c);
+    }
+
 }
