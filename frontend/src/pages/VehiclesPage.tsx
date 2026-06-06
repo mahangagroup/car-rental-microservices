@@ -199,11 +199,33 @@ const VehiclesPage: React.FC = () => {
       </>}
 
       {accessToken && (
-        <Box sx={{ py: 1.5, px: { xs: 2, md: 4 }, mb: 1,
-          backgroundColor: "primary.50", borderBottom: "1px solid", borderColor: "primary.100" }}>
-          <Typography variant="subtitle1" fontWeight={700} color="primary.main">
-            Welcome back — select a vehicle below to book
-          </Typography>
+        <Box sx={{
+          background: "linear-gradient(135deg, #0d2b6b 0%, #1565C0 60%, #1976d2 100%)",
+          px: { xs: 2, md: 6 }, py: { xs: 2.5, md: 3 }, mb: 2,
+          width: "100vw", position: "relative", left: "50%", ml: "-50vw",
+        }}>
+          <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ xs: "flex-start", sm: "center" }} spacing={2}>
+            <Box>
+              <Typography variant="h5" fontWeight={800} color="white" mb={0.5}>
+                🚗 Ready to hit the road?
+              </Typography>
+              <Typography variant="body2" color="rgba(255,255,255,0.8)">
+                Premium vehicles in Prosper, TX · Serving all DFW · No platform fees
+              </Typography>
+            </Box>
+            <Stack direction="row" spacing={2} flexWrap="wrap">
+              {[
+                { icon: "✅", label: "Instant booking" },
+                { icon: "💰", label: "No hidden fees" },
+                { icon: "🔄", label: "Free cancellation" },
+              ].map(b => (
+                <Stack key={b.label} direction="row" alignItems="center" spacing={0.5}>
+                  <Typography fontSize={14}>{b.icon}</Typography>
+                  <Typography variant="caption" color="rgba(255,255,255,0.9)" fontWeight={600}>{b.label}</Typography>
+                </Stack>
+              ))}
+            </Stack>
+          </Stack>
         </Box>
       )}
 
