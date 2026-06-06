@@ -16,7 +16,7 @@ import PhotoCameraIcon    from "@mui/icons-material/PhotoCamera";
 import VerifiedUserIcon   from "@mui/icons-material/VerifiedUser";
 import PersonAddIcon      from "@mui/icons-material/PersonAdd";
 import RefreshIcon        from "@mui/icons-material/Refresh";
-import api from "../api/client";
+import api from "../../api/client";
 import dayjs from "dayjs";
 
 const statusColor = (s: string): any => {
