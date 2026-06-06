@@ -673,7 +673,20 @@ const BookingDialog: React.FC<Props> = ({
       // If DL is valid go to insurance (step 1), otherwise go to DL upload (step 1 too, but DL step renders)
       setStep(1);
     } catch (e: any) {
-      setError(e?.response?.data?.error || "Failed to create booking. Please try again.");
+      const apiError = e?.response?.data?.error;
+      const status   = e?.response?.status;
+      if (status === 409) {
+        setError("These dates are already booked. Please select different dates.");
+      } else if (status === 401 || status === 403) {
+        setError("Session expired. Please log out and log back in.");
+      } else if (status === 400 && apiError) {
+        setError(apiError);
+      } else if (apiError) {
+        setError(apiError);
+      } else {
+        setError("Unable to create booking. Please try again or contact support@drivemcr.com");
+      }
+      console.error("[BookingDialog] Booking error:", status, e?.response?.data);
     } finally { setLoading(false); }
   };
 
