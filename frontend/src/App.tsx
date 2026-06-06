@@ -17,6 +17,7 @@ import TermsPage from "./pages/TermsPage";
 import ContactPage from "./pages/ContactPage";
 import TripAuditPage from "./pages/TripAuditPage";
 import { AdminRoute } from "./auth/AdminRoute";
+import BookingPage from "./pages/BookingPage";
 
 const AppRoutes: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -40,6 +41,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/"                              element={<VehiclesPage />} />
         <Route path="/vehicles"                      element={<VehiclesPage />} />
         <Route path="/vehicles/:id"                  element={<VehicleDetailPage />} />
+        <Route path="/book/:vehicleId"                element={isAuth ? <BookingPage /> : <Navigate to="/login" />} />
         <Route path="/login"                         element={isAuth ? <Navigate to="/" /> : <LoginPage />} />
         <Route path="/register"                      element={isAuth ? <Navigate to="/" /> : <RegisterPage />} />
         <Route path="/profile"                       element={isAuth ? <ProfilePage /> : <Navigate to="/login" />} />

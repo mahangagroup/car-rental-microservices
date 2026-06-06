@@ -1,0 +1,410 @@
+import React, { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  Box, Stack, Typography, Button, ToggleButtonGroup, ToggleButton,
+  TextField, Alert, CircularProgress, Chip, Divider, Card, CardContent,
+  FormControlLabel, Switch, Paper
+} from "@mui/material";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs, { Dayjs } from "dayjs";
+import SpeedIcon      from "@mui/icons-material/Speed";
+import LocalTaxiIcon  from "@mui/icons-material/LocalTaxi";
+import ArrowBackIcon  from "@mui/icons-material/ArrowBack";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import api from "../api/client";
+import { useAuth } from "../auth/AuthContext";
+
+const TAX_RATE = 8.25;
+const CAR_FALLBACK = "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80";
+
+const BookingPage: React.FC = () => {
+  const { vehicleId } = useParams<{ vehicleId: string }>();
+  const navigate = useNavigate();
+  const { accessToken, userId } = useAuth();
+
+  // Vehicle
+  const [vehicle,   setVehicle]   = useState<any>(null);
+  const [vLoading,  setVLoading]  = useState(true);
+
+  // Booking settings
+  const [allowedTimes,    setAllowedTimes]    = useState<string[]>([]);
+  const [minLeadHours,    setMinLeadHours]    = useState(2);
+  const [bookedRanges,    setBookedRanges]    = useState<any[]>([]);
+  const [depositAmount,   setDepositAmount]   = useState(100);
+
+  // Form state
+  const [rentalType,   setRentalType]   = useState("DAILY");
+  const [start,        setStart]        = useState<Dayjs | null>(null);
+  const [end,          setEnd]          = useState<Dayjs | null>(null);
+  const [pickupTime,   setPickupTime]   = useState("10:00");
+  const [dropoffTime,  setDropoffTime]  = useState("10:00");
+  const [mileageOption,setMileageOption]= useState("UNLIMITED");
+  const [rideshare,    setRideshare]    = useState(false);
+  const [promoCode,    setPromoCode]    = useState("");
+  const [promoResult,  setPromoResult]  = useState<any>(null);
+  const [specialReqs,  setSpecialReqs]  = useState("");
+
+  // Estimate
+  const [estimate,  setEstimate]  = useState<any>(null);
+  const [loading,   setLoading]   = useState(false);
+  const [error,     setError]     = useState<string | null>(null);
+  const [bookingId, setBookingId] = useState<string | null>(null);
+  const [step,      setStep]      = useState<"configure"|"success">("configure");
+
+  useEffect(() => {
+    if (!accessToken) { navigate("/login"); return; }
+    if (!vehicleId) return;
+
+    // Load vehicle
+    api.get(`/api/vehicles/${vehicleId}`)
+      .then(r => setVehicle(r.data))
+      .catch(() => navigate("/vehicles"))
+      .finally(() => setVLoading(false));
+
+    // Load settings
+    api.get("/api/rental-settings").then(r => {
+      setAllowedTimes(r.data?.allowedPickupTimes || []);
+      setMinLeadHours(r.data?.minLeadTimeHours || 2);
+      if (r.data?.allowedPickupTimes?.length > 0) setPickupTime(r.data.allowedPickupTimes[0]);
+    }).catch(() => {});
+
+    // Load booked dates
+    Promise.all([
+      api.get(`/api/bookings/vehicle/${vehicleId}/booked-dates`).catch(() => ({ data: [] })),
+      api.get(`/api/vehicles/${vehicleId}/blocked-dates`).catch(() => ({ data: [] })),
+    ]).then(([b, bl]) => setBookedRanges([...(b.data || []), ...(bl.data || [])]));
+
+    // Load deposit
+    api.get("/api/bookings/dl-check").then(r => {}).catch(() => {});
+  }, [vehicleId, accessToken]);
+
+  const isDateBooked = (day: Dayjs) =>
+    bookedRanges.some(r => {
+      const s = dayjs(r.startDate), e = dayjs(r.endDate);
+      return (day.isSame(s,"day") || day.isAfter(s)) && (day.isSame(e,"day") || day.isBefore(e));
+    });
+
+  const isStartDisabled = (day: Dayjs) =>
+    day.isBefore(dayjs(),"day") || isDateBooked(day);
+
+  const isEndDisabled = (day: Dayjs) => {
+    if (!start) return false;
+    if (day.isBefore(start,"day") || day.isSame(start,"day")) return true;
+    let d = start.add(1,"day");
+    while (d.isBefore(day) || d.isSame(day,"day")) { if (isDateBooked(d)) return true; d = d.add(1,"day"); }
+    return false;
+  };
+
+  const computeEstimate = () => {
+    if (!start || !end || !vehicle) return;
+    const days = Math.max(1, end.diff(start,"day"));
+    const dr = vehicle.dailyRate || 0;
+    const wr = vehicle.weeklyRate;
+    const mr = vehicle.monthlyRate;
+    let base = 0;
+    if (rentalType === "WEEKLY" && wr) base = wr * Math.max(1, Math.floor(days/7));
+    else if (rentalType === "MONTHLY" && mr) base = mr * Math.max(1, Math.floor(days/30));
+    else base = dr * days;
+    const discount   = days >= 30 ? 20 : days >= 7 ? 10 : 0;
+    const total      = base * (1 - discount/100);
+    const tax        = total * (TAX_RATE/100);
+    const grandTotal = total + tax;
+    setEstimate({ days, rentalType, basePrice: base, discountPercent: discount,
+      totalPrice: total, taxAmount: tax, grandTotal, depositAmount });
+  };
+
+  useEffect(() => { setEstimate(null); }, [start, end, rentalType, mileageOption, rideshare]);
+  useEffect(() => { if (start && end) computeEstimate(); }, [start, end, rentalType, mileageOption, rideshare, vehicle]);
+
+  const handleBook = async () => {
+    if (!start || !end) { setError("Please select dates."); return; }
+    if (!estimate) { setError("Please wait for price calculation."); return; }
+    setLoading(true); setError(null);
+    try {
+      const res = await api.post("/api/bookings", {
+        userId: userId ?? "unknown", vehicleId,
+        startDate: start.toISOString(), endDate: end.toISOString(),
+        rentalType, mileageOption: rideshare ? "UNLIMITED" : mileageOption,
+        pickupTime, dropoffTime, rideshareBooking: rideshare,
+      });
+      setBookingId(res.data.id);
+      setStep("success");
+    } catch (e: any) {
+      const apiError = e?.response?.data?.error;
+      const status   = e?.response?.status;
+      if (status === 409) setError("These dates are already booked. Please select different dates.");
+      else if (status === 401 || status === 403) setError("Session expired. Please log in again.");
+      else setError(apiError || "Unable to create booking. Please try again or contact support@drivemcr.com");
+    } finally { setLoading(false); }
+  };
+
+  const fmtTime = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return `${h%12||12}:${m.toString().padStart(2,"0")} ${h>=12?"PM":"AM"}`;
+  };
+
+  if (vLoading) return <Box display="flex" justifyContent="center" pt={10}><CircularProgress/></Box>;
+  if (!vehicle) return null;
+
+  if (step === "success") return (
+    <Box sx={{ maxWidth: 600, mx: "auto", mt: 8, px: 2, textAlign: "center" }}>
+      <CheckCircleIcon sx={{ fontSize: 72, color: "success.main", mb: 2 }}/>
+      <Typography variant="h5" fontWeight={700} mb={1}>Booking Requested!</Typography>
+      <Typography color="text.secondary" mb={3}>
+        Your booking for the {vehicle.make} {vehicle.model} has been submitted.
+        You'll receive a confirmation email shortly.
+      </Typography>
+      <Stack direction="row" spacing={2} justifyContent="center">
+        <Button variant="contained" onClick={() => navigate("/profile")}>View My Bookings</Button>
+        <Button variant="outlined" onClick={() => navigate("/vehicles")}>Back to Fleet</Button>
+      </Stack>
+    </Box>
+  );
+
+  return (
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <Box sx={{ maxWidth: 1100, mx: "auto", px: { xs: 2, md: 4 }, py: 4 }}>
+
+        {/* Back button */}
+        <Button startIcon={<ArrowBackIcon/>} onClick={() => navigate("/vehicles")}
+          sx={{ textTransform: "none", mb: 2 }}>
+          Back to Fleet
+        </Button>
+
+        <Stack direction={{ xs: "column", lg: "row" }} spacing={4}>
+
+          {/* ── Left: Vehicle info ── */}
+          <Box sx={{ flex: "0 0 340px" }}>
+            <Card sx={{ borderRadius: 3, overflow: "hidden", position: "sticky", top: 80 }}>
+              <Box sx={{ height: 220, overflow: "hidden" }}>
+                <img src={vehicle.imageUrl || CAR_FALLBACK} alt={vehicle.make}
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}/>
+              </Box>
+              <CardContent>
+                <Typography variant="h6" fontWeight={700}>
+                  {vehicle.year} {vehicle.make} {vehicle.model}
+                </Typography>
+                <Stack direction="row" spacing={1} mt={1} flexWrap="wrap">
+                  {vehicle.dailyRate && <Chip label={`$${vehicle.dailyRate}/day`} size="small" color="primary"/>}
+                  {vehicle.weeklyRate && <Chip label={`$${vehicle.weeklyRate}/wk`} size="small" variant="outlined"/>}
+                  {vehicle.monthlyRate && <Chip label={`$${vehicle.monthlyRate}/mo`} size="small" variant="outlined"/>}
+                  {vehicle.rideshareEligible && <Chip icon={<LocalTaxiIcon sx={{fontSize:"0.9rem !important"}}/>} label="Rideshare OK" size="small" color="success"/>}
+                </Stack>
+                {vehicle.location && (
+                  <Typography variant="body2" color="text.secondary" mt={1}>
+                    📍 {vehicle.location}
+                  </Typography>
+                )}
+                {vehicle.mileageType !== "UNLIMITED" && vehicle.milesPerDay && (
+                  <Typography variant="body2" color="text.secondary" mt={0.5}>
+                    <SpeedIcon sx={{fontSize:14, mr:0.5, verticalAlign:"middle"}}/>
+                    {vehicle.milesPerDay} mi/day · ${vehicle.extraMileRate}/extra mi
+                  </Typography>
+                )}
+
+                {/* Price summary — shows after estimate */}
+                {estimate && (
+                  <>
+                    <Divider sx={{ my: 1.5 }}/>
+                    <Typography variant="subtitle2" fontWeight={700} mb={1}>Price Summary</Typography>
+                    <Stack spacing={0.5}>
+                      <Stack direction="row" justifyContent="space-between">
+                        <Typography variant="body2" color="text.secondary">Duration</Typography>
+                        <Typography variant="body2" fontWeight={600}>{estimate.days} day{estimate.days>1?"s":""} · {rentalType}</Typography>
+                      </Stack>
+                      <Stack direction="row" justifyContent="space-between">
+                        <Typography variant="body2" color="text.secondary">Base price</Typography>
+                        <Typography variant="body2">${estimate.basePrice.toFixed(2)}</Typography>
+                      </Stack>
+                      {estimate.discountPercent > 0 && (
+                        <Stack direction="row" justifyContent="space-between">
+                          <Typography variant="body2" color="success.main">Discount ({estimate.discountPercent}%)</Typography>
+                          <Typography variant="body2" color="success.main">-${(estimate.basePrice - estimate.totalPrice).toFixed(2)}</Typography>
+                        </Stack>
+                      )}
+                      <Stack direction="row" justifyContent="space-between">
+                        <Typography variant="body2" color="text.secondary">Tax (8.25%)</Typography>
+                        <Typography variant="body2">${estimate.taxAmount.toFixed(2)}</Typography>
+                      </Stack>
+                      <Divider/>
+                      <Stack direction="row" justifyContent="space-between">
+                        <Typography fontWeight={700}>Total</Typography>
+                        <Typography fontWeight={800} color="primary.main">${estimate.grandTotal.toFixed(2)}</Typography>
+                      </Stack>
+                      <Box sx={{ p: 1.5, backgroundColor: "primary.50", borderRadius: 1.5, mt: 0.5 }}>
+                        <Stack direction="row" justifyContent="space-between">
+                          <Typography variant="body2" fontWeight={600}>Deposit due now</Typography>
+                          <Typography variant="body2" fontWeight={800} color="primary.main">${depositAmount.toFixed(2)}</Typography>
+                        </Stack>
+                        <Typography variant="caption" color="text.secondary">Refundable security deposit</Typography>
+                      </Box>
+                    </Stack>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </Box>
+
+          {/* ── Right: Booking form ── */}
+          <Box flex={1}>
+            <Typography variant="h5" fontWeight={700} mb={3}>Book This Vehicle</Typography>
+
+            {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
+
+            <Stack spacing={2.5}>
+
+              {/* Rental type */}
+              <Box>
+                <Typography variant="subtitle2" fontWeight={600} mb={1}>Rental Type</Typography>
+                <ToggleButtonGroup value={rentalType} exclusive fullWidth size="small"
+                  onChange={(_, v) => { if (v) setRentalType(v); }}>
+                  <ToggleButton value="DAILY" sx={{ textTransform: "none" }}>
+                    Daily {vehicle.dailyRate ? `· $${vehicle.dailyRate}/day` : ""}
+                  </ToggleButton>
+                  {vehicle.weeklyRate && (
+                    <ToggleButton value="WEEKLY" sx={{ textTransform: "none" }}>
+                      Weekly · ${vehicle.weeklyRate}/wk
+                    </ToggleButton>
+                  )}
+                  {vehicle.monthlyRate && (
+                    <ToggleButton value="MONTHLY" sx={{ textTransform: "none" }}>
+                      Monthly · ${vehicle.monthlyRate}/mo
+                    </ToggleButton>
+                  )}
+                </ToggleButtonGroup>
+              </Box>
+
+              {/* Dates */}
+              <Box>
+                <Typography variant="subtitle2" fontWeight={600} mb={1}>Select Dates</Typography>
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                  <DatePicker label="Start date" value={start}
+                    onChange={v => { setStart(v); setEnd(null); }}
+                    minDate={dayjs().add(minLeadHours || 2, "hour")}
+                    shouldDisableDate={isStartDisabled}
+                    slotProps={{ textField: { fullWidth: true } }}
+                  />
+                  <DatePicker label="End date" value={end}
+                    onChange={v => setEnd(v)}
+                    minDate={start?.add(1,"day") ?? dayjs().add(1,"day")}
+                    shouldDisableDate={isEndDisabled}
+                    slotProps={{ textField: { fullWidth: true } }}
+                  />
+                </Stack>
+                {bookedRanges.length > 0 && (
+                  <Typography variant="caption" color="text.secondary" mt={0.5} display="block">
+                    Grayed dates are unavailable
+                  </Typography>
+                )}
+              </Box>
+
+              {/* Pickup & dropoff time */}
+              {allowedTimes.length > 0 && (
+                <Box>
+                  <Typography variant="subtitle2" fontWeight={600} mb={1}>Pickup & Dropoff Times</Typography>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                    <TextField select fullWidth label="Pickup time" value={pickupTime}
+                      onChange={e => setPickupTime(e.target.value)}
+                      SelectProps={{ native: true }}>
+                      {allowedTimes.map(t => <option key={t} value={t}>{fmtTime(t)}</option>)}
+                    </TextField>
+                    <TextField select fullWidth label="Dropoff time" value={dropoffTime}
+                      onChange={e => setDropoffTime(e.target.value)}
+                      SelectProps={{ native: true }}>
+                      {allowedTimes.map(t => <option key={t} value={t}>{fmtTime(t)}</option>)}
+                    </TextField>
+                  </Stack>
+                  {minLeadHours > 0 && (
+                    <Typography variant="caption" color="text.secondary" mt={0.5} display="block">
+                      ⏰ Must book at least {minLeadHours}hr before pickup
+                    </Typography>
+                  )}
+                </Box>
+              )}
+
+              {/* Mileage */}
+              {vehicle.mileageType !== "UNLIMITED" && !rideshare && (
+                <Box>
+                  <Typography variant="subtitle2" fontWeight={600} mb={1}>Mileage Option</Typography>
+                  <ToggleButtonGroup value={mileageOption} exclusive fullWidth size="small"
+                    onChange={(_, v) => { if (v) setMileageOption(v); }}>
+                    <ToggleButton value="UNLIMITED" sx={{ textTransform: "none" }}>
+                      <SpeedIcon sx={{ fontSize: 16, mr: 0.5 }}/> Unlimited Miles
+                    </ToggleButton>
+                    <ToggleButton value="LIMITED" sx={{ textTransform: "none" }}>
+                      {vehicle.milesPerDay} mi/day · ${vehicle.extraMileRate}/extra mi
+                    </ToggleButton>
+                  </ToggleButtonGroup>
+                </Box>
+              )}
+
+              {/* Rideshare */}
+              {vehicle.rideshareEligible && (
+                <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2 }}>
+                  <FormControlLabel
+                    control={<Switch checked={rideshare} onChange={e => setRideshare(e.target.checked)} color="primary"/>}
+                    label={
+                      <Stack direction="row" alignItems="center" spacing={1}>
+                        <LocalTaxiIcon sx={{ color: "primary.main" }}/>
+                        <Box>
+                          <Typography variant="body2" fontWeight={600}>Rideshare Use (Uber/Lyft/DoorDash)</Typography>
+                          <Typography variant="caption" color="text.secondary">Includes unlimited miles</Typography>
+                        </Box>
+                      </Stack>
+                    }
+                  />
+                </Paper>
+              )}
+
+              {/* Special requests */}
+              <TextField multiline rows={2} fullWidth label="Special requests (optional)"
+                value={specialReqs} onChange={e => setSpecialReqs(e.target.value)}
+                placeholder="Any special requirements, notes for pickup, etc."/>
+
+              {/* Promo code */}
+              <Stack direction="row" spacing={1}>
+                <TextField size="small" fullWidth label="Promo code (optional)"
+                  value={promoCode} onChange={e => setPromoCode(e.target.value.toUpperCase())}/>
+                <Button variant="outlined" sx={{ textTransform: "none", whiteSpace: "nowrap" }}
+                  onClick={async () => {
+                    if (!promoCode || !estimate) return;
+                    try {
+                      const r = await api.post("/api/promo-codes/validate", { code: promoCode, grandTotal: estimate.grandTotal });
+                      setPromoResult(r.data);
+                    } catch { setPromoResult(null); }
+                  }}>
+                  Apply
+                </Button>
+              </Stack>
+              {promoResult && <Alert severity="success" sx={{ py: 0.5 }}>Promo applied: {promoResult.description}</Alert>}
+
+              {/* Discount notice */}
+              {start && end && end.diff(start,"day") >= 7 && (
+                <Alert severity="info" sx={{ py: 0.5 }}>
+                  {end.diff(start,"day") >= 30 ? "🎉 20% monthly discount applied!" : "🎉 10% weekly discount applied!"}
+                </Alert>
+              )}
+
+              {/* Book button */}
+              <Button fullWidth variant="contained" size="large" onClick={handleBook}
+                disabled={loading || !start || !end}
+                sx={{ py: 1.5, fontWeight: 700, borderRadius: 2, fontSize: "1rem" }}>
+                {loading ? <CircularProgress size={24} color="inherit"/> :
+                  estimate ? `Request Booking · Deposit $${depositAmount}` : "Select dates to book"}
+              </Button>
+
+              <Typography variant="caption" color="text.secondary" textAlign="center">
+                🔒 Secure booking · Refundable deposit · No hidden fees
+              </Typography>
+
+            </Stack>
+          </Box>
+        </Stack>
+      </Box>
+    </LocalizationProvider>
+  );
+};
+
+export default BookingPage;
