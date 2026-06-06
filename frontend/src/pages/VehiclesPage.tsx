@@ -117,6 +117,7 @@ const VehiclesPage: React.FC = () => {
 
   return (
     <>
+      {!accessToken && <>
       {/* ── Hero ── */}
       <Box sx={{
         position: "relative",
@@ -195,8 +196,18 @@ const VehiclesPage: React.FC = () => {
           </Stack>
         ))}
       </Box>
+      </>}
 
-      <Box mt={4} mb={2} id="fleet-section" sx={{ width: "100vw", position: "relative", left: "50%", ml: "-50vw", px: { xs: 2, sm: 4, md: 8, lg: 12 } }}>
+      {accessToken && (
+        <Box sx={{ py: 1.5, px: { xs: 2, md: 4 }, mb: 1,
+          backgroundColor: "primary.50", borderBottom: "1px solid", borderColor: "primary.100" }}>
+          <Typography variant="subtitle1" fontWeight={700} color="primary.main">
+            Welcome back — select a vehicle below to book
+          </Typography>
+        </Box>
+      )}
+
+      <Box mt={accessToken ? 1 : 4} mb={2} id="fleet-section" sx={{ width: "100vw", position: "relative", left: "50%", ml: "-50vw", px: { xs: 2, sm: 4, md: 8, lg: 12 } }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.5}>
           <Typography variant="h5" fontWeight={600}>Our Fleet</Typography>
           <Typography variant="caption" color="text.secondary">
