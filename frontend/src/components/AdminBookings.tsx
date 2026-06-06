@@ -85,6 +85,22 @@ const AdminBookings: React.FC = () => {
   const [cancelId, setCancelId]           = useState<string | null>(null);
   const [extendBooking, setExtendBooking] = useState<Booking | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [manualOpen,    setManualOpen]    = useState(false);
+  const [manualLoading, setManualLoading] = useState(false);
+  const [manualError,   setManualError]   = useState<string | null>(null);
+  const [manualSuccess, setManualSuccess] = useState<string | null>(null);
+  const [mUserId,       setMUserId]       = useState("");
+  const [mVehicleId,    setMVehicleId]    = useState("");
+  const [mStartDate,    setMStartDate]    = useState("");
+  const [mEndDate,      setMEndDate]      = useState("");
+  const [mPickupTime,   setMPickupTime]   = useState("09:00");
+  const [mDropoffTime,  setMDropoffTime]  = useState("09:00");
+  const [mRentalType,   setMRentalType]   = useState("DAILY");
+  const [mDailyRate,    setMDailyRate]    = useState("");
+  const [mTotalPrice,   setMTotalPrice]   = useState("");
+  const [mDeposit,      setMDeposit]      = useState("");
+  const [mRideshare,    setMRideshare]    = useState(false);
+  const [mNotes,        setMNotes]        = useState("");
   const [deleteId, setDeleteId]           = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -181,7 +197,14 @@ const AdminBookings: React.FC = () => {
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
         <Typography variant="h6" fontWeight={700}>All Bookings</Typography>
-        <Button size="small" onClick={fetchAll} sx={{ textTransform: "none" }}>Refresh</Button>
+        <Stack direction="row" spacing={1}>
+          <Button size="small" variant="contained" color="primary"
+            onClick={() => { setManualOpen(true); setManualError(null); setManualSuccess(null); }}
+            sx={{ textTransform: "none", fontWeight: 600 }}>
+            + Manual Booking
+          </Button>
+          <Button size="small" onClick={fetchAll} sx={{ textTransform: "none" }}>Refresh</Button>
+        </Stack>
       </Stack>
 
       {/* Stats */}
@@ -467,6 +490,85 @@ const AdminBookings: React.FC = () => {
         onClose={() => setExtendBooking(null)}
         onUpdated={() => { setSuccessMsg("Trip extended successfully."); fetchAll(); }}
       />
+
+      {/* ── Manual Booking Dialog ── */}
+      <Dialog open={manualOpen} onClose={() => setManualOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle fontWeight={700}>Create Manual Booking</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={1}>
+            {manualError   && <Alert severity="error"   onClose={() => setManualError(null)}>{manualError}</Alert>}
+            {manualSuccess && <Alert severity="success" onClose={() => setManualSuccess(null)}>{manualSuccess}</Alert>}
+
+            <TextField fullWidth label="Customer User ID" value={mUserId}
+              onChange={e => setMUserId(e.target.value)}
+              helperText="Find in Users tab — copy the user ID"/>
+            <TextField fullWidth label="Vehicle ID" value={mVehicleId}
+              onChange={e => setMVehicleId(e.target.value)}
+              helperText="e.g. 69b608e95700dd67374d6704"/>
+            <Stack direction="row" spacing={2}>
+              <TextField fullWidth label="Start Date" type="date" value={mStartDate}
+                onChange={e => setMStartDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}/>
+              <TextField fullWidth label="End Date" type="date" value={mEndDate}
+                onChange={e => setMEndDate(e.target.value)}
+                InputLabelProps={{ shrink: true }}/>
+            </Stack>
+            <Stack direction="row" spacing={2}>
+              <TextField fullWidth label="Pickup Time" value={mPickupTime}
+                onChange={e => setMPickupTime(e.target.value)} placeholder="09:00"/>
+              <TextField fullWidth label="Dropoff Time" value={mDropoffTime}
+                onChange={e => setMDropoffTime(e.target.value)} placeholder="09:00"/>
+            </Stack>
+            <TextField select fullWidth label="Rental Type" value={mRentalType}
+              onChange={e => setMRentalType(e.target.value)} SelectProps={{ native: true }}>
+              <option value="DAILY">Daily</option>
+              <option value="WEEKLY">Weekly</option>
+              <option value="MONTHLY">Monthly</option>
+            </TextField>
+            <Stack direction="row" spacing={2}>
+              <TextField fullWidth label="Daily Rate ($)" type="number" value={mDailyRate}
+                onChange={e => setMDailyRate(e.target.value)}/>
+              <TextField fullWidth label="Total Price ($)" type="number" value={mTotalPrice}
+                onChange={e => setMTotalPrice(e.target.value)}/>
+              <TextField fullWidth label="Deposit ($)" type="number" value={mDeposit}
+                onChange={e => setMDeposit(e.target.value)}/>
+            </Stack>
+            <TextField fullWidth label="Notes (optional)" value={mNotes}
+              onChange={e => setMNotes(e.target.value)} multiline rows={2}/>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setManualOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+          <Button variant="contained" disabled={manualLoading || !mUserId || !mVehicleId || !mStartDate || !mEndDate}
+            sx={{ textTransform: "none", fontWeight: 700 }}
+            onClick={async () => {
+              setManualLoading(true); setManualError(null);
+              try {
+                const res = await api.post("/api/admin/bookings/manual", {
+                  userId:          mUserId,
+                  vehicleId:       mVehicleId,
+                  startDate:       new Date(mStartDate).toISOString(),
+                  endDate:         new Date(mEndDate).toISOString(),
+                  pickupTime:      mPickupTime,
+                  dropoffTime:     mDropoffTime,
+                  rentalType:      mRentalType,
+                  rideshareBooking: mRideshare,
+                  dailyRate:       parseFloat(mDailyRate) || 0,
+                  totalPrice:      parseFloat(mTotalPrice) || 0,
+                  depositAmount:   parseFloat(mDeposit) || 0,
+                });
+                setManualSuccess("Booking created! ID: " + res.data.bookingId);
+                setMUserId(""); setMVehicleId(""); setMStartDate(""); setMEndDate("");
+                setMDailyRate(""); setMTotalPrice(""); setMDeposit(""); setMNotes("");
+                fetchAll();
+              } catch (e: any) {
+                setManualError(e?.response?.data?.error || "Failed to create booking");
+              } finally { setManualLoading(false); }
+            }}>
+            {manualLoading ? <CircularProgress size={20} color="inherit"/> : "Create Booking"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };
