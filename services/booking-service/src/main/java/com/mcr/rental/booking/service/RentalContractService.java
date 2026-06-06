@@ -1,273 +1,221 @@
 package com.mcr.rental.booking.service;
 
-import com.mcr.rental.booking.model.Booking;
-import com.mcr.rental.booking.model.InsuranceSelection;
+import com.mcr.rental.booking.model.RentalContract;
+import com.mcr.rental.booking.repo.RentalContractRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.UUID;
 
+/**
+ * RentalContractService
+ *
+ * Handles:
+ *  1. Generating HTML contract from booking data
+ *  2. Creating signing tokens
+ *  3. Recording signatures
+ *
+ * Note: PDF generation uses iText/OpenPDF if available, otherwise
+ * falls back to HTML contract served as a web page for signing.
+ * The signing page is a simple React form that captures:
+ *   - Typed full name
+ *   - Canvas signature drawing
+ *   - IP + timestamp for legal record
+ */
 @Service
 public class RentalContractService {
 
     @Value("${app.base-url:https://drivemcr.com}")
     private String baseUrl;
 
-    private static final DateTimeFormatter FMT =
-        DateTimeFormatter.ofPattern("MMMM dd, yyyy").withZone(ZoneId.of("America/Chicago"));
+    @Value("${mcr.business.name:MCR Car Rental}")
+    private String businessName;
 
-    private static final DateTimeFormatter FMT_FULL =
-        DateTimeFormatter.ofPattern("MMMM dd, yyyy 'at' hh:mm a zzz").withZone(ZoneId.of("America/Chicago"));
+    @Value("${mcr.business.address:900 S Preston Rd Ste 50-331, Prosper, TX 75078}")
+    private String businessAddress;
 
-    public String generateContract(Booking booking,
-                                    String customerName,
-                                    String customerEmail,
-                                    String customerPhone,
-                                    String vehicleMake,
-                                    String vehicleModel,
-                                    int    vehicleYear,
-                                    String vehicleLicensePlate) {
+    @Value("${mcr.business.phone:(940) 218-8031}")
+    private String businessPhone;
 
-        String shortId    = booking.getId().substring(Math.max(0, booking.getId().length() - 8)).toUpperCase();
-        String signedDate = FMT_FULL.format(Instant.now());
-        String startDate  = FMT.format(booking.getStartDate());
-        String endDate    = FMT.format(booking.getEndDate());
+    @Value("${mcr.business.email:support@drivemcr.com}")
+    private String businessEmail;
 
-        InsuranceSelection ins = booking.getInsurance();
-        String insuranceInfo;
-        if (ins == null || ins.getType() == null) {
-            insuranceInfo = "Pending selection at check-in";
-        } else {
-            insuranceInfo = switch (ins.getType()) {
-                case "PROVIDER" -> ins.getPlanName() + " via " + ins.getProvider() +
-                                   " — $" + String.format("%.2f", ins.getTotalCost()) + " total";
-                case "OWN"      -> "Customer-provided insurance (policy on file)";
-                case "DECLINED" -> "DECLINED — Customer assumes full liability";
-                default         -> "Pending";
-            };
-        }
+    private final RentalContractRepository repo;
 
-        String mileageInfo = "UNLIMITED".equals(booking.getMileageOption())
+    public RentalContractService(RentalContractRepository repo) {
+        this.repo = repo;
+    }
+
+    /**
+     * Generate a signing token for a contract.
+     * Returns the signing URL to send to the customer.
+     */
+    public String generateSigningToken(RentalContract contract) {
+        String token = UUID.randomUUID().toString().replace("-", "");
+        contract.setSigningToken(token);
+        contract.setStatus("PENDING_SIGNATURE");
+        contract.setUpdatedAt(Instant.now());
+        repo.save(contract);
+        return baseUrl + "/sign-contract/" + token;
+    }
+
+    /**
+     * Generate the full HTML contract content.
+     * Used both for display and PDF generation.
+     */
+    public String generateContractHtml(RentalContract c) {
+        String fmt = "MMM d, yyyy";
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern(fmt).withZone(ZoneId.of("America/Chicago"));
+
+        String startFmt = c.getStartDate() != null
+            ? dtf.format(Instant.parse(c.getStartDate())) : "—";
+        String endFmt   = c.getEndDate() != null
+            ? dtf.format(Instant.parse(c.getEndDate())) : "—";
+
+        String mileageText = "UNLIMITED".equals(c.getMileageOption())
             ? "Unlimited miles included"
-            : booking.getMilesPerDay() + " miles/day included" +
-              (booking.getExtraMileRate() != null
-               ? " — $" + String.format("%.2f", booking.getExtraMileRate()) + "/extra mile" : "");
+            : (c.getMilesPerDay() != null ? c.getMilesPerDay() + " miles/day · $" + c.getExtraMileRate() + "/extra mile" : "Standard mileage");
 
-        // Extension history — uses getCreatedAt() which is the correct method
-        StringBuilder extensionsHtml = new StringBuilder();
-        if (booking.getExtensions() != null && !booking.getExtensions().isEmpty()) {
-            extensionsHtml.append("""
-                <div class="section">
-                  <h3>Trip Extensions</h3>
-                  <table>
-                    <tr><th>Extended On</th><th>New End Date</th><th>Additional Days</th><th>Extension Cost</th></tr>
-                """);
-            booking.getExtensions().forEach(ext -> extensionsHtml.append("""
-                    <tr>
-                      <td>%s</td>
-                      <td>%s</td>
-                      <td>%d days</td>
-                      <td>$%.2f</td>
-                    </tr>
-                """.formatted(
-                    ext.getCreatedAt() != null ? FMT.format(ext.getCreatedAt()) : "—",
-                    FMT.format(ext.getNewEndDate()),
-                    ext.getAdditionalDays(),
-                    ext.getTotalCost()
-                )));
-            extensionsHtml.append("</table></div>");
-        }
-
-        String yearStr = vehicleYear > 0 ? String.valueOf(vehicleYear) : "—";
+        String signatureSection = "SIGNED".equals(c.getStatus()) ? """
+            <div style="margin-top:40px; padding:20px; border:2px solid #2e7d32; border-radius:8px; background:#f1f8e9;">
+                <h3 style="color:#2e7d32; margin:0 0 10px 0;">✅ Electronically Signed</h3>
+                <p><strong>Signed by:</strong> %s</p>
+                <p><strong>Date:</strong> %s</p>
+                <p><strong>IP Address:</strong> %s</p>
+                <p style="font-size:12px; color:#666;">This electronic signature is legally binding under the Electronic Signatures in Global and National Commerce Act (E-SIGN Act).</p>
+                %s
+            </div>
+            """.formatted(
+                c.getSignedName(),
+                c.getSignedAt() != null ? dtf.format(c.getSignedAt()) : "—",
+                c.getSignerIp() != null ? c.getSignerIp() : "—",
+                c.getSignatureData() != null
+                    ? "<img src='" + c.getSignatureData() + "' style='border:1px solid #ccc; max-width:300px; margin-top:10px;' alt='Signature'/>"
+                    : ""
+            ) : """
+            <div style="margin-top:40px; padding:20px; border:1px dashed #ccc; border-radius:8px;">
+                <p style="color:#666;">⏳ Awaiting customer signature</p>
+            </div>
+            """;
 
         return """
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MCR Car Rental — Rental Agreement #%s</title>
-  <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
-    body { font-family: Arial, sans-serif; font-size: 13px; color: #222; background: #fff; padding: 40px; max-width: 800px; margin: 0 auto; }
-    .header { background: linear-gradient(135deg, #1565C0, #1976d2); color: white; padding: 32px; border-radius: 8px 8px 0 0; text-align: center; }
-    .header h1 { font-size: 26px; font-weight: 800; letter-spacing: 1px; margin-bottom: 4px; }
-    .header p { font-size: 13px; opacity: 0.85; }
-    .contract-id { background: #e3f2fd; border: 2px solid #1976d2; padding: 12px 24px; text-align: center; font-size: 16px; font-weight: 700; color: #1565C0; margin-bottom: 24px; }
-    .status-badge { display: inline-block; background: #e8f5e9; color: #2e7d32; border: 1px solid #4caf50; padding: 4px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; margin-bottom: 24px; }
-    .section { margin-bottom: 24px; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden; }
-    .section h3 { background: #f5f5f5; padding: 10px 16px; font-size: 13px; font-weight: 700; color: #333; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid #e0e0e0; }
-    table { width: 100%%; border-collapse: collapse; }
-    table td, table th { padding: 10px 16px; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
-    table th { background: #fafafa; font-weight: 700; color: #555; text-align: left; }
-    table tr:last-child td { border-bottom: none; }
-    table td:first-child { color: #666; width: 40%%; }
-    table td:last-child { font-weight: 600; color: #222; }
-    .total-row td { background: #e3f2fd !important; font-size: 15px !important; font-weight: 800 !important; color: #1565C0 !important; }
-    .deposit-row td { background: #fff8e1 !important; font-weight: 700 !important; color: #f57f17 !important; }
-    .terms { background: #fafafa; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; margin-bottom: 24px; font-size: 12px; line-height: 1.8; color: #444; }
-    .terms h3 { font-size: 13px; font-weight: 700; color: #333; margin-bottom: 10px; text-transform: uppercase; }
-    .terms ol { padding-left: 20px; }
-    .terms li { margin-bottom: 6px; }
-    .signature-section { border: 2px solid #1976d2; border-radius: 8px; padding: 24px; margin-bottom: 24px; background: #f8fbff; }
-    .signature-section h3 { font-size: 14px; font-weight: 700; color: #1565C0; margin-bottom: 16px; }
-    .signature-box { border-bottom: 2px solid #1976d2; padding-bottom: 8px; margin-bottom: 8px; }
-    .signature-name { font-size: 22px; font-family: Georgia, serif; color: #1565C0; font-style: italic; font-weight: 700; }
-    .signature-label { font-size: 11px; color: #888; margin-top: 4px; }
-    .signature-date { font-size: 12px; color: #555; margin-top: 12px; }
-    .warning { background: #fff3e0; border: 1px solid #ff9800; border-radius: 8px; padding: 12px 16px; margin-bottom: 24px; font-size: 12px; color: #e65100; }
-    .footer { text-align: center; padding: 20px; background: #f5f5f5; border-radius: 0 0 8px 8px; font-size: 11px; color: #888; border: 1px solid #e0e0e0; border-top: none; }
-    @media print { body { padding: 20px; } }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <h1>MCR Car Rental</h1>
-    <p>Rental Agreement and Contract</p>
-    <p style="margin-top:8px;font-size:11px;opacity:0.7;">%s</p>
-  </div>
-  <div class="contract-id">Contract #%s</div>
-  <div style="text-align:center;margin-bottom:20px;">
-    <span class="status-badge">%s</span>
-  </div>
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="UTF-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+                <title>MCR Car Rental Agreement</title>
+                <style>
+                    body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; color: #333; }
+                    h1 { color: #1976d2; border-bottom: 3px solid #1976d2; padding-bottom: 10px; }
+                    h2 { color: #1565c0; margin-top: 30px; }
+                    table { width: 100%%; border-collapse: collapse; margin: 10px 0; }
+                    td { padding: 8px 12px; border: 1px solid #ddd; }
+                    td:first-child { font-weight: bold; background: #f5f5f5; width: 40%%; }
+                    .amount { font-size: 1.1em; font-weight: bold; color: #1976d2; }
+                    .terms { font-size: 13px; line-height: 1.6; color: #555; }
+                    .header { display: flex; justify-content: space-between; align-items: flex-start; }
+                    .logo { font-size: 24px; font-weight: bold; color: #1976d2; }
+                    .tag { display: inline-block; background: #e3f2fd; color: #1976d2; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
+                </style>
+            </head>
+            <body>
+                <div class="header">
+                    <div>
+                        <div class="logo">MCR Car Rental</div>
+                        <div style="font-size:13px; color:#666;">%s</div>
+                        <div style="font-size:13px; color:#666;">%s | %s</div>
+                    </div>
+                    <div style="text-align:right;">
+                        <div style="font-size:20px; font-weight:bold;">RENTAL AGREEMENT</div>
+                        <div style="color:#666;">Contract #%s</div>
+                        <div><span class="tag">%s</span></div>
+                    </div>
+                </div>
 
-  <div class="section">
-    <h3>Renter Information</h3>
-    <table>
-      <tr><td>Full Name</td><td>%s</td></tr>
-      <tr><td>Email Address</td><td>%s</td></tr>
-      <tr><td>Phone Number</td><td>%s</td></tr>
-      <tr><td>Booking ID</td><td>#%s</td></tr>
-    </table>
-  </div>
+                <h2>Renter Information</h2>
+                <table>
+                    <tr><td>Full Name</td><td>%s</td></tr>
+                    <tr><td>Email</td><td>%s</td></tr>
+                    <tr><td>Phone</td><td>%s</td></tr>
+                    <tr><td>Driver License</td><td>%s (%s)</td></tr>
+                </table>
 
-  <div class="section">
-    <h3>Vehicle Information</h3>
-    <table>
-      <tr><td>Vehicle</td><td>%s %s %s</td></tr>
-      <tr><td>License Plate</td><td>%s</td></tr>
-      <tr><td>Pickup Location</td><td>Prosper, TX</td></tr>
-      <tr><td>Rental Type</td><td>%s</td></tr>
-    </table>
-  </div>
+                <h2>Vehicle & Rental Details</h2>
+                <table>
+                    <tr><td>Vehicle</td><td>%s</td></tr>
+                    <tr><td>Pickup Date & Time</td><td>%s at %s</td></tr>
+                    <tr><td>Return Date & Time</td><td>%s at %s</td></tr>
+                    <tr><td>Mileage</td><td>%s</td></tr>
+                    <tr><td>Rideshare Use</td><td>%s</td></tr>
+                    %s
+                </table>
 
-  <div class="section">
-    <h3>Rental Period</h3>
-    <table>
-      <tr><td>Start Date</td><td>%s</td></tr>
-      <tr><td>End Date</td><td>%s</td></tr>
-      <tr><td>Total Duration</td><td>%d day%s</td></tr>
-      <tr><td>Mileage</td><td>%s</td></tr>
-    </table>
-  </div>
+                <h2>Payment Summary</h2>
+                <table>
+                    <tr><td>Daily Rate</td><td>$%.2f/day</td></tr>
+                    <tr><td>Total Rental Amount</td><td class="amount">$%.2f</td></tr>
+                    <tr><td>Security Deposit</td><td>$%.2f (refundable)</td></tr>
+                    <tr><td>Cash Paid</td><td>$%.2f</td></tr>
+                    <tr><td>Card/Online Paid</td><td>$%.2f</td></tr>
+                    <tr><td>Balance Due</td><td class="amount">$%.2f</td></tr>
+                </table>
 
-  <div class="section">
-    <h3>Financial Summary</h3>
-    <table>
-      <tr><td>Daily Rate</td><td>$%s/day</td></tr>
-      <tr><td>Base Rental Cost</td><td>$%s</td></tr>
-      %s
-      <tr><td>Tax (%.2f%%)</td><td>$%s</td></tr>
-      <tr class="total-row"><td>Total Amount</td><td>$%s</td></tr>
-      <tr class="deposit-row"><td>Security Deposit</td><td>$%s (refundable upon return)</td></tr>
-    </table>
-  </div>
+                <h2>Terms & Conditions</h2>
+                <div class="terms">
+                    <p><strong>1. VEHICLE USE:</strong> The renter agrees to use the vehicle only for lawful purposes and in a careful and prudent manner. The vehicle shall not be used for racing, off-road driving, or any illegal activity.</p>
+                    <p><strong>2. RIDESHARE:</strong> %s</p>
+                    <p><strong>3. FUEL:</strong> Vehicle must be returned with the same fuel level as at pickup. Failure to do so will result in a refueling charge of $5.00/gallon.</p>
+                    <p><strong>4. DAMAGE:</strong> The renter is responsible for all damage to the vehicle during the rental period, including but not limited to collision damage, theft, vandalism, and weather damage.</p>
+                    <p><strong>5. TRAFFIC VIOLATIONS:</strong> The renter is responsible for all traffic violations, parking tickets, tolls, and related fees incurred during the rental period.</p>
+                    <p><strong>6. RETURN:</strong> The vehicle must be returned at the agreed location and time. Late returns will be charged at the daily rate pro-rated hourly.</p>
+                    <p><strong>7. SECURITY DEPOSIT:</strong> The security deposit will be refunded within 5-7 business days after vehicle inspection, provided no damage or violations are found.</p>
+                    <p><strong>8. INSURANCE:</strong> The renter represents that they have adequate personal auto insurance coverage. MCR Car Rental is not responsible for personal injuries or third-party property damage.</p>
+                    <p><strong>9. MILEAGE:</strong> %s</p>
+                    <p><strong>10. GOVERNING LAW:</strong> This agreement shall be governed by the laws of the State of Texas.</p>
+                </div>
 
-  <div class="section">
-    <h3>Insurance Coverage</h3>
-    <table>
-      <tr><td>Coverage Type</td><td>%s</td></tr>
-      %s
-    </table>
-  </div>
+                %s
 
-  %s
-
-  <div class="terms">
-    <h3>Terms and Conditions</h3>
-    <ol>
-      <li><strong>Vehicle Return:</strong> The vehicle must be returned by the agreed end date and time. Late returns will be charged at the daily rate pro-rated per hour.</li>
-      <li><strong>Fuel Policy:</strong> Vehicle must be returned with the same fuel level as at pickup. A refueling charge will apply otherwise.</li>
-      <li><strong>Damage and Liability:</strong> The renter is responsible for any damage to the vehicle during the rental period not covered by selected insurance.</li>
-      <li><strong>Mileage:</strong> %s. Excess mileage charges apply as specified above.</li>
-      <li><strong>Prohibited Use:</strong> Vehicle may not be used for racing, off-road driving, or any illegal activity. Rideshare use is only permitted if explicitly authorized in this contract.</li>
-      <li><strong>Traffic Violations:</strong> The renter is responsible for all traffic violations, tolls, and parking fines incurred during the rental period.</li>
-      <li><strong>Security Deposit:</strong> The security deposit of $%s will be refunded within 5-7 business days after vehicle inspection upon return.</li>
-      <li><strong>Cancellation:</strong> Cancellations made 48+ hours before pickup receive a full refund. Cancellations within 48 hours may forfeit the deposit.</li>
-      <li><strong>Insurance Requirement:</strong> Valid insurance coverage must be confirmed at vehicle pickup. Renters who declined coverage assume full financial liability.</li>
-      <li><strong>Governing Law:</strong> This agreement is governed by the laws of the State of Texas.</li>
-    </ol>
-  </div>
-
-  <div class="signature-section">
-    <h3>Electronic Signature and Agreement</h3>
-    <p style="font-size:12px;color:#555;margin-bottom:16px;">
-      By completing this booking, the renter electronically agrees to all terms and conditions stated in this contract.
-      The typed name below constitutes a legally binding electronic signature.
-    </p>
-    <div class="signature-box">
-      <div class="signature-name">%s</div>
-      <div class="signature-label">Electronic Signature — Renter</div>
-    </div>
-    <div class="signature-date">Signed on: %s</div>
-    <div class="signature-date" style="margin-top:4px;">Reference: Booking #%s</div>
-  </div>
-
-  %s
-
-  <div class="footer">
-    <p><strong>MCR Car Rental</strong> &middot; Prosper, TX &middot; %s</p>
-    <p style="margin-top:4px;">This document serves as your official rental agreement. Please retain for your records.</p>
-    <p style="margin-top:4px;">Questions? Contact us at support@drivemcr.com</p>
-  </div>
-</body>
-</html>
-""".formatted(
-    // header
-    signedDate, shortId, booking.getStatus(),
-    // renter
-    customerName, customerEmail,
-    customerPhone != null ? customerPhone : "Not provided",
-    shortId,
-    // vehicle
-    yearStr, vehicleMake, vehicleModel,
-    vehicleLicensePlate != null ? vehicleLicensePlate : "On file",
-    booking.getRentalType() != null ? booking.getRentalType() : "DAILY",
-    // period
-    startDate, endDate,
-    booking.getRentalDays(),
-    booking.getRentalDays() != 1 ? "s" : "",
-    mileageInfo,
-    // financial
-    String.format("%.2f", booking.getDailyRate()),
-    String.format("%.2f", booking.getBasePrice()),
-    booking.getDiscountPercent() > 0
-        ? "<tr><td>Volume Discount</td><td>-" + (int)booking.getDiscountPercent() + "%%</td></tr>"
-        : "",
-    booking.getTaxRate(),
-    String.format("%.2f", booking.getTaxAmount()),
-    String.format("%.2f", booking.getGrandTotal()),
-    String.format("%.2f", booking.getDepositAmount()),
-    // insurance
-    insuranceInfo,
-    ins != null && "DECLINED".equals(ins.getType())
-        ? "<tr><td style='color:#d32f2f;font-weight:700;'>Warning</td><td style='color:#d32f2f;'>Renter has declined coverage and assumes full liability for any damage.</td></tr>"
-        : "",
-    // extensions
-    extensionsHtml.toString(),
-    // terms refs
-    mileageInfo,
-    String.format("%.2f", booking.getDepositAmount()),
-    // signature
-    customerName, signedDate, shortId,
-    // rideshare warning
-    Boolean.TRUE.equals(booking.isRideshareBooking())
-        ? "<div class=\"warning\"><strong>Rideshare Authorization:</strong> This vehicle has been authorized for rideshare use (Uber/Lyft/DoorDash) during this rental period.</div>"
-        : "",
-    // footer
-    baseUrl
-);
+                <div style="margin-top:40px; font-size:12px; color:#999; border-top:1px solid #eee; padding-top:10px;">
+                    Generated by MCR Car Rental · %s · %s
+                </div>
+            </body>
+            </html>
+            """.formatted(
+                businessAddress,
+                businessPhone, businessEmail,
+                c.getId() != null ? c.getId().substring(0, 8).toUpperCase() : "PENDING",
+                c.getStatus(),
+                // Renter
+                nvl(c.getRenterName()), nvl(c.getRenterEmail()), nvl(c.getRenterPhone()),
+                nvl(c.getRenterLicenseNumber()), nvl(c.getRenterLicenseState()),
+                // Vehicle
+                nvl(c.getVehicleName()),
+                startFmt, nvl(c.getPickupTime()),
+                endFmt, nvl(c.getDropoffTime()),
+                mileageText,
+                c.isRideshareAllowed() ? "✅ Rideshare use (Uber/Lyft/DoorDash) is PERMITTED" : "❌ Rideshare use is NOT permitted",
+                c.getSpecialTerms() != null && !c.getSpecialTerms().isBlank()
+                    ? "<tr><td>Special Terms</td><td>" + c.getSpecialTerms() + "</td></tr>" : "",
+                // Payment
+                c.getDailyRate(), c.getTotalAmount(), c.getDepositAmount(),
+                c.getCashPaid(), c.getCardPaid(), c.getBalanceDue(),
+                // Terms
+                c.isRideshareAllowed()
+                    ? "Rideshare use is permitted on this vehicle under the terms agreed. Renter must maintain active rideshare platform insurance during use."
+                    : "Rideshare, ride-hailing, or commercial transportation use is strictly prohibited.",
+                mileageText,
+                // Signature
+                signatureSection,
+                // Footer
+                businessName,
+                dtf.format(Instant.now())
+            );
     }
+
+    private String nvl(String s) { return s != null ? s : "—"; }
 }

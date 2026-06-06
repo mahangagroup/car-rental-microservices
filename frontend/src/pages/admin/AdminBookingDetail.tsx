@@ -1,0 +1,507 @@
+import React, { useEffect, useRef, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  Box, Stack, Typography, Button, Divider, Alert, Chip,
+  TextField, CircularProgress, Paper, Grid, Tab, Tabs,
+  Dialog, DialogTitle, DialogContent, DialogActions,
+  IconButton, Card, CardContent, CardMedia
+} from "@mui/material";
+import ArrowBackIcon      from "@mui/icons-material/ArrowBack";
+import ContentCopyIcon    from "@mui/icons-material/ContentCopy";
+import CheckCircleIcon    from "@mui/icons-material/CheckCircle";
+import UploadIcon         from "@mui/icons-material/Upload";
+import DescriptionIcon    from "@mui/icons-material/Description";
+import PaymentsIcon       from "@mui/icons-material/Payments";
+import PhotoCameraIcon    from "@mui/icons-material/PhotoCamera";
+import VerifiedUserIcon   from "@mui/icons-material/VerifiedUser";
+import PersonAddIcon      from "@mui/icons-material/PersonAdd";
+import RefreshIcon        from "@mui/icons-material/Refresh";
+import api from "../api/client";
+import dayjs from "dayjs";
+
+const statusColor = (s: string): any => {
+  const m: any = { CONFIRMED: "success", REQUESTED: "warning", CANCELLED: "error",
+    REJECTED: "error", COMPLETED: "info", LICENSE_REVIEW: "warning" };
+  return m[s] || "default";
+};
+
+const AdminBookingDetail: React.FC = () => {
+  const { bookingId } = useParams<{ bookingId: string }>();
+  const navigate = useNavigate();
+  const [tab, setTab] = useState(0);
+
+  // Booking data
+  const [booking,   setBooking]   = useState<any>(null);
+  const [contract,  setContract]  = useState<any>(null);
+  const [photos,    setPhotos]    = useState<string[]>([]);
+  const [loading,   setLoading]   = useState(true);
+  const [error,     setError]     = useState<string | null>(null);
+  const [success,   setSuccess]   = useState<string | null>(null);
+
+  // Contract form
+  const [renterName,    setRenterName]    = useState("");
+  const [renterEmail,   setRenterEmail]   = useState("");
+  const [renterPhone,   setRenterPhone]   = useState("");
+  const [renterLicense, setRenterLicense] = useState("");
+  const [licenseState,  setLicenseState]  = useState("TX");
+  const [cashPaid,      setCashPaid]      = useState("0");
+  const [cardPaid,      setCardPaid]      = useState("0");
+  const [specialTerms,  setSpecialTerms]  = useState("");
+  const [signingUrl,    setSigningUrl]    = useState<string | null>(null);
+  const [generating,    setGenerating]    = useState(false);
+
+  // Payment recording
+  const [payType,    setPayType]    = useState("CASH");
+  const [payAmount,  setPayAmount]  = useState("");
+  const [payRef,     setPayRef]     = useState("");
+  const [payNotes,   setPayNotes]   = useState("");
+  const [recording,  setRecording]  = useState(false);
+
+  // Photo upload
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [photoNotes,    setPhotoNotes]    = useState("");
+  const [uploading,     setUploading]     = useState(false);
+
+  // ID verification
+  const [verifySession, setVerifySession] = useState("");
+  const [verifyStatus,  setVerifyStatus]  = useState("verified");
+  const [linking,       setLinking]       = useState(false);
+
+  const load = async () => {
+    if (!bookingId) return;
+    setLoading(true);
+    try {
+      const [bRes, cRes, pRes] = await Promise.all([
+        api.get(`/api/bookings/${bookingId}`),
+        api.get(`/api/admin/bookings/${bookingId}/contract`).catch(() => ({ data: [] })),
+        api.get(`/api/admin/bookings/${bookingId}/photos`).catch(() => ({ data: { photos: [] } })),
+      ]);
+      setBooking(bRes.data);
+      const contracts = Array.isArray(cRes.data) ? cRes.data : [];
+      if (contracts.length > 0) {
+        const c = contracts[contracts.length - 1];
+        setContract(c);
+        setRenterName(c.renterName || "");
+        setRenterEmail(c.renterEmail || "");
+        setRenterPhone(c.renterPhone || "");
+        setRenterLicense(c.renterLicenseNumber || "");
+        setLicenseState(c.renterLicenseState || "TX");
+        setCashPaid(String(c.cashPaid || 0));
+        setCardPaid(String(c.cardPaid || 0));
+      }
+      setPhotos(pRes.data.photos || []);
+    } catch (e) {
+      setError("Failed to load booking details");
+    } finally { setLoading(false); }
+  };
+
+  useEffect(() => { load(); }, [bookingId]);
+
+  const generateContract = async () => {
+    setGenerating(true); setError(null);
+    try {
+      const res = await api.post(`/api/admin/bookings/${bookingId}/contract/generate`, {
+        vehicleName:          booking?.vehicleId || "",
+        renterName, renterEmail, renterPhone,
+        renterLicenseNumber:  renterLicense,
+        renterLicenseState:   licenseState,
+        cashPaid:             parseFloat(cashPaid) || 0,
+        cardPaid:             parseFloat(cardPaid) || 0,
+        specialTerms,
+      });
+      setSigningUrl(res.data.signingUrl);
+      setSuccess("Contract generated! Copy the signing link and send it to the customer.");
+      load();
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed to generate contract");
+    } finally { setGenerating(false); }
+  };
+
+  const recordPayment = async () => {
+    if (!payAmount) return;
+    setRecording(true); setError(null);
+    try {
+      await api.post(`/api/admin/bookings/${bookingId}/payments/record`, {
+        type: payType, amount: parseFloat(payAmount),
+        reference: payRef, notes: payNotes
+      });
+      setSuccess("Payment recorded successfully");
+      setPayAmount(""); setPayRef(""); setPayNotes("");
+      load();
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed to record payment");
+    } finally { setRecording(false); }
+  };
+
+  const uploadPhotos = async (files: FileList) => {
+    setUploading(true); setError(null);
+    try {
+      const fd = new FormData();
+      Array.from(files).forEach(f => fd.append("files", f));
+      if (photoNotes) fd.append("notes", photoNotes);
+      await api.post(`/api/admin/bookings/${bookingId}/photos`, fd,
+        { headers: { "Content-Type": "multipart/form-data" } });
+      setSuccess(`${files.length} photo(s) uploaded successfully`);
+      load();
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Upload failed");
+    } finally { setUploading(false); }
+  };
+
+  const linkIdVerification = async () => {
+    if (!verifySession) return;
+    setLinking(true); setError(null);
+    try {
+      await api.post(`/api/admin/bookings/${bookingId}/id-verify`, {
+        sessionId: verifySession, status: verifyStatus
+      });
+      setSuccess("ID verification linked successfully");
+      load();
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed to link verification");
+    } finally { setLinking(false); }
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    setSuccess("Copied to clipboard!");
+  };
+
+  if (loading) return <Box display="flex" justifyContent="center" pt={8}><CircularProgress/></Box>;
+  if (!booking) return <Alert severity="error">Booking not found</Alert>;
+
+  const fmt = (iso: string) => dayjs(iso).format("MMM D, YYYY");
+  const fmtTime = (t: string) => {
+    if (!t) return "";
+    const [h, m] = t.split(":").map(Number);
+    return `${h%12||12}:${m.toString().padStart(2,"0")} ${h>=12?"PM":"AM"}`;
+  };
+
+  return (
+    <Box sx={{ maxWidth: 1100, mx: "auto", px: { xs: 1, md: 3 }, py: 3 }}>
+
+      {/* Header */}
+      <Stack direction="row" alignItems="center" spacing={1} mb={2}>
+        <IconButton onClick={() => navigate("/admin")}><ArrowBackIcon/></IconButton>
+        <Box flex={1}>
+          <Typography variant="h6" fontWeight={700}>
+            Booking #{booking.id?.slice(-8).toUpperCase()}
+          </Typography>
+          <Stack direction="row" spacing={1} mt={0.5}>
+            <Chip label={booking.status} color={statusColor(booking.status)} size="small"/>
+            <Chip label={booking.rentalType || "DAILY"} size="small" variant="outlined"/>
+          </Stack>
+        </Box>
+        <Button startIcon={<RefreshIcon/>} onClick={load} sx={{ textTransform: "none" }}>
+          Refresh
+        </Button>
+      </Stack>
+
+      {error   && <Alert severity="error"   sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
+      {success && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>{success}</Alert>}
+
+      {/* Booking summary */}
+      <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 2 }}>
+        <Grid container spacing={2}>
+          <Grid item xs={12} sm={4}>
+            <Typography variant="caption" color="text.secondary">Customer</Typography>
+            <Typography fontWeight={600}>{booking.userId?.slice(-8)}</Typography>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <Typography variant="caption" color="text.secondary">Dates</Typography>
+            <Typography fontWeight={600}>
+              {fmt(booking.startDate)} → {fmt(booking.endDate)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {fmtTime(booking.pickupTime)} → {fmtTime(booking.dropoffTime)}
+            </Typography>
+          </Grid>
+          <Grid item xs={12} sm={4}>
+            <Typography variant="caption" color="text.secondary">Amount</Typography>
+            <Typography fontWeight={700} color="primary.main" variant="h6">
+              ${booking.grandTotal?.toFixed(2)}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Deposit: ${booking.depositAmount?.toFixed(2)}
+            </Typography>
+          </Grid>
+        </Grid>
+      </Paper>
+
+      {/* Tabs */}
+      <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
+        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable">
+          <Tab icon={<DescriptionIcon/>} iconPosition="start" label="Contract"     sx={{ textTransform: "none", minHeight: 40 }}/>
+          <Tab icon={<PaymentsIcon/>}    iconPosition="start" label="Payments"     sx={{ textTransform: "none", minHeight: 40 }}/>
+          <Tab icon={<PhotoCameraIcon/>} iconPosition="start" label="Pre-Trip Photos" sx={{ textTransform: "none", minHeight: 40 }}/>
+          <Tab icon={<VerifiedUserIcon/>}iconPosition="start" label="ID Verify"    sx={{ textTransform: "none", minHeight: 40 }}/>
+        </Tabs>
+      </Box>
+
+      {/* ── Tab 0: Contract ── */}
+      {tab === 0 && (
+        <Stack spacing={2.5}>
+          {contract && contract.status === "SIGNED" && (
+            <Alert severity="success" icon={<CheckCircleIcon/>}>
+              Contract signed by <strong>{contract.signedName}</strong> on{" "}
+              {contract.signedAt ? dayjs(contract.signedAt).format("MMM D, YYYY h:mm A") : "—"}
+            </Alert>
+          )}
+          {contract && contract.status === "PENDING_SIGNATURE" && (
+            <Alert severity="warning">
+              Contract sent — awaiting customer signature.
+            </Alert>
+          )}
+
+          {signingUrl && (
+            <Paper sx={{ p: 2, backgroundColor: "success.50", border: "1px solid", borderColor: "success.200" }}>
+              <Typography variant="subtitle2" fontWeight={700} mb={1}>
+                📋 Signing Link — Send this to the customer:
+              </Typography>
+              <Stack direction="row" spacing={1} alignItems="center">
+                <TextField value={signingUrl} fullWidth size="small" InputProps={{ readOnly: true }}/>
+                <Button variant="contained" startIcon={<ContentCopyIcon/>}
+                  onClick={() => copyToClipboard(signingUrl)} sx={{ textTransform: "none", whiteSpace: "nowrap" }}>
+                  Copy Link
+                </Button>
+              </Stack>
+            </Paper>
+          )}
+
+          <Typography variant="subtitle1" fontWeight={700}>Renter Information</Typography>
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Full Name" value={renterName}
+                onChange={e => setRenterName(e.target.value)}/>
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField fullWidth label="Email" value={renterEmail}
+                onChange={e => setRenterEmail(e.target.value)}/>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Phone" value={renterPhone}
+                onChange={e => setRenterPhone(e.target.value)}/>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Driver License #" value={renterLicense}
+                onChange={e => setRenterLicense(e.target.value)}/>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="License State" value={licenseState}
+                onChange={e => setLicenseState(e.target.value)}/>
+            </Grid>
+          </Grid>
+
+          <Typography variant="subtitle1" fontWeight={700} mt={1}>Payment Summary for Contract</Typography>
+          <Grid container spacing={2}>
+            <Grid item xs={6}>
+              <TextField fullWidth label="Cash Paid ($)" type="number" value={cashPaid}
+                onChange={e => setCashPaid(e.target.value)}/>
+            </Grid>
+            <Grid item xs={6}>
+              <TextField fullWidth label="Card/Stripe Paid ($)" type="number" value={cardPaid}
+                onChange={e => setCardPaid(e.target.value)}/>
+            </Grid>
+          </Grid>
+          {booking.grandTotal && (
+            <Typography variant="body2" color="text.secondary">
+              Balance due: ${Math.max(0, booking.grandTotal - (parseFloat(cashPaid)||0) - (parseFloat(cardPaid)||0)).toFixed(2)}
+            </Typography>
+          )}
+
+          <TextField fullWidth multiline rows={2} label="Special Terms (optional)"
+            value={specialTerms} onChange={e => setSpecialTerms(e.target.value)}
+            placeholder="Any special conditions for this rental..."/>
+
+          <Stack direction="row" spacing={2}>
+            <Button variant="contained" size="large" onClick={generateContract}
+              disabled={generating || !renterName || !renterEmail}
+              sx={{ textTransform: "none", fontWeight: 700 }}>
+              {generating ? <CircularProgress size={20} color="inherit"/> :
+                contract ? "Re-generate Contract" : "Generate & Send Contract"}
+            </Button>
+            {contract && (
+              <Button variant="outlined"
+                onClick={() => window.open(`/api/admin/bookings/${bookingId}/contract/html`, "_blank")}
+                sx={{ textTransform: "none" }}>
+                Preview Contract
+              </Button>
+            )}
+          </Stack>
+        </Stack>
+      )}
+
+      {/* ── Tab 1: Payments ── */}
+      {tab === 1 && (
+        <Stack spacing={2.5}>
+          {contract && (
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+              <Typography variant="subtitle2" fontWeight={700} mb={1}>Payment Summary</Typography>
+              <Grid container spacing={1}>
+                <Grid item xs={4}><Typography variant="caption" color="text.secondary">Total</Typography>
+                  <Typography fontWeight={700}>${contract.totalAmount?.toFixed(2)}</Typography></Grid>
+                <Grid item xs={4}><Typography variant="caption" color="text.secondary">Cash Paid</Typography>
+                  <Typography fontWeight={700} color="success.main">${contract.cashPaid?.toFixed(2)}</Typography></Grid>
+                <Grid item xs={4}><Typography variant="caption" color="text.secondary">Card Paid</Typography>
+                  <Typography fontWeight={700} color="primary.main">${contract.cardPaid?.toFixed(2)}</Typography></Grid>
+                <Grid item xs={12}><Divider/></Grid>
+                <Grid item xs={4}><Typography variant="caption" color="text.secondary">Balance Due</Typography>
+                  <Typography fontWeight={800} color={contract.balanceDue > 0 ? "error.main" : "success.main"}>
+                    ${contract.balanceDue?.toFixed(2)}
+                  </Typography></Grid>
+              </Grid>
+              {contract.paymentNotes?.length > 0 && (
+                <Box mt={1.5}>
+                  <Typography variant="caption" color="text.secondary" fontWeight={600}>Payment History:</Typography>
+                  {contract.paymentNotes.map((n: string, i: number) => (
+                    <Typography key={i} variant="caption" display="block" color="text.secondary">• {n}</Typography>
+                  ))}
+                </Box>
+              )}
+            </Paper>
+          )}
+
+          <Typography variant="subtitle1" fontWeight={700}>Record Payment</Typography>
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={3}>
+              <TextField select fullWidth label="Type" value={payType}
+                onChange={e => setPayType(e.target.value)} SelectProps={{ native: true }}>
+                <option value="CASH">Cash</option>
+                <option value="CARD">Card</option>
+                <option value="STRIPE">Stripe</option>
+                <option value="ZELLE">Zelle</option>
+                <option value="VENMO">Venmo</option>
+              </TextField>
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <TextField fullWidth label="Amount ($)" type="number" value={payAmount}
+                onChange={e => setPayAmount(e.target.value)}/>
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <TextField fullWidth label="Reference / Confirmation #" value={payRef}
+                onChange={e => setPayRef(e.target.value)}/>
+            </Grid>
+            <Grid item xs={12} sm={3}>
+              <TextField fullWidth label="Notes" value={payNotes}
+                onChange={e => setPayNotes(e.target.value)}/>
+            </Grid>
+          </Grid>
+          <Button variant="contained" onClick={recordPayment}
+            disabled={recording || !payAmount}
+            sx={{ textTransform: "none", fontWeight: 700, alignSelf: "flex-start" }}>
+            {recording ? <CircularProgress size={20} color="inherit"/> : "Record Payment"}
+          </Button>
+        </Stack>
+      )}
+
+      {/* ── Tab 2: Pre-Trip Photos ── */}
+      {tab === 2 && (
+        <Stack spacing={2.5}>
+          <Typography variant="body2" color="text.secondary">
+            Upload photos of the vehicle condition before handing over the keys.
+            These protect both you and the customer in case of disputes.
+          </Typography>
+
+          {photos.length > 0 && (
+            <Box>
+              <Typography variant="subtitle2" fontWeight={700} mb={1}>
+                {photos.length} photo(s) uploaded
+              </Typography>
+              <Grid container spacing={1}>
+                {photos.map((url, i) => (
+                  <Grid item xs={6} sm={4} md={3} key={i}>
+                    <Card sx={{ borderRadius: 2, overflow: "hidden" }}>
+                      <CardMedia component="img" height={120} image={url}
+                        sx={{ objectFit: "cover", cursor: "pointer" }}
+                        onClick={() => window.open(url, "_blank")}/>
+                    </Card>
+                  </Grid>
+                ))}
+              </Grid>
+            </Box>
+          )}
+
+          <TextField fullWidth label="Photo Notes (optional)" value={photoNotes}
+            onChange={e => setPhotoNotes(e.target.value)}
+            placeholder="e.g. Minor scratch on rear bumper noted, existing dent on passenger door..."/>
+
+          <input ref={fileRef} type="file" accept="image/*" multiple
+            style={{ display: "none" }}
+            onChange={e => e.target.files && uploadPhotos(e.target.files)}
+            capture="environment"/>
+
+          <Stack direction="row" spacing={2}>
+            <Button variant="contained" startIcon={<PhotoCameraIcon/>}
+              onClick={() => { if(fileRef.current) { fileRef.current.setAttribute("capture","environment"); fileRef.current.click(); }}}
+              disabled={uploading}
+              sx={{ textTransform: "none", fontWeight: 700 }}>
+              {uploading ? <CircularProgress size={20} color="inherit"/> : "Take Photo (Camera)"}
+            </Button>
+            <Button variant="outlined" startIcon={<UploadIcon/>}
+              onClick={() => { if(fileRef.current) { fileRef.current.removeAttribute("capture"); fileRef.current.click(); }}}
+              disabled={uploading}
+              sx={{ textTransform: "none" }}>
+              Upload from Gallery
+            </Button>
+          </Stack>
+        </Stack>
+      )}
+
+      {/* ── Tab 3: ID Verification ── */}
+      {tab === 3 && (
+        <Stack spacing={2.5}>
+          {contract?.stripeVerificationSessionId && (
+            <Alert severity={contract.stripeVerificationStatus === "verified" ? "success" : "warning"}
+              icon={<VerifiedUserIcon/>}>
+              Stripe Identity: <strong>{contract.stripeVerificationStatus}</strong>
+              {contract.stripeVerifiedAt && ` · Verified ${dayjs(contract.stripeVerifiedAt).format("MMM D, YYYY")}`}
+              <Typography variant="caption" display="block">
+                Session: {contract.stripeVerificationSessionId}
+              </Typography>
+            </Alert>
+          )}
+
+          <Typography variant="body2" color="text.secondary">
+            If you have already completed ID verification via Stripe Identity, enter the
+            session ID below to link it to this booking.
+          </Typography>
+
+          <Grid container spacing={2}>
+            <Grid item xs={12} sm={8}>
+              <TextField fullWidth label="Stripe Identity Session ID"
+                value={verifySession} onChange={e => setVerifySession(e.target.value)}
+                placeholder="e.g. vs_1234567890abcdef"
+                helperText="Found in your Stripe Dashboard → Identity → Verification Sessions"/>
+            </Grid>
+            <Grid item xs={12} sm={4}>
+              <TextField select fullWidth label="Status" value={verifyStatus}
+                onChange={e => setVerifyStatus(e.target.value)} SelectProps={{ native: true }}>
+                <option value="verified">Verified ✅</option>
+                <option value="requires_input">Requires Input ⚠️</option>
+                <option value="processing">Processing 🔄</option>
+                <option value="cancelled">Cancelled ❌</option>
+              </TextField>
+            </Grid>
+          </Grid>
+
+          <Button variant="contained" startIcon={<VerifiedUserIcon/>}
+            onClick={linkIdVerification}
+            disabled={linking || !verifySession}
+            sx={{ textTransform: "none", fontWeight: 700, alignSelf: "flex-start" }}>
+            {linking ? <CircularProgress size={20} color="inherit"/> : "Link ID Verification"}
+          </Button>
+
+          <Divider/>
+          <Typography variant="body2" color="text.secondary">
+            Or create a new Stripe Identity verification session:{" "}
+            <a href="https://dashboard.stripe.com/identity" target="_blank" rel="noreferrer">
+              Open Stripe Dashboard →
+            </a>
+          </Typography>
+        </Stack>
+      )}
+    </Box>
+  );
+};
+
+export default AdminBookingDetail;

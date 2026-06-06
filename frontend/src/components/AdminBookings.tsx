@@ -8,12 +8,14 @@ import {
 import CheckIcon     from "@mui/icons-material/Check";
 import CloseIcon     from "@mui/icons-material/Close";
 import CancelIcon    from "@mui/icons-material/Cancel";
+import DescriptionIcon from "@mui/icons-material/Description";
 import ExtensionIcon from "@mui/icons-material/Extension";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import PersonIcon    from "@mui/icons-material/Person";
 import EmailIcon     from "@mui/icons-material/Email";
 import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
 import api from "../api/client";
+import { useNavigate } from "react-router-dom";
 import AdminBookingExtend from "./AdminBookingExtend";
 
 type Booking = {
@@ -73,6 +75,7 @@ const riskColor = (b: string): "success" | "warning" | "error" => {
 };
 
 const AdminBookings: React.FC = () => {
+  const navigate = useNavigate();
   const [bookings, setBookings]           = useState<Booking[]>([]);
   const [users, setUsers]                 = useState<Record<string, UserInfo>>({});
   const [vehicles, setVehicles]           = useState<Record<string, VehicleInfo>>({});
@@ -387,6 +390,10 @@ const AdminBookings: React.FC = () => {
                           )}
                           {b.status === "CONFIRMED" && (
                             <Tooltip title="Extend trip">
+                              <IconButton size="small" color="secondary" title="Manage booking"
+                                onClick={() => navigate(`/admin/bookings/${b.id}`)}>
+                                <DescriptionIcon fontSize="small"/>
+                              </IconButton>
                               <IconButton size="small" color="primary" onClick={() => setExtendBooking(b)}>
                                 <ExtensionIcon fontSize="small" />
                               </IconButton>

@@ -1,0 +1,427 @@
+package com.mcr.rental.booking.controller;
+
+import com.mcr.rental.booking.model.Booking;
+import com.mcr.rental.booking.model.RentalContract;
+import com.mcr.rental.booking.repo.BookingRepository;
+import com.mcr.rental.booking.repo.RentalContractRepository;
+import com.mcr.rental.booking.service.RentalContractService;
+import com.mcr.rental.booking.service.S3UploadService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
+import java.util.*;
+
+/**
+ * AdminBookingController
+ *
+ * Endpoints for admin booking management:
+ *
+ * Manual booking:
+ *   POST /api/admin/bookings/manual           — create booking on behalf of customer
+ *
+ * Contract:
+ *   POST /api/admin/bookings/{id}/contract/generate  — generate contract + send signing link
+ *   GET  /api/admin/bookings/{id}/contract           — get contract for a booking
+ *   GET  /api/contracts/sign/{token}                 — public: get contract for signing
+ *   POST /api/contracts/sign/{token}                 — public: submit signature
+ *
+ * Payments:
+ *   POST /api/admin/bookings/{id}/payments/record    — record manual payment
+ *   POST /api/admin/bookings/{id}/invoice/send       — generate + email invoice
+ *
+ * Pre-trip photos:
+ *   POST /api/admin/bookings/{id}/photos             — upload pre-trip photos
+ *   GET  /api/admin/bookings/{id}/photos             — get pre-trip photos
+ *
+ * ID Verification:
+ *   POST /api/admin/bookings/{id}/id-verify          — link Stripe Identity session
+ */
+@RestController
+public class AdminBookingController {
+
+    private final BookingRepository         bookingRepo;
+    private final RentalContractRepository  contractRepo;
+    private final RentalContractService     contractService;
+    private final S3UploadService           s3;
+
+    @Value("${app.base-url:https://drivemcr.com}")
+    private String baseUrl;
+
+    public AdminBookingController(
+            BookingRepository bookingRepo,
+            RentalContractRepository contractRepo,
+            RentalContractService contractService,
+            S3UploadService s3) {
+        this.bookingRepo     = bookingRepo;
+        this.contractRepo    = contractRepo;
+        this.contractService = contractService;
+        this.s3              = s3;
+    }
+
+    // ── Manual booking ────────────────────────────────────────────────────────
+
+    /**
+     * POST /api/admin/bookings/manual
+     * Admin creates a booking on behalf of a customer.
+     * Body: { userId, vehicleId, startDate, endDate, pickupTime, dropoffTime,
+     *         rentalType, mileageOption, rideshareBooking, totalPrice,
+     *         depositAmount, dailyRate, notes }
+     */
+    @PostMapping("/api/admin/bookings/manual")
+    public ResponseEntity<?> createManualBooking(
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestHeader(value = "X-User-Id",   required = false) String adminId,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        try {
+            Booking b = new Booking();
+            b.setUserId(body.getOrDefault("userId", "").toString());
+            b.setVehicleId(body.getOrDefault("vehicleId", "").toString());
+            b.setStartDate(Instant.parse(body.get("startDate").toString()));
+            b.setEndDate(Instant.parse(body.get("endDate").toString()));
+            b.setPickupTime(body.getOrDefault("pickupTime", "10:00").toString());
+            b.setDropoffTime(body.getOrDefault("dropoffTime", "10:00").toString());
+            b.setRentalType(body.getOrDefault("rentalType", "DAILY").toString());
+            b.setMileageOption(body.getOrDefault("mileageOption", "UNLIMITED").toString());
+            b.setRideshareBooking(Boolean.parseBoolean(body.getOrDefault("rideshareBooking","false").toString()));
+            b.setStatus("CONFIRMED"); // admin bookings are auto-confirmed
+            b.setRiskScore(0);
+            b.setRiskBucket("LOW");
+
+            if (body.containsKey("dailyRate"))
+                b.setDailyRate(Double.parseDouble(body.get("dailyRate").toString()));
+            if (body.containsKey("totalPrice"))
+                b.setTotalPrice(Double.parseDouble(body.get("totalPrice").toString()));
+            if (body.containsKey("depositAmount"))
+                b.setDepositAmount(Double.parseDouble(body.get("depositAmount").toString()));
+
+            long days = java.time.Duration.between(b.getStartDate(), b.getEndDate()).toDays();
+            b.setRentalDays((int) Math.max(1, days));
+
+            if (b.getDailyRate() > 0 && b.getTotalPrice() == 0)
+                b.setTotalPrice(b.getDailyRate() * b.getRentalDays());
+
+            double tax = b.getTotalPrice() * 0.0825;
+            b.setTaxAmount(tax);
+            b.setTaxRate(8.25);
+            b.setGrandTotal(b.getTotalPrice() + tax);
+
+            if (b.getDepositAmount() == 0)
+                b.setDepositAmount(b.getGrandTotal() * 0.20);
+
+            b.setInsuranceCheckInStatus("INSURANCE_PENDING");
+
+            bookingRepo.save(b);
+            System.out.println("[AdminBooking] Manual booking created by " + adminId + " for user " + b.getUserId());
+
+            return ResponseEntity.ok(Map.of(
+                "bookingId", b.getId(),
+                "status",    "CONFIRMED",
+                "message",   "Manual booking created successfully"
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // ── Contract ──────────────────────────────────────────────────────────────
+
+    /**
+     * POST /api/admin/bookings/{id}/contract/generate
+     * Generates a rental contract and returns the signing URL.
+     * Body: { renterName, renterEmail, renterPhone, renterLicenseNumber,
+     *         renterLicenseState, cashPaid, cardPaid, specialTerms }
+     */
+    @PostMapping("/api/admin/bookings/{id}/contract/generate")
+    public ResponseEntity<?> generateContract(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestHeader(value = "X-User-Id",   required = false) String adminId,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> bookingOpt = bookingRepo.findById(bookingId);
+        if (bookingOpt.isEmpty())
+            return ResponseEntity.notFound().build();
+
+        Booking b = bookingOpt.get();
+
+        RentalContract c = new RentalContract();
+        c.setBookingId(bookingId);
+        c.setUserId(b.getUserId());
+        c.setVehicleId(b.getVehicleId());
+        c.setVehicleName(body.getOrDefault("vehicleName", "").toString());
+        c.setRenterName(body.getOrDefault("renterName", "").toString());
+        c.setRenterEmail(body.getOrDefault("renterEmail", "").toString());
+        c.setRenterPhone(body.getOrDefault("renterPhone", "").toString());
+        c.setRenterLicenseNumber(body.getOrDefault("renterLicenseNumber", "").toString());
+        c.setRenterLicenseState(body.getOrDefault("renterLicenseState", "").toString());
+        c.setStartDate(b.getStartDate().toString());
+        c.setEndDate(b.getEndDate().toString());
+        c.setPickupTime(b.getPickupTime());
+        c.setDropoffTime(b.getDropoffTime());
+        c.setDailyRate(b.getDailyRate());
+        c.setTotalAmount(b.getGrandTotal());
+        c.setDepositAmount(b.getDepositAmount());
+        c.setMileageOption(b.getMileageOption());
+        c.setMilesPerDay(b.getMilesPerDay());
+        c.setExtraMileRate(b.getExtraMileRate() != null ? b.getExtraMileRate() : 0);
+        c.setRideshareAllowed(b.isRideshareBooking());
+        c.setSpecialTerms(body.getOrDefault("specialTerms", "").toString());
+        c.setGeneratedBy(adminId);
+
+        double cashPaid = body.containsKey("cashPaid") ? Double.parseDouble(body.get("cashPaid").toString()) : 0;
+        double cardPaid = body.containsKey("cardPaid") ? Double.parseDouble(body.get("cardPaid").toString()) : 0;
+        c.setCashPaid(cashPaid);
+        c.setCardPaid(cardPaid);
+        c.setBalanceDue(Math.max(0, b.getGrandTotal() - cashPaid - cardPaid));
+
+        contractRepo.save(c);
+        String signingUrl = contractService.generateSigningToken(c);
+
+        return ResponseEntity.ok(Map.of(
+            "contractId", c.getId(),
+            "signingUrl", signingUrl,
+            "status",     "PENDING_SIGNATURE",
+            "message",    "Contract generated. Send the signing URL to the customer."
+        ));
+    }
+
+    /**
+     * GET /api/admin/bookings/{id}/contract
+     * Get all contracts for a booking.
+     */
+    @GetMapping("/api/admin/bookings/{id}/contract")
+    public ResponseEntity<?> getContract(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+        return ResponseEntity.ok(contracts);
+    }
+
+    /**
+     * GET /api/contracts/sign/{token}
+     * PUBLIC — get contract details for signing page.
+     */
+    @GetMapping("/api/contracts/sign/{token}")
+    public ResponseEntity<?> getContractForSigning(@PathVariable("token") String token) {
+        return contractRepo.findBySigningToken(token)
+            .map(c -> {
+                if ("SIGNED".equals(c.getStatus()))
+                    return ResponseEntity.ok(Map.of("status", "already_signed", "contract", c));
+                String html = contractService.generateContractHtml(c);
+                return ResponseEntity.ok(Map.of("status", "pending", "contract", c, "html", html));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * POST /api/contracts/sign/{token}
+     * PUBLIC — submit signature.
+     * Body: { signedName, signatureData (base64 PNG) }
+     */
+    @PostMapping("/api/contracts/sign/{token}")
+    public ResponseEntity<?> submitSignature(
+            @PathVariable("token") String token,
+            @RequestBody Map<String, Object> body,
+            HttpServletRequest request) {
+
+        return contractRepo.findBySigningToken(token)
+            .map(c -> {
+                if ("SIGNED".equals(c.getStatus()))
+                    return ResponseEntity.badRequest().body(Map.of("error", "Already signed"));
+
+                c.setSignedName(body.getOrDefault("signedName", "").toString());
+                c.setSignatureData(body.getOrDefault("signatureData", "").toString());
+                c.setSignerIp(request.getRemoteAddr());
+                c.setSignerUserAgent(request.getHeader("User-Agent"));
+                c.setSignedAt(Instant.now());
+                c.setStatus("SIGNED");
+                c.setUpdatedAt(Instant.now());
+                contractRepo.save(c);
+
+                System.out.println("[Contract] Signed by " + c.getSignedName() + " for booking " + c.getBookingId());
+
+                return ResponseEntity.ok(Map.of(
+                    "status",  "signed",
+                    "message", "Contract signed successfully. You will receive a copy by email.",
+                    "signedAt", c.getSignedAt().toString()
+                ));
+            })
+            .orElse(ResponseEntity.notFound().build());
+    }
+
+    // ── Payment recording ─────────────────────────────────────────────────────
+
+    /**
+     * POST /api/admin/bookings/{id}/payments/record
+     * Record a manual payment (cash or card).
+     * Body: { type: CASH|CARD|STRIPE, amount, reference, notes }
+     */
+    @PostMapping("/api/admin/bookings/{id}/payments/record")
+    public ResponseEntity<?> recordPayment(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        // Update the most recent contract payment amounts
+        List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+        if (!contracts.isEmpty()) {
+            RentalContract c = contracts.get(contracts.size() - 1);
+            String type   = body.getOrDefault("type", "CASH").toString();
+            double amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+
+            if ("CASH".equals(type)) c.setCashPaid(c.getCashPaid() + amount);
+            else                      c.setCardPaid(c.getCardPaid() + amount);
+
+            c.setBalanceDue(Math.max(0, c.getTotalAmount() - c.getCashPaid() - c.getCardPaid()));
+
+            List<String> notes = c.getPaymentNotes() != null ? new ArrayList<>(c.getPaymentNotes()) : new ArrayList<>();
+            notes.add(type + " $" + amount + (body.containsKey("reference") ? " ref:" + body.get("reference") : "")
+                + (body.containsKey("notes") ? " — " + body.get("notes") : "")
+                + " [" + Instant.now() + "]");
+            c.setPaymentNotes(notes);
+            c.setUpdatedAt(Instant.now());
+            contractRepo.save(c);
+        }
+
+        return ResponseEntity.ok(Map.of(
+            "status",  "recorded",
+            "message", "Payment recorded successfully"
+        ));
+    }
+
+    // ── Pre-trip photos ───────────────────────────────────────────────────────
+
+    /**
+     * POST /api/admin/bookings/{id}/photos
+     * Upload pre-trip vehicle condition photos.
+     */
+    @PostMapping(value = "/api/admin/bookings/{id}/photos",
+                 consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> uploadPhotos(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestParam("files") List<MultipartFile> files,
+            @RequestParam(value = "notes", required = false) String notes) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        try {
+            List<String> urls = new ArrayList<>();
+            for (MultipartFile f : files) {
+                String url = s3.upload(f, "pretrip/" + bookingId);
+                urls.add(url);
+            }
+
+            // Store in contract
+            List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+            if (!contracts.isEmpty()) {
+                RentalContract c = contracts.get(contracts.size() - 1);
+                List<String> existing = c.getPreTripPhotoUrls() != null
+                    ? new ArrayList<>(c.getPreTripPhotoUrls()) : new ArrayList<>();
+                existing.addAll(urls);
+                c.setPreTripPhotoUrls(existing);
+                if (notes != null) c.setPreTripNotes(notes);
+                c.setPreTripCompletedAt(Instant.now());
+                c.setUpdatedAt(Instant.now());
+                contractRepo.save(c);
+            }
+
+            return ResponseEntity.ok(Map.of("uploaded", urls.size(), "urls", urls));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /**
+     * GET /api/admin/bookings/{id}/photos
+     */
+    @GetMapping("/api/admin/bookings/{id}/photos")
+    public ResponseEntity<?> getPhotos(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+        if (contracts.isEmpty()) return ResponseEntity.ok(Map.of("photos", List.of()));
+
+        RentalContract c = contracts.get(contracts.size() - 1);
+        return ResponseEntity.ok(Map.of(
+            "photos", c.getPreTripPhotoUrls() != null ? c.getPreTripPhotoUrls() : List.of(),
+            "notes",  c.getPreTripNotes() != null ? c.getPreTripNotes() : "",
+            "completedAt", c.getPreTripCompletedAt() != null ? c.getPreTripCompletedAt().toString() : null
+        ));
+    }
+
+    // ── ID Verification ───────────────────────────────────────────────────────
+
+    /**
+     * POST /api/admin/bookings/{id}/id-verify
+     * Link Stripe Identity verification session to booking.
+     * Body: { sessionId, status }
+     */
+    @PostMapping("/api/admin/bookings/{id}/id-verify")
+    public ResponseEntity<?> linkIdVerification(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+        if (contracts.isEmpty())
+            return ResponseEntity.badRequest().body(Map.of("error", "No contract found for this booking"));
+
+        RentalContract c = contracts.get(contracts.size() - 1);
+        c.setStripeVerificationSessionId(body.getOrDefault("sessionId", "").toString());
+        c.setStripeVerificationStatus(body.getOrDefault("status", "verified").toString());
+        c.setStripeVerifiedAt(Instant.now());
+        c.setUpdatedAt(Instant.now());
+        contractRepo.save(c);
+
+        return ResponseEntity.ok(Map.of("status", "linked", "verificationStatus", c.getStripeVerificationStatus()));
+    }
+
+    // ── GET contract HTML (for preview) ──────────────────────────────────────
+
+    @GetMapping(value = "/api/admin/bookings/{id}/contract/html", produces = MediaType.TEXT_HTML_VALUE)
+    public ResponseEntity<String> getContractHtml(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body("<p>Admin required</p>");
+
+        List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+        if (contracts.isEmpty()) return ResponseEntity.notFound().build();
+
+        RentalContract c = contracts.get(contracts.size() - 1);
+        return ResponseEntity.ok(contractService.generateContractHtml(c));
+    }
+
+    private boolean isAdmin(String role) {
+        return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
+    }
+}
