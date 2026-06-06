@@ -101,6 +101,8 @@ const AdminBookings: React.FC = () => {
   const [mDeposit,      setMDeposit]      = useState("");
   const [mRideshare,    setMRideshare]    = useState(false);
   const [mNotes,        setMNotes]        = useState("");
+  const [mCashPaid,     setMCashPaid]     = useState("");
+  const [mCardPaid,     setMCardPaid]     = useState("");
   const [deleteId, setDeleteId]           = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
 
@@ -533,6 +535,25 @@ const AdminBookings: React.FC = () => {
               <TextField fullWidth label="Deposit ($)" type="number" value={mDeposit}
                 onChange={e => setMDeposit(e.target.value)}/>
             </Stack>
+            <Typography variant="subtitle2" fontWeight={600} color="text.secondary" mt={1}>
+              Payments Already Received
+            </Typography>
+            <Stack direction="row" spacing={2}>
+              <TextField fullWidth label="Cash Paid ($)" type="number" value={mCashPaid}
+                onChange={e => setMCashPaid(e.target.value)}
+                helperText="Amount received in cash"/>
+              <TextField fullWidth label="Card/Stripe Paid ($)" type="number" value={mCardPaid}
+                onChange={e => setMCardPaid(e.target.value)}
+                helperText="Amount charged to card"/>
+            </Stack>
+            {(parseFloat(mTotalPrice) > 0) && (
+              <Alert severity={
+                parseFloat(mTotalPrice) - (parseFloat(mCashPaid)||0) - (parseFloat(mCardPaid)||0) <= 0
+                  ? "success" : "info"
+              } sx={{ py: 0.5 }}>
+                Balance due: ${Math.max(0, (parseFloat(mTotalPrice)||0) - (parseFloat(mCashPaid)||0) - (parseFloat(mCardPaid)||0)).toFixed(2)}
+              </Alert>
+            )}
             <TextField fullWidth label="Notes (optional)" value={mNotes}
               onChange={e => setMNotes(e.target.value)} multiline rows={2}/>
           </Stack>
@@ -556,10 +577,12 @@ const AdminBookings: React.FC = () => {
                   dailyRate:       parseFloat(mDailyRate) || 0,
                   totalPrice:      parseFloat(mTotalPrice) || 0,
                   depositAmount:   parseFloat(mDeposit) || 0,
+                  cashPaid:        parseFloat(mCashPaid) || 0,
+                  cardPaid:        parseFloat(mCardPaid) || 0,
                 });
                 setManualSuccess("Booking created! ID: " + res.data.bookingId);
                 setMUserId(""); setMVehicleId(""); setMStartDate(""); setMEndDate("");
-                setMDailyRate(""); setMTotalPrice(""); setMDeposit(""); setMNotes("");
+                setMDailyRate(""); setMTotalPrice(""); setMDeposit(""); setMNotes(""); setMCashPaid(""); setMCardPaid("");
                 fetchAll();
               } catch (e: any) {
                 setManualError(e?.response?.data?.error || "Failed to create booking");
