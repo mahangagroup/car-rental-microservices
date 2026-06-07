@@ -18,7 +18,8 @@ public class TuroEarningsController {
 
     public TuroEarningsController(TuroEarningsRepository repo) {
         this.repo = repo;
-    
+    }
+
     // POST /api/turo-earnings/vehicle-costs — save vehicle cost data
     @PostMapping("/vehicle-costs")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_FINANCIAL')")
