@@ -133,7 +133,7 @@ const AdminBookings: React.FC = () => {
       const vehicleMap: Record<string, VehicleInfo> = {};
       if (Array.isArray(vehiclesRes.data)) {
         vehiclesRes.data.forEach((v: any) => {
-          vehicleMap[v.id] = { id: v.id, make: v.make, model: v.model, year: v.year, imageUrl: v.imageUrl };
+          vehicleMap[v.id] = { id: v.id, make: v.make, model: v.model, year: v.year, imageUrl: v.imageUrl, dailyRate: v.dailyRate, weeklyRate: v.weeklyRate };
         });
       }
       setVehicles(vehicleMap);
@@ -501,7 +501,7 @@ const AdminBookings: React.FC = () => {
             {manualError   && <Alert severity="error"   onClose={() => setManualError(null)}>{manualError}</Alert>}
             {manualSuccess && <Alert severity="success" onClose={() => setManualSuccess(null)}>{manualSuccess}</Alert>}
 
-            <TextField select fullWidth label="Select Customer" value={mUserId}
+            <TextField select fullWidth value={mUserId}
               onChange={e => setMUserId(e.target.value)}
               SelectProps={{ native: true }}
               helperText="Select the customer for this booking">
@@ -510,7 +510,7 @@ const AdminBookings: React.FC = () => {
                 <option key={id} value={id}>{(u.name || u.email)} ({u.email})</option>
               ))}
             </TextField>
-            <TextField select fullWidth label="Select Vehicle" value={mVehicleId}
+            <TextField select fullWidth value={mVehicleId}
               onChange={e => {
                 setMVehicleId(e.target.value);
                 const v = (vehicles as any)[e.target.value];
@@ -532,10 +532,48 @@ const AdminBookings: React.FC = () => {
                 InputLabelProps={{ shrink: true }}/>
             </Stack>
             <Stack direction="row" spacing={2}>
-              <TextField fullWidth label="Pickup Time" value={mPickupTime}
-                onChange={e => setMPickupTime(e.target.value)} placeholder="09:00"/>
-              <TextField fullWidth label="Dropoff Time" value={mDropoffTime}
-                onChange={e => setMDropoffTime(e.target.value)} placeholder="09:00"/>
+              <TextField select fullWidth label="Pickup Time" value={mPickupTime}
+                onChange={e => setMPickupTime(e.target.value)}
+                SelectProps={{ native: true }}>
+              <option value="06:00">6:00 AM</option>
+              <option value="07:00">7:00 AM</option>
+              <option value="08:00">8:00 AM</option>
+              <option value="09:00">9:00 AM</option>
+              <option value="10:00">10:00 AM</option>
+              <option value="11:00">11:00 AM</option>
+              <option value="12:00">12:00 PM</option>
+              <option value="13:00">1:00 PM</option>
+              <option value="14:00">2:00 PM</option>
+              <option value="15:00">3:00 PM</option>
+              <option value="16:00">4:00 PM</option>
+              <option value="17:00">5:00 PM</option>
+              <option value="18:00">6:00 PM</option>
+              <option value="19:00">7:00 PM</option>
+              <option value="20:00">8:00 PM</option>
+              <option value="21:00">9:00 PM</option>
+              <option value="22:00">10:00 PM</option>
+              </TextField>
+              <TextField select fullWidth label="Dropoff Time" value={mDropoffTime}
+                onChange={e => setMDropoffTime(e.target.value)}
+                SelectProps={{ native: true }}>
+              <option value="06:00">6:00 AM</option>
+              <option value="07:00">7:00 AM</option>
+              <option value="08:00">8:00 AM</option>
+              <option value="09:00">9:00 AM</option>
+              <option value="10:00">10:00 AM</option>
+              <option value="11:00">11:00 AM</option>
+              <option value="12:00">12:00 PM</option>
+              <option value="13:00">1:00 PM</option>
+              <option value="14:00">2:00 PM</option>
+              <option value="15:00">3:00 PM</option>
+              <option value="16:00">4:00 PM</option>
+              <option value="17:00">5:00 PM</option>
+              <option value="18:00">6:00 PM</option>
+              <option value="19:00">7:00 PM</option>
+              <option value="20:00">8:00 PM</option>
+              <option value="21:00">9:00 PM</option>
+              <option value="22:00">10:00 PM</option>
+              </TextField>
             </Stack>
             <TextField select fullWidth label="Rental Type" value={mRentalType}
               onChange={e => setMRentalType(e.target.value)} SelectProps={{ native: true }}>
