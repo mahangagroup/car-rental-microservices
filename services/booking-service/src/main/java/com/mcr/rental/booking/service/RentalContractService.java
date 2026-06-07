@@ -37,7 +37,7 @@ public class RentalContractService {
     @Value("${mcr.business.address:900 S Preston Rd Ste 50-331, Prosper, TX 75078}")
     private String businessAddress;
 
-    @Value("${mcr.business.phone:(940) 218-8031}")
+    @Value("${mcr.business.phone:(469) 215-5413}")
     private String businessPhone;
 
     @Value("${mcr.business.email:support@drivemcr.com}")
