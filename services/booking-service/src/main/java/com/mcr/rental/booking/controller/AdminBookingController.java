@@ -377,11 +377,11 @@ public class AdminBookingController {
         if (contracts.isEmpty()) return ResponseEntity.ok(Map.of("photos", List.of()));
 
         RentalContract c = contracts.get(contracts.size() - 1);
-        return ResponseEntity.ok(Map.of(
-            "photos", c.getPreTripPhotoUrls() != null ? c.getPreTripPhotoUrls() : List.of(),
-            "notes",  c.getPreTripNotes() != null ? c.getPreTripNotes() : "",
-            "completedAt", c.getPreTripCompletedAt() != null ? c.getPreTripCompletedAt().toString() : null
-        ));
+        java.util.Map<String, Object> result = new java.util.HashMap<>();
+        result.put("photos", c.getPreTripPhotoUrls() != null ? c.getPreTripPhotoUrls() : List.of());
+        result.put("notes", c.getPreTripNotes() != null ? c.getPreTripNotes() : "");
+        result.put("completedAt", c.getPreTripCompletedAt() != null ? c.getPreTripCompletedAt().toString() : "");
+        return ResponseEntity.ok(result);
     }
 
     // ── ID Verification ───────────────────────────────────────────────────────
