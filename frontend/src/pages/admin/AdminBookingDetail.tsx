@@ -69,6 +69,10 @@ const AdminBookingDetail: React.FC = () => {
   const [contractHtml,  setContractHtml]  = useState<string | null>(null);
   const [previewOpen,   setPreviewOpen]   = useState(false);
 
+  const [vehicleName, setVehicleName] = useState("");
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [alreadySigned, setAlreadySigned] = useState(false);
+
   const load = async () => {
     if (!bookingId) return;
     setLoading(true);
@@ -79,6 +83,11 @@ const AdminBookingDetail: React.FC = () => {
         api.get(`/api/admin/bookings/${bookingId}/photos`).catch(() => ({ data: { photos: [] } })),
       ]);
       setBooking(bRes.data);
+      if (bRes.data?.vehicleId) {
+        api.get(`/api/vehicles/${bRes.data.vehicleId}`)
+          .then(r => setVehicleName(`${r.data.year} ${r.data.make} ${r.data.model}`))
+          .catch(() => {});
+      }
       const contracts = Array.isArray(cRes.data) ? cRes.data : [];
       if (contracts.length > 0) {
         const c = contracts[contracts.length - 1];
@@ -103,7 +112,7 @@ const AdminBookingDetail: React.FC = () => {
     setGenerating(true); setError(null);
     try {
       const res = await api.post(`/api/admin/bookings/${bookingId}/contract/generate`, {
-        vehicleName:          booking?.vehicleId || "",
+        vehicleName:          vehicleName || booking?.vehicleId || "",
         renterName, renterEmail, renterPhone,
         renterLicenseNumber:  renterLicense,
         renterLicenseState:   licenseState,
@@ -342,10 +351,34 @@ const AdminBookingDetail: React.FC = () => {
                 📋 Copy Signing Link
               </Button>
             )}
+            {contract && (
+              <Button variant="contained" color="primary" disabled={sendingEmail}
+                onClick={async () => {
+                  setSendingEmail(true);
+                  try {
+                    await api.post(`/api/admin/bookings/${bookingId}/contract/send`, { alreadySigned, renterEmail });
+                    setSuccess(alreadySigned ? "Contract receipt sent to customer!" : "Contract sent to customer for signature!");
+                  } catch (e: any) {
+                    setError(e?.response?.data?.error || "Failed to send email — check SendGrid config");
+                  } finally { setSendingEmail(false); }
+                }}
+                sx={{ textTransform: "none", fontWeight: 700 }}>
+                {sendingEmail ? <CircularProgress size={20} color="inherit"/> : alreadySigned ? "📧 Send as Receipt" : "📧 Send to Customer"}
+              </Button>
+            )}
           </Stack>
+          {contract && (
+            <Stack direction="row" alignItems="center" spacing={1} mt={1}>
+              <input type="checkbox" id="alreadySigned" checked={alreadySigned}
+                onChange={e => setAlreadySigned(e.target.checked)}/>
+              <label htmlFor="alreadySigned" style={{ fontSize: 14, cursor: "pointer" }}>
+                Customer already signed offline (DocuSign) — send as informational receipt only
+              </label>
+            </Stack>
+          )}
           {contract && signingUrl && (
             <Alert severity="info" sx={{ mt: 1 }}>
-              Contract ready. Preview it first, then copy the signing link and send to customer manually via text or email.
+              Contract ready — preview first, then copy the signing link or send directly to customer.
             </Alert>
           )}
         </Stack>

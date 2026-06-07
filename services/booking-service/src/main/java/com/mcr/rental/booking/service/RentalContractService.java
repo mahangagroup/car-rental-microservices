@@ -70,10 +70,19 @@ public class RentalContractService {
         String fmt = "MMM d, yyyy";
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern(fmt).withZone(ZoneId.of("America/Chicago"));
 
-        String startFmt = c.getStartDate() != null
-            ? dtf.format(Instant.parse(c.getStartDate())) : "—";
-        String endFmt   = c.getEndDate() != null
-            ? dtf.format(Instant.parse(c.getEndDate())) : "—";
+        String startFmt = "—", endFmt = "—";
+        try {
+            if (c.getStartDate() != null) {
+                String sd = c.getStartDate().contains("T") ? c.getStartDate() : c.getStartDate() + "T12:00:00Z";
+                startFmt = dtf.format(Instant.parse(sd));
+            }
+        } catch (Exception ignored) { startFmt = c.getStartDate(); }
+        try {
+            if (c.getEndDate() != null) {
+                String ed = c.getEndDate().contains("T") ? c.getEndDate() : c.getEndDate() + "T12:00:00Z";
+                endFmt = dtf.format(Instant.parse(ed));
+            }
+        } catch (Exception ignored) { endFmt = c.getEndDate(); }
 
         String mileageText = "UNLIMITED".equals(c.getMileageOption())
             ? "Unlimited miles included"
@@ -150,7 +159,7 @@ public class RentalContractService {
                     <tr><td>Pickup Date & Time</td><td>%s at %s</td></tr>
                     <tr><td>Return Date & Time</td><td>%s at %s</td></tr>
                     <tr><td>Mileage</td><td>%s</td></tr>
-                    <tr><td>Rideshare Use</td><td>%s</td></tr>
+                    %s
                     %s
                 </table>
 
@@ -198,7 +207,7 @@ public class RentalContractService {
                 startFmt, nvl(c.getPickupTime()),
                 endFmt, nvl(c.getDropoffTime()),
                 mileageText,
-                c.isRideshareAllowed() ? "✅ Rideshare use (Uber/Lyft/DoorDash) is PERMITTED" : "❌ Rideshare use is NOT permitted",
+                c.isRideshareAllowed() ? "<tr><td>Rideshare Use</td><td>✅ Rideshare use (Uber/Lyft/DoorDash) is PERMITTED</td></tr>" : "",
                 c.getSpecialTerms() != null && !c.getSpecialTerms().isBlank()
                     ? "<tr><td>Special Terms</td><td>" + c.getSpecialTerms() + "</td></tr>" : "",
                 // Payment
