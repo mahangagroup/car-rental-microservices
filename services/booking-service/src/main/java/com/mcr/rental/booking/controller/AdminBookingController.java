@@ -176,7 +176,10 @@ public class AdminBookingController {
         c.setPickupTime(b.getPickupTime());
         c.setDropoffTime(b.getDropoffTime());
         c.setDailyRate(b.getDailyRate());
-        c.setTotalAmount(b.getGrandTotal());
+        double customTotal = body.containsKey("customTotal") && Double.parseDouble(body.get("customTotal").toString()) > 0
+            ? Double.parseDouble(body.get("customTotal").toString())
+            : b.getGrandTotal();
+        c.setTotalAmount(customTotal);
         c.setDepositAmount(b.getDepositAmount());
         c.setMileageOption(b.getMileageOption());
         c.setMilesPerDay(b.getMilesPerDay());
@@ -189,7 +192,7 @@ public class AdminBookingController {
         double cardPaid = body.containsKey("cardPaid") ? Double.parseDouble(body.get("cardPaid").toString()) : 0;
         c.setCashPaid(cashPaid);
         c.setCardPaid(cardPaid);
-        c.setBalanceDue(Math.max(0, b.getGrandTotal() - cashPaid - cardPaid));
+        c.setBalanceDue(Math.max(0, customTotal - cashPaid - cardPaid));
 
         contractRepo.save(c);
         System.out.println("[AdminBooking] Contract saved with id=" + c.getId() + " bookingId=" + bookingId);

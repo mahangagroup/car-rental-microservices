@@ -72,6 +72,7 @@ const AdminBookingDetail: React.FC = () => {
   const [vehicleName, setVehicleName] = useState("");
   const [sendingEmail, setSendingEmail] = useState(false);
   const [alreadySigned, setAlreadySigned] = useState(false);
+  const [customTotal, setCustomTotal] = useState("");
 
   const load = async () => {
     if (!bookingId) return;
@@ -118,6 +119,7 @@ const AdminBookingDetail: React.FC = () => {
         renterLicenseState:   licenseState,
         cashPaid:             parseFloat(cashPaid) || 0,
         cardPaid:             parseFloat(cardPaid) || 0,
+        customTotal:          parseFloat(customTotal) || 0,
         specialTerms,
       });
       setSigningUrl(res.data.signingUrl);
@@ -305,20 +307,30 @@ const AdminBookingDetail: React.FC = () => {
 
           <Typography variant="subtitle1" fontWeight={700} mt={1}>Payment Summary for Contract</Typography>
           <Grid container spacing={2}>
-            <Grid item xs={6}>
+            <Grid item xs={12} sm={4}>
+              <TextField fullWidth label="Custom Total Amount ($)" type="number" value={customTotal}
+                onChange={e => setCustomTotal(e.target.value)}
+                helperText={`Booking total: $${booking.grandTotal?.toFixed(2) || "0"} — override if agreed price differs`}/>
+            </Grid>
+            <Grid item xs={12} sm={4}>
               <TextField fullWidth label="Cash Paid ($)" type="number" value={cashPaid}
                 onChange={e => setCashPaid(e.target.value)}/>
             </Grid>
-            <Grid item xs={6}>
+            <Grid item xs={12} sm={4}>
               <TextField fullWidth label="Card/Stripe Paid ($)" type="number" value={cardPaid}
                 onChange={e => setCardPaid(e.target.value)}/>
             </Grid>
           </Grid>
-          {booking.grandTotal && (
-            <Typography variant="body2" color="text.secondary">
-              Balance due: ${Math.max(0, booking.grandTotal - (parseFloat(cashPaid)||0) - (parseFloat(cardPaid)||0)).toFixed(2)}
-            </Typography>
-          )}
+          {(() => {
+            const total = parseFloat(customTotal) || booking.grandTotal || 0;
+            const paid  = (parseFloat(cashPaid)||0) + (parseFloat(cardPaid)||0);
+            const due   = Math.max(0, total - paid);
+            return (
+              <Typography variant="body2" color={due > 0 ? "error.main" : "success.main"} fontWeight={600}>
+                Total: ${total.toFixed(2)} | Paid: ${paid.toFixed(2)} | Balance due: ${due.toFixed(2)}
+              </Typography>
+            );
+          })()}
 
           <TextField fullWidth multiline rows={2} label="Special Terms (optional)"
             value={specialTerms} onChange={e => setSpecialTerms(e.target.value)}
