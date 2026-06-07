@@ -476,6 +476,18 @@ public class AdminBookingController {
 
         String adminBody = "<p>Contract " + (alreadySigned ? "receipt" : "signing link") + " sent to: " + email + "</p><p>Booking: " + bookingId + " | Vehicle: " + c.getVehicleName() + " | Renter: " + c.getRenterName() + " | Total: $" + String.format("%.2f", c.getTotalAmount()) + "</p>" + (alreadySigned ? "<p>Customer signed offline.</p>" : "<p>Signing link: " + signingLink + "</p>");
 
+        // Mark as signed offline if applicable
+        if (alreadySigned) {
+            c.setStatus("SIGNED_OFFLINE");
+            c.setSignedName(c.getRenterName());
+            c.setSignedAt(Instant.now());
+            c.setUpdatedAt(Instant.now());
+            contractRepo.save(c);
+            // Regenerate HTML with updated status
+            contractHtml = contractService.generateContractHtml(c);
+            customerBody = "<p>Dear " + c.getRenterName() + ",</p><p>Please find your rental agreement for <strong>" + c.getVehicleName() + "</strong> for informational reference. You have already signed this agreement.</p><p>Total: $" + String.format("%.2f", c.getTotalAmount()) + " | Deposit: $" + String.format("%.2f", c.getDepositAmount()) + "</p><p>Thank you for choosing MCR Car Rental!</p><hr/>" + contractHtml;
+            adminBody = "<p>Contract receipt sent to: " + email + "</p><p>Booking: " + bookingId + " | Vehicle: " + c.getVehicleName() + " | Renter: " + c.getRenterName() + " | Total: $" + String.format("%.2f", c.getTotalAmount()) + "</p><p>Customer signed offline (DocuSign).</p><hr/>" + contractHtml;
+        }
         try {
             emailService.sendRawEmail(email, subject, customerBody);
             emailService.sendRawEmail(null, "[MCR Admin] " + subject, adminBody);

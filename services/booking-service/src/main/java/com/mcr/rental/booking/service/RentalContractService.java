@@ -88,7 +88,7 @@ public class RentalContractService {
             ? "Unlimited miles included"
             : (c.getMilesPerDay() != null ? c.getMilesPerDay() + " miles/day · $" + c.getExtraMileRate() + "/extra mile" : "Standard mileage");
 
-        String signatureSection = "SIGNED".equals(c.getStatus()) ? """
+        String signatureSection = ("SIGNED".equals(c.getStatus()) || "SIGNED_OFFLINE".equals(c.getStatus())) ? """
             <div style="margin-top:40px; padding:20px; border:2px solid #2e7d32; border-radius:8px; background:#f1f8e9;">
                 <h3 style="color:#2e7d32; margin:0 0 10px 0;">✅ Electronically Signed</h3>
                 <p><strong>Signed by:</strong> %s</p>
@@ -141,7 +141,7 @@ public class RentalContractService {
                     <div style="text-align:right;">
                         <div style="font-size:20px; font-weight:bold;">RENTAL AGREEMENT</div>
                         <div style="color:#666;">Contract #%s</div>
-                        <div><span class="tag">%s</span></div>
+                        <div><span class="tag" style="background:%s;color:white;">%s</span></div>
                     </div>
                 </div>
 
@@ -198,7 +198,8 @@ public class RentalContractService {
                 businessAddress,
                 businessPhone, businessEmail,
                 c.getId() != null ? c.getId().substring(0, 8).toUpperCase() : "PENDING",
-                c.getStatus(),
+                "SIGNED_OFFLINE".equals(c.getStatus()) ? "#2e7d32" : "PENDING_SIGNATURE".equals(c.getStatus()) ? "#ed6c02" : "#1976d2",
+                "SIGNED_OFFLINE".equals(c.getStatus()) ? "INFORMATIONAL COPY — SIGNED OFFLINE" : c.getStatus(),
                 // Renter
                 nvl(c.getRenterName()), nvl(c.getRenterEmail()), nvl(c.getRenterPhone()),
                 nvl(c.getRenterLicenseNumber()), nvl(c.getRenterLicenseState()),
