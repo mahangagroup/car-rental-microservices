@@ -316,12 +316,12 @@ const AdminBookingDetail: React.FC = () => {
             value={specialTerms} onChange={e => setSpecialTerms(e.target.value)}
             placeholder="Any special conditions for this rental..."/>
 
-          <Stack direction="row" spacing={2}>
+          <Stack direction="row" spacing={2} flexWrap="wrap">
             <Button variant="contained" size="large" onClick={generateContract}
               disabled={generating || !renterName || !renterEmail}
               sx={{ textTransform: "none", fontWeight: 700 }}>
               {generating ? <CircularProgress size={20} color="inherit"/> :
-                contract ? "Re-generate Contract" : "Generate & Send Contract"}
+                contract ? "Re-generate Contract" : "Generate Contract"}
             </Button>
             {contract && (
               <Button variant="outlined"
@@ -336,7 +336,19 @@ const AdminBookingDetail: React.FC = () => {
                 Preview Contract
               </Button>
             )}
+            {contract && contract.status !== "SIGNED" && signingUrl && (
+              <Button variant="contained" color="success"
+                onClick={() => copyToClipboard(signingUrl)}
+                sx={{ textTransform: "none", fontWeight: 700 }}>
+                📋 Copy Signing Link
+              </Button>
+            )}
           </Stack>
+          {contract && signingUrl && (
+            <Alert severity="info" sx={{ mt: 1 }}>
+              Contract ready. Preview it first, then copy the signing link and send to customer manually via text or email.
+            </Alert>
+          )}
         </Stack>
       )}
 
