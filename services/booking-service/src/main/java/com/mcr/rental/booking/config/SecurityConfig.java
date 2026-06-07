@@ -78,6 +78,10 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,  "/api/payments/history").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
                 .requestMatchers(HttpMethod.GET,  "/api/payments/balance").hasAnyAuthority("ADMIN", "DELEGATE_FINANCIAL")
 
+                // Contract signing — public
+                .requestMatchers(HttpMethod.GET,  "/api/contracts/sign/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/contracts/sign/**").permitAll()
+                .requestMatchers(HttpMethod.GET,  "/api/admin/bookings/*/contract/html").authenticated()
                 .anyRequest().permitAll()
             )
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

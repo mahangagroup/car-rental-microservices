@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Box, Stack, Typography, Button, Divider, Alert, Chip,
+  Dialog, DialogTitle, DialogContent,
   TextField, CircularProgress, Paper, Grid, Tab, Tabs,
   Dialog, DialogTitle, DialogContent, DialogActions,
   IconButton, Card, CardContent, CardMedia
@@ -66,6 +67,8 @@ const AdminBookingDetail: React.FC = () => {
   const [verifySession, setVerifySession] = useState("");
   const [verifyStatus,  setVerifyStatus]  = useState("verified");
   const [linking,       setLinking]       = useState(false);
+  const [contractHtml,  setContractHtml]  = useState<string | null>(null);
+  const [previewOpen,   setPreviewOpen]   = useState(false);
 
   const load = async () => {
     if (!bookingId) return;
@@ -322,7 +325,13 @@ const AdminBookingDetail: React.FC = () => {
             </Button>
             {contract && (
               <Button variant="outlined"
-                onClick={() => window.open(`/api/admin/bookings/${bookingId}/contract/html`, "_blank")}
+                onClick={async () => {
+                  try {
+                    const r = await api.get(`/api/admin/bookings/${bookingId}/contract/html`);
+                    setContractHtml(r.data);
+                    setPreviewOpen(true);
+                  } catch { setError("Failed to load contract preview"); }
+                }}
                 sx={{ textTransform: "none" }}>
                 Preview Contract
               </Button>
@@ -500,6 +509,20 @@ const AdminBookingDetail: React.FC = () => {
           </Typography>
         </Stack>
       )}
+      {/* Contract Preview Dialog */}
+      <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} maxWidth="md" fullWidth>
+        <DialogTitle sx={{ display: "flex", justifyContent: "space-between" }}>
+          Contract Preview
+          <Button onClick={() => setPreviewOpen(false)} sx={{ textTransform: "none" }}>Close</Button>
+        </DialogTitle>
+        <DialogContent>
+          {contractHtml && (
+            <Box sx={{ border: "1px solid #eee", borderRadius: 1, p: 1, maxHeight: 600, overflow: "auto" }}>
+              <div dangerouslySetInnerHTML={{ __html: contractHtml }}/>
+            </Box>
+          )}
+        </DialogContent>
+      </Dialog>
     </Box>
   );
 };
