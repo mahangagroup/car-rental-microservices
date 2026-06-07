@@ -85,8 +85,13 @@ public class AdminBookingController {
             Booking b = new Booking();
             b.setUserId(body.getOrDefault("userId", "").toString());
             b.setVehicleId(body.getOrDefault("vehicleId", "").toString());
-            b.setStartDate(Instant.parse(body.get("startDate").toString()));
-            b.setEndDate(Instant.parse(body.get("endDate").toString()));
+            String startStr = body.get("startDate").toString();
+            String endStr   = body.get("endDate").toString();
+            // Handle date-only format (yyyy-MM-dd) from HTML date inputs
+            if (!startStr.contains("T")) startStr = startStr + "T00:00:00Z";
+            if (!endStr.contains("T"))   endStr   = endStr   + "T00:00:00Z";
+            b.setStartDate(Instant.parse(startStr));
+            b.setEndDate(Instant.parse(endStr));
             b.setPickupTime(body.getOrDefault("pickupTime", "10:00").toString());
             b.setDropoffTime(body.getOrDefault("dropoffTime", "10:00").toString());
             b.setRentalType(body.getOrDefault("rentalType", "DAILY").toString());
