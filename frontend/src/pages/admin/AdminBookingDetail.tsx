@@ -70,6 +70,7 @@ const AdminBookingDetail: React.FC = () => {
   const [previewOpen,   setPreviewOpen]   = useState(false);
 
   const [vehicleName, setVehicleName] = useState("");
+  const [customerUser, setCustomerUser] = useState<any>(null);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [alreadySigned, setAlreadySigned] = useState(false);
   const [customTotal, setCustomTotal] = useState("");
@@ -87,6 +88,17 @@ const AdminBookingDetail: React.FC = () => {
       if (bRes.data?.vehicleId) {
         api.get(`/api/vehicles/${bRes.data.vehicleId}`)
           .then(r => setVehicleName(`${r.data.year} ${r.data.make} ${r.data.model}`))
+          .catch(() => {});
+      }
+      if (bRes.data?.userId) {
+        api.get(`/api/auth/admin/users/${bRes.data.userId}`)
+          .then(r => {
+            setCustomerUser(r.data);
+            // Auto-populate renter name from registration if not already set
+            setRenterName(prev => prev || r.data.name || r.data.fullName || r.data.email || "");
+            setRenterEmail(prev => prev || r.data.email || "");
+            setRenterPhone(prev => prev || r.data.phone || "");
+          })
           .catch(() => {});
       }
       const contracts = Array.isArray(cRes.data) ? cRes.data : [];
@@ -285,7 +297,14 @@ const AdminBookingDetail: React.FC = () => {
           <Grid container spacing={2}>
             <Grid item xs={12} sm={6}>
               <TextField fullWidth label="Full Name" value={renterName}
-                onChange={e => setRenterName(e.target.value)}/>
+                onChange={e => setRenterName(e.target.value)}
+                helperText={customerUser?.name ? `Registered as: ${customerUser.name}` : ""}/>
+              {customerUser?.name && renterName !== customerUser.name && (
+                <Typography variant="caption" color="primary" sx={{ cursor: "pointer" }}
+                  onClick={() => setRenterName(customerUser.name)}>
+                  ↩ Use registered name: {customerUser.name}
+                </Typography>
+              )}
             </Grid>
             <Grid item xs={12} sm={6}>
               <TextField fullWidth label="Email" value={renterEmail}
