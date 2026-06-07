@@ -1,6 +1,7 @@
 package com.mcr.rental.booking.controller; // v2
 
 import com.mcr.rental.booking.model.Booking;
+import com.mcr.rental.booking.service.BookingEmailService;
 import com.mcr.rental.booking.model.RentalContract;
 import com.mcr.rental.booking.repo.BookingRepository;
 import com.mcr.rental.booking.repo.RentalContractRepository;
@@ -48,6 +49,7 @@ public class AdminBookingController {
     private final RentalContractRepository  contractRepo;
     private final RentalContractService     contractService;
     private final S3UploadService           s3;
+    private final BookingEmailService       emailService;
 
     @Value("${app.base-url:https://drivemcr.com}")
     private String baseUrl;
@@ -56,11 +58,13 @@ public class AdminBookingController {
             BookingRepository bookingRepo,
             RentalContractRepository contractRepo,
             RentalContractService contractService,
-            S3UploadService s3) {
+            S3UploadService s3,
+            BookingEmailService emailService) {
         this.bookingRepo     = bookingRepo;
         this.contractRepo    = contractRepo;
         this.contractService = contractService;
         this.s3              = s3;
+        this.emailService    = emailService;
     }
 
     // ── Manual booking ────────────────────────────────────────────────────────
@@ -463,17 +467,24 @@ public class AdminBookingController {
             ? "<p>Dear " + c.getRenterName() + ",</p><p>Please find your rental agreement for reference. This is an informational copy as you have already signed the agreement.</p>"
             : "<p>Dear " + c.getRenterName() + ",</p><p>Please review and sign your rental agreement using the link below:</p><p><a href='" + baseUrl + "/sign-contract/" + c.getSigningToken() + "'>Click here to sign your rental agreement</a></p>";
 
-        System.out.println("[AdminBooking] Sending contract email to: " + email + " alreadySigned=" + alreadySigned);
+        String contractHtml = contractService.generateContractHtml(c);
+        String signingLink  = c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : "";
 
-        // TODO: integrate with SendGrid BookingEmailService
-        // For now return the signing URL and HTML for manual sending
-        return ResponseEntity.ok(Map.of(
-            "status", "prepared",
-            "email", email,
-            "subject", subject,
-            "signingUrl", c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : "",
-            "message", "Contract prepared. Email integration coming soon — use the signing link for now."
-        ));
+        String customerBody = alreadySigned
+            ? "<p>Dear " + c.getRenterName() + ",</p><p>Please find your rental agreement for <strong>" + c.getVehicleName() + "</strong> for informational reference. You have already signed this agreement.</p><p>Total: $" + String.format("%.2f", c.getTotalAmount()) + " | Deposit: $" + String.format("%.2f", c.getDepositAmount()) + "</p><p>Thank you for choosing MCR Car Rental!</p><hr/>" + contractHtml
+            : "<p>Dear " + c.getRenterName() + ",</p><p>Please review and sign your rental agreement for <strong>" + c.getVehicleName() + "</strong>.</p><p><a href='" + signingLink + "' style='background:#1976d2;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold;'>Click Here to Sign</a></p><p>Or copy: " + signingLink + "</p><hr/>" + contractHtml;
+
+        String adminBody = "<p>Contract " + (alreadySigned ? "receipt" : "signing link") + " sent to: " + email + "</p><p>Booking: " + bookingId + " | Vehicle: " + c.getVehicleName() + " | Renter: " + c.getRenterName() + " | Total: $" + String.format("%.2f", c.getTotalAmount()) + "</p>" + (alreadySigned ? "<p>Customer signed offline.</p>" : "<p>Signing link: " + signingLink + "</p>");
+
+        try {
+            emailService.sendRawEmail(email, subject, customerBody);
+            emailService.sendRawEmail(null, "[MCR Admin] " + subject, adminBody);
+            c.setSentAt(Instant.now());
+            contractRepo.save(c);
+            return ResponseEntity.ok(Map.of("status", "sent", "email", email, "message", "Contract emailed to customer and admin."));
+        } catch (Exception e) {
+            return ResponseEntity.ok(Map.of("status", "email_failed", "signingUrl", signingLink, "message", "Email failed: " + e.getMessage()));
+        }
     }
     private boolean isAdmin(String role) {
         return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);

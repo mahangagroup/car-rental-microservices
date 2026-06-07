@@ -619,4 +619,10 @@ public class BookingEmailService {
             System.err.println("Failed to send booking email: " + e.getMessage());
         }
     }
+
+    public void sendRawEmail(String toEmail, String subject, String htmlBody) {
+        String recipient = (toEmail != null && !toEmail.isBlank()) ? toEmail : supportEmail;
+        sendEmail(recipient, subject, htmlBody, null, null);
+    }
+
 }
