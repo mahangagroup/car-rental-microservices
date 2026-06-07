@@ -121,10 +121,15 @@ const AdminFinancials: React.FC = () => {
         setTuroData(turoRes.data.trips);
         setTuroFileName(turoRes.data.fileName || "Saved Turo data");
       }
+      // Load vehicle costs from server, fall back to localStorage
+      if (turoRes.data?.vehicleCosts) {
+        setCosts(turoRes.data.vehicleCosts);
+      } else {
+        const saved = localStorage.getItem("mcr_vehicle_costs");
+        if (saved) setCosts(JSON.parse(saved));
+      }
 
-      // Load costs from localStorage
-      const saved = localStorage.getItem("mcr_vehicle_costs");
-      if (saved) setCosts(JSON.parse(saved));
+      // costs loaded above from server or localStorage
     } catch (e: any) {
       setError(e?.response?.data?.error || "Failed to load financial data.");
     } finally { setLoading(false); }
@@ -133,6 +138,9 @@ const AdminFinancials: React.FC = () => {
   const saveCosts = () => {
     setCosts(draftCosts);
     localStorage.setItem("mcr_vehicle_costs", JSON.stringify(draftCosts));
+    // Also save to server
+    api.post("/api/turo-earnings/vehicle-costs", { costs: draftCosts })
+      .catch(e => console.error("Failed to save costs to server:", e));
     setEditCosts(false);
   };
 
@@ -954,8 +962,9 @@ ${"=".repeat(52)}`}
           <Button variant="outlined" component="label" size="small"
             sx={{ textTransform: "none", borderColor: "#00c1ff", color: "#00c1ff",
               "&:hover": { backgroundColor: "#e3f9ff", borderColor: "#00c1ff" } }}>
-            {turoFileName ? `✓ ${turoFileName}` : "Upload Turo CSV"}
+            {turoFileName ? `↺ Re-upload Turo CSV (${turoFileName})` : "Upload Turo CSV"}
             <input type="file" accept=".csv" hidden
+              onClick={e => { (e.target as HTMLInputElement).value = ""; }}
               onChange={e => e.target.files?.[0] && parseTuroCSV(e.target.files[0])} />
           </Button>
         </Stack>
