@@ -428,6 +428,50 @@ public class AdminBookingController {
         return ResponseEntity.ok(contractService.generateContractHtml(c));
     }
 
+
+    /**
+     * POST /api/admin/bookings/{id}/contract/send
+     * Send contract to customer via email.
+     * Body: { alreadySigned: boolean, renterEmail: string }
+     */
+    @PostMapping("/api/admin/bookings/{id}/contract/send")
+    public ResponseEntity<?> sendContract(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+        if (contracts.isEmpty())
+            return ResponseEntity.badRequest().body(Map.of("error", "No contract found"));
+
+        RentalContract c = contracts.get(contracts.size() - 1);
+        boolean alreadySigned = Boolean.parseBoolean(body.getOrDefault("alreadySigned", "false").toString());
+        String email = body.getOrDefault("renterEmail", c.getRenterEmail()).toString();
+
+        String html = contractService.generateContractHtml(c);
+        String subject = alreadySigned
+            ? "MCR Car Rental — Your Rental Agreement (Receipt)"
+            : "MCR Car Rental — Please Sign Your Rental Agreement";
+
+        String emailBody = alreadySigned
+            ? "<p>Dear " + c.getRenterName() + ",</p><p>Please find your rental agreement for reference. This is an informational copy as you have already signed the agreement.</p>"
+            : "<p>Dear " + c.getRenterName() + ",</p><p>Please review and sign your rental agreement using the link below:</p><p><a href='" + baseUrl + "/sign-contract/" + c.getSigningToken() + "'>Click here to sign your rental agreement</a></p>";
+
+        System.out.println("[AdminBooking] Sending contract email to: " + email + " alreadySigned=" + alreadySigned);
+
+        // TODO: integrate with SendGrid BookingEmailService
+        // For now return the signing URL and HTML for manual sending
+        return ResponseEntity.ok(Map.of(
+            "status", "prepared",
+            "email", email,
+            "subject", subject,
+            "signingUrl", c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : "",
+            "message", "Contract prepared. Email integration coming soon — use the signing link for now."
+        ));
+    }
     private boolean isAdmin(String role) {
         return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
     }
