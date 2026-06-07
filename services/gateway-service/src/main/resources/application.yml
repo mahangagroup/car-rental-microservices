@@ -48,6 +48,20 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: admin
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/admin/**
+          filters:
+            - PreserveHostHeader
+
+        - id: contracts
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/contracts/**
+          filters:
+            - PreserveHostHeader
+
         - id: referrals
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
