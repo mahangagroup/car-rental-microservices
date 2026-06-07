@@ -192,7 +192,9 @@ public class AdminBookingController {
         c.setBalanceDue(Math.max(0, b.getGrandTotal() - cashPaid - cardPaid));
 
         contractRepo.save(c);
+        System.out.println("[AdminBooking] Contract saved with id=" + c.getId() + " bookingId=" + bookingId);
         String signingUrl = contractService.generateSigningToken(c);
+        System.out.println("[AdminBooking] Signing URL generated: " + signingUrl);
 
         return ResponseEntity.ok(Map.of(
             "contractId", c.getId(),
@@ -200,6 +202,10 @@ public class AdminBookingController {
             "status",     "PENDING_SIGNATURE",
             "message",    "Contract generated. Send the signing URL to the customer."
         ));
+    } catch (Exception e) {
+        System.err.println("[AdminBooking] ERROR generating contract: " + e.getMessage());
+        e.printStackTrace();
+        return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage() != null ? e.getMessage() : "Unknown error"));
     }
 
     /**
