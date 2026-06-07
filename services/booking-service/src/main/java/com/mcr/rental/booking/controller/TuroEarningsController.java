@@ -8,7 +8,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
 import java.util.Map;
-import java.util.HashMap;
 
 @RestController
 @RequestMapping("/api/turo-earnings")
@@ -19,21 +18,6 @@ public class TuroEarningsController {
     public TuroEarningsController(TuroEarningsRepository repo) {
         this.repo = repo;
     }
-
-    // POST /api/turo-earnings/vehicle-costs — save vehicle cost data
-    @PostMapping("/vehicle-costs")
-    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_FINANCIAL')")
-    public ResponseEntity<?> saveVehicleCosts(@RequestBody Map<String, Object> body) {
-        repo.findTopByOrderByUploadedAtDesc().ifPresent(t -> {
-            Object costs = body.get("costs");
-            if (costs instanceof Map) {
-                t.setVehicleCosts((Map<String, Object>) costs);
-                repo.save(t);
-            }
-        });
-        return ResponseEntity.ok(Map.of("status", "saved"));
-    }
-}
 
     // GET /api/turo-earnings — load latest saved Turo data
     @GetMapping
@@ -49,7 +33,6 @@ public class TuroEarningsController {
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_FINANCIAL')")
     public ResponseEntity<?> save(@RequestBody TuroEarnings data,
                                    @RequestHeader(value = "X-User-Id", required = false) String userId) {
-        // Delete old data and save new — only keep latest upload
         repo.deleteAll();
         data.setUploadedBy(userId != null ? userId : "admin");
         data.setUploadedAt(Instant.now());
@@ -60,5 +43,20 @@ public class TuroEarningsController {
             "totalEarnings", saved.getTotalEarnings(),
             "uploadedAt", saved.getUploadedAt().toString()
         ));
+    }
+
+    // POST /api/turo-earnings/vehicle-costs — save vehicle cost data
+    @PostMapping("/vehicle-costs")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_FINANCIAL')")
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<?> saveVehicleCosts(@RequestBody Map<String, Object> body) {
+        repo.findTopByOrderByUploadedAtDesc().ifPresent(t -> {
+            Object costs = body.get("costs");
+            if (costs instanceof Map) {
+                t.setVehicleCosts((Map<String, Object>) costs);
+                repo.save(t);
+            }
+        });
+        return ResponseEntity.ok(Map.of("status", "saved"));
     }
 }
