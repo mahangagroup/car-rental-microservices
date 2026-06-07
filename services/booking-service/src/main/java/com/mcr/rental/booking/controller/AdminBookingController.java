@@ -1,4 +1,4 @@
-package com.mcr.rental.booking.controller;
+package com.mcr.rental.booking.controller; // v2
 
 import com.mcr.rental.booking.model.Booking;
 import com.mcr.rental.booking.model.RentalContract;
