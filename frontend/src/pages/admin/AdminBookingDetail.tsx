@@ -71,6 +71,12 @@ const AdminBookingDetail: React.FC = () => {
 
   const [vehicleName, setVehicleName] = useState("");
   const [customerUser, setCustomerUser] = useState<any>(null);
+  const [editDatesOpen, setEditDatesOpen] = useState(false);
+  const [editStart,     setEditStart]     = useState("");
+  const [editEnd,       setEditEnd]       = useState("");
+  const [editPickup,    setEditPickup]    = useState("");
+  const [editDropoff,   setEditDropoff]   = useState("");
+  const [savingDates,   setSavingDates]   = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [alreadySigned, setAlreadySigned] = useState(false);
   const [customTotal, setCustomTotal] = useState("");
@@ -219,6 +225,17 @@ const AdminBookingDetail: React.FC = () => {
         </Box>
         <Button startIcon={<RefreshIcon/>} onClick={load} sx={{ textTransform: "none" }}>
           Refresh
+        </Button>
+        <Button variant="outlined" size="small"
+          onClick={() => {
+            setEditStart(booking.startDate ? booking.startDate.substring(0,10) : "");
+            setEditEnd(booking.endDate ? booking.endDate.substring(0,10) : "");
+            setEditPickup(booking.pickupTime || "09:00");
+            setEditDropoff(booking.dropoffTime || "09:00");
+            setEditDatesOpen(true);
+          }}
+          sx={{ textTransform: "none" }}>
+          ✏️ Edit Dates
         </Button>
       </Stack>
 
@@ -584,6 +601,45 @@ const AdminBookingDetail: React.FC = () => {
           </Typography>
         </Stack>
       )}
+      {/* Edit Dates Dialog */}
+      <Dialog open={editDatesOpen} onClose={() => setEditDatesOpen(false)} maxWidth="xs" fullWidth>
+        <DialogTitle fontWeight={700}>Edit Booking Dates</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={1}>
+            {error && <Alert severity="error">{error}</Alert>}
+            <TextField fullWidth label="Start Date" type="date" value={editStart}
+              onChange={e => setEditStart(e.target.value)} InputLabelProps={{ shrink: true }}/>
+            <TextField fullWidth label="End Date" type="date" value={editEnd}
+              onChange={e => setEditEnd(e.target.value)} InputLabelProps={{ shrink: true }}/>
+            <TextField fullWidth label="Pickup Time" value={editPickup}
+              onChange={e => setEditPickup(e.target.value)} placeholder="09:00"/>
+            <TextField fullWidth label="Dropoff Time" value={editDropoff}
+              onChange={e => setEditDropoff(e.target.value)} placeholder="09:00"/>
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setEditDatesOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+          <Button variant="contained" disabled={savingDates}
+            sx={{ textTransform: "none", fontWeight: 700 }}
+            onClick={async () => {
+              setSavingDates(true);
+              try {
+                await api.put(`/api/admin/bookings/${bookingId}/dates`, {
+                  startDate: editStart, endDate: editEnd,
+                  pickupTime: editPickup, dropoffTime: editDropoff
+                });
+                setSuccess("Booking dates updated successfully!");
+                setEditDatesOpen(false);
+                load();
+              } catch (e: any) {
+                setError(e?.response?.data?.error || "Failed to update dates");
+              } finally { setSavingDates(false); }
+            }}>
+            {savingDates ? <CircularProgress size={20} color="inherit"/> : "Save Dates"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       {/* Contract Preview Dialog */}
       <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} maxWidth="md" fullWidth>
         <DialogTitle sx={{ display: "flex", justifyContent: "space-between" }}>

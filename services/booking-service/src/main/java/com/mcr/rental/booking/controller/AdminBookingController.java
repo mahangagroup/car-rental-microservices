@@ -91,9 +91,9 @@ public class AdminBookingController {
             b.setVehicleId(body.getOrDefault("vehicleId", "").toString());
             String startStr = body.get("startDate").toString();
             String endStr   = body.get("endDate").toString();
-            // Handle date-only format (yyyy-MM-dd) from HTML date inputs
-            if (!startStr.contains("T")) startStr = startStr + "T00:00:00Z";
-            if (!endStr.contains("T"))   endStr   = endStr   + "T00:00:00Z";
+            // Use noon CDT (17:00 UTC) to avoid date rollback in Central Time
+            if (!startStr.contains("T")) startStr = startStr + "T17:00:00Z";
+            if (!endStr.contains("T"))   endStr   = endStr   + "T17:00:00Z";
             b.setStartDate(Instant.parse(startStr));
             b.setEndDate(Instant.parse(endStr));
             b.setPickupTime(body.getOrDefault("pickupTime", "10:00").toString());
@@ -497,6 +497,44 @@ public class AdminBookingController {
         } catch (Exception e) {
             return ResponseEntity.ok(Map.of("status", "email_failed", "signingUrl", signingLink, "message", "Email failed: " + e.getMessage()));
         }
+    }
+
+    /**
+     * PUT /api/admin/bookings/{id}/dates
+     * Update booking dates without cancelling.
+     */
+    @PutMapping("/api/admin/bookings/{id}/dates")
+    public ResponseEntity<?> updateBookingDates(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        return bookingRepo.findById(bookingId).map(b -> {
+            try {
+                if (body.containsKey("startDate")) {
+                    String s = body.get("startDate").toString();
+                    if (!s.contains("T")) s = s + "T17:00:00Z";
+                    b.setStartDate(Instant.parse(s));
+                }
+                if (body.containsKey("endDate")) {
+                    String e = body.get("endDate").toString();
+                    if (!e.contains("T")) e = e + "T17:00:00Z";
+                    b.setEndDate(Instant.parse(e));
+                }
+                if (body.containsKey("pickupTime"))  b.setPickupTime(body.get("pickupTime").toString());
+                if (body.containsKey("dropoffTime")) b.setDropoffTime(body.get("dropoffTime").toString());
+                long days = java.time.Duration.between(b.getStartDate(), b.getEndDate()).toDays();
+                b.setRentalDays((int) Math.max(1, days));
+                bookingRepo.save(b);
+                System.out.println("[AdminBooking] Dates updated for booking " + bookingId);
+                return ResponseEntity.ok(Map.of("status", "updated", "startDate", b.getStartDate().toString(), "endDate", b.getEndDate().toString()));
+            } catch (Exception e) {
+                return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+            }
+        }).orElse(ResponseEntity.notFound().build());
     }
     private boolean isAdmin(String role) {
         return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
