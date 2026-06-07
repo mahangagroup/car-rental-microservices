@@ -5,6 +5,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 @Document(collection = "turo_earnings")
 public class TuroEarnings {
@@ -18,6 +19,7 @@ public class TuroEarnings {
     private int     tripCount;
     private double  totalEarnings;
     private List<TuroTrip> trips;
+    private Map<String, Object> vehicleCosts;
 
     public TuroEarnings() {}
 
@@ -59,4 +61,6 @@ public class TuroEarnings {
     public void setTotalEarnings(double v) { this.totalEarnings = v; }
     public List<TuroTrip> getTrips() { return trips; }
     public void setTrips(List<TuroTrip> v) { this.trips = v; }
+    public Map<String, Object> getVehicleCosts() { return vehicleCosts; }
+    public void setVehicleCosts(Map<String, Object> v) { this.vehicleCosts = v; }
 }
