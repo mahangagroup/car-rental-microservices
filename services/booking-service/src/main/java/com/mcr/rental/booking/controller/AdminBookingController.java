@@ -561,15 +561,12 @@ public class AdminBookingController {
     public ResponseEntity<?> cashPaymentIntent(
             @PathVariable("id") String bookingId,
             @RequestBody Map<String, Object> body) {
-        return bookingRepo.findById(bookingId).map(b -> {
-            double amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
-            String method = body.getOrDefault("method", "CASH").toString();
-            b.setCashPaid(b.getCashPaid() + amount);
-            b.setPaymentMethod(method);
-            bookingRepo.save(b);
-            System.out.println("[Booking] Cash payment intent: $" + amount + " for booking " + bookingId);
-            return ResponseEntity.ok(Map.of("status", "recorded", "amount", amount));
-        }).orElse(ResponseEntity.notFound().build());
+        double amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+        String method = body.getOrDefault("method", "CASH").toString();
+        System.out.println("[Booking] Cash payment intent: $" + amount + " method=" + method + " booking=" + bookingId);
+        // Cash payment recorded — admin will confirm receipt and update booking manually
+        return ResponseEntity.ok(Map.of("status", "recorded", "amount", amount, "method", method,
+            "message", "Cash payment intent recorded. Admin will confirm receipt."));
     }
     private boolean isAdmin(String role) {
         return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
