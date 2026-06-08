@@ -61,6 +61,17 @@ public class TripAuditController {
             return auditRepo.save(a);
         });
         if (audit == null) return ResponseEntity.notFound().build();
+
+        // Auto-update checkin status based on booking start time
+        if ("PENDING".equals(audit.getCheckinStatus())) {
+            bookingRepo.findById(bookingId).ifPresent(b -> {
+                if (b.getStartDate() != null && Instant.now().isAfter(b.getStartDate())) {
+                    audit.setCheckinStatus("READY");
+                    auditRepo.save(audit);
+                }
+            });
+        }
+
         return ResponseEntity.ok(audit);
     }
 
