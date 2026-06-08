@@ -524,7 +524,7 @@ const BookingDialog: React.FC<Props> = ({
   const dlValid = dlStatus === "APPROVED";
   const STEPS = dlValid
     ? ["Configure", "Insurance", "Pay Deposit", "Confirmed"]
-    : ["Configure", "Driver License", "Insurance", "Pay Deposit", "Confirmed"];
+    : ["Configure", "Driver License", "Insurance & Payment", "Confirmed"];
 
   // Load rental settings and DL status when dialog opens
   useEffect(() => {
@@ -950,6 +950,28 @@ const BookingDialog: React.FC<Props> = ({
                   <Typography variant="caption" color="text.secondary" display="block" mt={2}>
                     Booking ID: #{bookingId?.slice(-8).toUpperCase()}
                   </Typography>
+                  <Alert severity="info" sx={{ mt: 2, textAlign: "left" }}>
+                    <strong>What happens next:</strong><br/>
+                    1. MCR reviews your driver license (usually within 1 hour)<br/>
+                    2. You'll receive an email once approved<br/>
+                    3. Return here to select insurance and complete payment
+                  </Alert>
+                  <Button variant="outlined" sx={{ textTransform: "none", mt: 1 }}
+                    onClick={async () => {
+                      try {
+                        const r = await api.get("/api/bookings/dl-check");
+                        const newStatus = r.data?.dlStatus || "PENDING_REVIEW";
+                        setDlStatus(newStatus);
+                        if (newStatus === "APPROVED") {
+                          setSuccess("Driver license approved! You can now proceed.");
+                          setStep(2);
+                        } else {
+                          setError("Still under review. Please check back shortly.");
+                        }
+                      } catch { setError("Could not check status. Try again."); }
+                    }}>
+                    🔄 Check Approval Status
+                  </Button>
                 </Box>
               ) : dlStatus === "REJECTED" ? (
                 <Alert severity="error" sx={{ mb: 2 }}>
@@ -1015,8 +1037,8 @@ const BookingDialog: React.FC<Props> = ({
                           await api.post(`/api/bookings/${bId}/dl-upload`, fd,
                             { headers: { "Content-Type": "multipart/form-data" } });
                           setDlStatus("PENDING_REVIEW");
-                          // Proceed to insurance
-                          setStep(2);
+                          // Stay on DL step — show pending review message
+                          // Admin must approve before insurance/payment steps unlock
                         } catch (e: any) {
                           setDlError(e?.response?.data?.error || "Upload failed. Please try again.");
                         } finally { setDlUploading(false); }
