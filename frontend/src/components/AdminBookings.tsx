@@ -155,6 +155,17 @@ const AdminBookings: React.FC = () => {
     } finally { setActionLoading(null); }
   };
 
+  const approveDl = async (id: string) => {
+    setActionLoading(id + "_dl_approve");
+    try {
+      await api.post(`/api/bookings/${id}/dl-approve`);
+      setSuccessMsg("Driver license approved! Customer can now proceed.");
+      fetchAll();
+    } catch(err: any) {
+      setError(err?.response?.data?.error || "Failed to approve driver license.");
+    } finally { setActionLoading(null); }
+  };
+
   const reject = async (id: string) => {
     setActionLoading(id + "_reject");
     try {
