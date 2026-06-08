@@ -423,6 +423,10 @@ const TripAuditPage: React.FC = () => {
                     {checkinLoading ? <CircularProgress size={20} color="inherit" /> : "✓ Complete Check-In"}
                   </Button>
                 </Stack>
+              ) : (
+                <Alert severity="info">
+                  Check-in will be available once your trip starts on {booking?.startDate ? new Date(booking.startDate).toLocaleDateString() : "your trip date"}.
+                </Alert>
               )}
             </StepContent>
           </Step>
