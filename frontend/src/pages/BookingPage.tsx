@@ -51,7 +51,10 @@ const BookingPage: React.FC = () => {
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState<string | null>(null);
   const [bookingId, setBookingId] = useState<string | null>(null);
-  const [step,      setStep]      = useState<"configure"|"success">("configure");
+  const [step,      setStep]      = useState<"configure"|"dl"|"success">("configure");
+  const [dlFile,    setDlFile]    = useState<File | null>(null);
+  const [dlUploading, setDlUploading] = useState(false);
+  const [dlError,   setDlError]   = useState<string | null>(null);
 
   useEffect(() => {
     if (!accessToken) { navigate("/login"); return; }
@@ -121,23 +124,37 @@ const BookingPage: React.FC = () => {
   const handleBook = async () => {
     if (!start || !end) { setError("Please select dates."); return; }
     if (!estimate) { setError("Please wait for price calculation."); return; }
-    setLoading(true); setError(null);
+    // Go to DL upload step first
+    setError(null);
+    setStep("dl");
+  };
+
+  const submitWithDL = async () => {
+    if (!dlFile) { setDlError("Please upload a photo of your driver license."); return; }
+    setDlUploading(true); setDlError(null);
     try {
+      // Create booking
       const res = await api.post("/api/bookings", {
         userId: userId ?? "unknown", vehicleId,
-        startDate: start.toISOString(), endDate: end.toISOString(),
+        startDate: start!.toISOString(), endDate: end!.toISOString(),
         rentalType, mileageOption: rideshare ? "UNLIMITED" : mileageOption,
         pickupTime, dropoffTime, rideshareBooking: rideshare,
       });
-      setBookingId(res.data.id);
+      const bId = res.data.id;
+      setBookingId(bId);
+      // Upload DL
+      const fd = new FormData();
+      fd.append("file", dlFile);
+      await api.post(`/api/bookings/${bId}/dl-upload`, fd,
+        { headers: { "Content-Type": "multipart/form-data" } });
       setStep("success");
     } catch (e: any) {
       const apiError = e?.response?.data?.error;
       const status   = e?.response?.status;
-      if (status === 409) setError("These dates are already booked. Please select different dates.");
-      else if (status === 401 || status === 403) setError("Session expired. Please log in again.");
-      else setError(apiError || "Unable to create booking. Please try again or contact support@drivemcr.com");
-    } finally { setLoading(false); }
+      if (status === 409) setDlError("These dates are already booked. Please go back and select different dates.");
+      else if (status === 401 || status === 403) setDlError("Session expired. Please log in again.");
+      else setDlError(apiError || "Failed to submit booking. Please try again.");
+    } finally { setDlUploading(false); }
   };
 
   const fmtTime = (t: string) => {
@@ -148,12 +165,54 @@ const BookingPage: React.FC = () => {
   if (vLoading) return <Box display="flex" justifyContent="center" pt={10}><CircularProgress/></Box>;
   if (!vehicle) return null;
 
+  if (step === "dl") return (
+    <Box sx={{ maxWidth: 600, mx: "auto", mt: 6, px: 2 }}>
+      <Button startIcon={<ArrowBackIcon/>} onClick={() => setStep("configure")}
+        sx={{ textTransform: "none", mb: 3 }}>Back to booking details</Button>
+      <Typography variant="h5" fontWeight={700} mb={1}>Upload Driver License</Typography>
+      <Typography color="text.secondary" mb={3}>
+        We require a valid driver license before confirming your booking.
+        MCR will review and approve your booking within 1 hour.
+      </Typography>
+      {dlError && <Alert severity="error" sx={{ mb: 2 }}>{dlError}</Alert>}
+      <Box sx={{ border: "2px dashed", borderColor: dlFile ? "success.main" : "divider",
+        borderRadius: 2, p: 4, textAlign: "center", cursor: "pointer", mb: 2,
+        backgroundColor: dlFile ? "success.50" : "background.paper" }}
+        onClick={() => document.getElementById("dl-upload-input")?.click()}>
+        <input id="dl-upload-input" type="file" accept="image/*,.pdf" hidden
+          onChange={e => { setDlFile(e.target.files?.[0] || null); setDlError(null); }}/>
+        {dlFile ? (
+          <Box>
+            <Typography variant="h4">✅</Typography>
+            <Typography fontWeight={600} color="success.main">{dlFile.name}</Typography>
+            <Typography variant="caption" color="text.secondary">Click to change</Typography>
+          </Box>
+        ) : (
+          <Box>
+            <Typography variant="h4">🪪</Typography>
+            <Typography fontWeight={600}>Click to upload driver license photo</Typography>
+            <Typography variant="caption" color="text.secondary">JPG, PNG or PDF — max 10MB</Typography>
+          </Box>
+        )}
+      </Box>
+      <Button fullWidth variant="contained" size="large" disabled={!dlFile || dlUploading}
+        onClick={submitWithDL}
+        sx={{ textTransform: "none", fontWeight: 700, py: 1.5 }}>
+        {dlUploading ? <><CircularProgress size={20} color="inherit" sx={{ mr: 1 }}/> Submitting...</> :
+          "Submit Booking with Driver License"}
+      </Button>
+      <Typography variant="caption" color="text.secondary" display="block" textAlign="center" mt={2}>
+        🔒 Your license is securely stored and only used for identity verification
+      </Typography>
+    </Box>
+  );
+
   if (step === "success") return (
     <Box sx={{ maxWidth: 600, mx: "auto", mt: 8, px: 2, textAlign: "center" }}>
       <CheckCircleIcon sx={{ fontSize: 72, color: "success.main", mb: 2 }}/>
       <Typography variant="h5" fontWeight={700} mb={1}>Booking Requested!</Typography>
       <Typography color="text.secondary" mb={3}>
-        Your booking for the {vehicle.make} {vehicle.model} has been submitted.
+        Your booking for the {vehicle.make} {vehicle.model} has been submitted with your driver license.
         You'll receive a confirmation email shortly.
       </Typography>
       <Stack direction="row" spacing={2} justifyContent="center">
