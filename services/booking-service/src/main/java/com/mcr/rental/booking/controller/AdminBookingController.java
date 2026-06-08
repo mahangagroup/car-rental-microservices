@@ -568,6 +568,27 @@ public class AdminBookingController {
         return ResponseEntity.ok(Map.of("status", "recorded", "amount", amount, "method", method,
             "message", "Cash payment intent recorded. Admin will confirm receipt."));
     }
+
+    /**
+     * POST /api/admin/bookings/{id}/dl-approve  (also /api/bookings/{id}/dl-approve)
+     * Admin approves customer driver license.
+     */
+    @PostMapping({"/api/admin/bookings/{id}/dl-approve", "/api/bookings/{id}/dl-approve"})
+    public ResponseEntity<?> approveDl(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        return bookingRepo.findById(bookingId).map(b -> {
+            b.setDlApprovedAt(Instant.now());
+            b.setDlApprovedBy(role);
+            bookingRepo.save(b);
+            System.out.println("[AdminBooking] DL approved for booking " + bookingId);
+            return ResponseEntity.ok(Map.of("status", "approved", "dlApprovedAt", b.getDlApprovedAt().toString()));
+        }).orElse(ResponseEntity.notFound().build());
+    }
     private boolean isAdmin(String role) {
         return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
     }
