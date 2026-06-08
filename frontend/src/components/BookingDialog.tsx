@@ -518,6 +518,10 @@ const BookingDialog: React.FC<Props> = ({
   const [dlUploading, setDlUploading]   = useState(false);
   const [dlConfirmed, setDlConfirmed]   = useState(false);
   const [dlError, setDlError]           = useState<string | null>(null);
+  const [payMethod, setPayMethod]       = useState<"CARD"|"CASH"|"SPLIT">("CARD");
+  const [cashAmount, setCashAmount]     = useState("");
+  const [cardAmount, setCardAmount]     = useState("");
+  const [cashSubmitting, setCashSubmitting] = useState(false);
 
   // Steps: 0=Configure, 1=DL Upload, 2=Insurance, 3=Pay Deposit, 4=Confirmed
   // If DL already valid: 0=Configure, 1=Insurance, 2=Pay Deposit, 3=Confirmed
@@ -1059,17 +1063,106 @@ const BookingDialog: React.FC<Props> = ({
           )}
 
           {/* ── Step 2 (DL valid) or Step 3 (DL needed): Payment ── */}
-          {((dlValid && step === 2) || (!dlValid && step === 3)) && clientSecret && (
-            <Elements stripe={stripePromise} options={{ clientSecret }}>
-              <PaymentForm depositAmount={depositAmount}
-                onSuccess={() => {
-                  const confirmedStep = dlValid ? 3 : 4;
-                  setStep(confirmedStep);
-                  if (bookingId) onBooked?.(bookingId);
-                }}
-                onError={msg => setError(msg)}
-                onBack={() => setStep(dlValid ? 1 : 2)} />
-            </Elements>
+          {((dlValid && step === 2) || (!dlValid && step === 3)) && bookingId && (
+            <Stack spacing={2} py={1}>
+              <Typography variant="h6" fontWeight={700}>Payment</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Total: <strong>${estimate ? (estimate.grandTotal + insuranceCost).toFixed(2) : "—"}</strong>
+                {" "}· Security Deposit: <strong>${depositAmount.toFixed(2)}</strong>
+              </Typography>
+
+              {/* Payment method selector */}
+              <Stack direction="row" spacing={1}>
+                {(["CARD","CASH","SPLIT"] as const).map(m => (
+                  <Button key={m} variant={payMethod === m ? "contained" : "outlined"}
+                    onClick={() => setPayMethod(m)}
+                    sx={{ textTransform: "none", flex: 1, fontWeight: 600 }}>
+                    {m === "CARD" ? "💳 Card" : m === "CASH" ? "💵 Cash" : "🔀 Split"}
+                  </Button>
+                ))}
+              </Stack>
+
+              {payMethod === "CARD" && clientSecret && (
+                <Elements stripe={stripePromise} options={{ clientSecret }}>
+                  <PaymentForm depositAmount={depositAmount}
+                    onSuccess={() => {
+                      const confirmedStep = dlValid ? 3 : 4;
+                      setStep(confirmedStep);
+                      if (bookingId) onBooked?.(bookingId);
+                    }}
+                    onError={msg => setError(msg)}
+                    onBack={() => setStep(dlValid ? 1 : 2)} />
+                </Elements>
+              )}
+
+              {payMethod === "CASH" && (
+                <Stack spacing={2}>
+                  <Alert severity="info">
+                    Pay in cash at pickup. Your booking will be held as <strong>REQUESTED</strong> until
+                    MCR confirms cash receipt. Enter the amount you plan to pay:
+                  </Alert>
+                  <TextField fullWidth label="Cash Amount ($)" type="number"
+                    value={cashAmount} onChange={e => setCashAmount(e.target.value)}
+                    helperText="Enter full amount or partial — admin will confirm receipt"/>
+                  <Stack direction="row" spacing={1}>
+                    <Button variant="outlined" onClick={() => setStep(dlValid ? 1 : 2)}
+                      sx={{ textTransform: "none" }}>Back</Button>
+                    <Button fullWidth variant="contained" color="success"
+                      disabled={cashSubmitting || !cashAmount}
+                      onClick={async () => {
+                        setCashSubmitting(true);
+                        try {
+                          await api.post(`/api/bookings/${bookingId}/cash-payment`, {
+                            amount: parseFloat(cashAmount), method: "CASH"
+                          });
+                          const confirmedStep = dlValid ? 3 : 4;
+                          setStep(confirmedStep);
+                          if (bookingId) onBooked?.(bookingId);
+                        } catch (e: any) {
+                          setError(e?.response?.data?.error || "Failed to submit cash payment");
+                        } finally { setCashSubmitting(false); }
+                      }}
+                      sx={{ textTransform: "none", fontWeight: 700 }}>
+                      {cashSubmitting ? "Submitting..." : "Submit Cash Payment Intent"}
+                    </Button>
+                  </Stack>
+                </Stack>
+              )}
+
+              {payMethod === "SPLIT" && (
+                <Stack spacing={2}>
+                  <Alert severity="info">
+                    Split payment: pay part by cash and part by card.
+                  </Alert>
+                  <Stack direction="row" spacing={2}>
+                    <TextField label="Cash Amount ($)" type="number" value={cashAmount}
+                      onChange={e => { setCashAmount(e.target.value);
+                        const total = estimate ? estimate.grandTotal + insuranceCost : 0;
+                        setCardAmount((total - parseFloat(e.target.value || "0")).toFixed(2)); }}
+                      sx={{ flex: 1 }}/>
+                    <TextField label="Card Amount ($)" type="number" value={cardAmount}
+                      onChange={e => setCardAmount(e.target.value)} sx={{ flex: 1 }}/>
+                  </Stack>
+                  {clientSecret && parseFloat(cardAmount) > 0 && (
+                    <Elements stripe={stripePromise} options={{ clientSecret }}>
+                      <PaymentForm depositAmount={parseFloat(cardAmount) || depositAmount}
+                        onSuccess={async () => {
+                          if (parseFloat(cashAmount) > 0) {
+                            await api.post(`/api/bookings/${bookingId}/cash-payment`, {
+                              amount: parseFloat(cashAmount), method: "SPLIT_CASH"
+                            }).catch(() => {});
+                          }
+                          const confirmedStep = dlValid ? 3 : 4;
+                          setStep(confirmedStep);
+                          if (bookingId) onBooked?.(bookingId);
+                        }}
+                        onError={msg => setError(msg)}
+                        onBack={() => setStep(dlValid ? 1 : 2)} />
+                    </Elements>
+                  )}
+                </Stack>
+              )}
+            </Stack>
           )}
 
           {/* ── Step 3 (DL valid) or Step 4 (DL needed): Confirmed ── */}
