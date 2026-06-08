@@ -1,6 +1,8 @@
 package com.mcr.rental.booking.controller; // v2
 
 import com.mcr.rental.booking.model.Booking;
+import com.mcr.rental.booking.model.TripAudit;
+import com.mcr.rental.booking.repo.TripAuditRepository;
 import com.mcr.rental.booking.service.BookingEmailService;
 import com.mcr.rental.booking.model.RentalContract;
 import com.mcr.rental.booking.repo.BookingRepository;
@@ -50,6 +52,7 @@ public class AdminBookingController {
     private final RentalContractService     contractService;
     private final S3UploadService           s3;
     private final BookingEmailService       emailService;
+    private final TripAuditRepository       tripAuditRepo;
 
     @Value("${app.base-url:https://drivemcr.com}")
     private String baseUrl;
@@ -59,12 +62,14 @@ public class AdminBookingController {
             RentalContractRepository contractRepo,
             RentalContractService contractService,
             S3UploadService s3,
-            BookingEmailService emailService) {
+            BookingEmailService emailService,
+            TripAuditRepository tripAuditRepo) {
         this.bookingRepo     = bookingRepo;
         this.contractRepo    = contractRepo;
         this.contractService = contractService;
         this.s3              = s3;
         this.emailService    = emailService;
+        this.tripAuditRepo   = tripAuditRepo;
     }
 
     // ── Manual booking ────────────────────────────────────────────────────────
@@ -414,6 +419,17 @@ public class AdminBookingController {
         c.setStripeVerifiedAt(Instant.now());
         c.setUpdatedAt(Instant.now());
         contractRepo.save(c);
+
+        // Also sync to TripAudit so Audit Monitor reflects verified status
+        String verifStatus = body.getOrDefault("status", "verified").toString().toUpperCase();
+        TripAudit audit = tripAuditRepo.findByBookingId(bookingId).orElseGet(() -> {
+            TripAudit a = new TripAudit();
+            a.setBookingId(bookingId);
+            return a;
+        });
+        audit.setIdentityStatus("VERIFIED".equals(verifStatus) ? "VERIFIED" : verifStatus);
+        audit.setStripeVerificationId(body.getOrDefault("sessionId", "").toString());
+        tripAuditRepo.save(audit);
 
         return ResponseEntity.ok(Map.of("status", "linked", "verificationStatus", c.getStripeVerificationStatus()));
     }
