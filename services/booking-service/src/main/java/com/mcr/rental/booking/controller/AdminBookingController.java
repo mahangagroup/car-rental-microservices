@@ -583,10 +583,29 @@ public class AdminBookingController {
 
         return bookingRepo.findById(bookingId).map(b -> {
             b.setDlApprovedAt(Instant.now());
-            b.setDlApprovedBy(role);
+            b.setDlApprovedBy(role != null ? role : "admin");
+            b.setStatus("REQUESTED"); // Allow customer to proceed
             bookingRepo.save(b);
-            System.out.println("[AdminBooking] DL approved for booking " + bookingId);
-            return ResponseEntity.ok(Map.of("status", "approved", "dlApprovedAt", b.getDlApprovedAt().toString()));
+
+            // Update user profile dlStatus to APPROVED in auth service
+            try {
+                org.springframework.web.reactive.function.client.WebClient authClient =
+                    org.springframework.web.reactive.function.client.WebClient.create(
+                        System.getenv().getOrDefault("AUTH_SERVICE_URL", "http://auth-service.railway.internal:80"));
+                authClient.post()
+                    .uri("/api/auth/admin/users/" + b.getUserId() + "/dl-approve")
+                    .header("X-User-Role", "ADMIN")
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                    .bodyValue(java.util.Map.of("dlStatus", "APPROVED", "dlApprovedAt", Instant.now().toString()))
+                    .retrieve()
+                    .bodyToMono(String.class)
+                    .block();
+                System.out.println("[AdminBooking] DL approved in auth service for user " + b.getUserId());
+            } catch (Exception e) {
+                System.err.println("[AdminBooking] Failed to update auth service DL status: " + e.getMessage());
+            }
+
+            return ResponseEntity.ok(Map.of("status", "approved", "message", "Driver license approved. Customer can now proceed with insurance and payment."));
         }).orElse(ResponseEntity.notFound().build());
     }
     private boolean isAdmin(String role) {
