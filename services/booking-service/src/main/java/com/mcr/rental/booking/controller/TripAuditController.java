@@ -143,6 +143,9 @@ public class TripAuditController {
             TripAudit audit = auditRepo.findByBookingId(bookingId)
                 .orElseGet(() -> { TripAudit a = new TripAudit(); a.setBookingId(bookingId); return a; });
 
+            // Ensure list is not null (can happen with older MongoDB documents)
+            if (audit.getAdminPreTripPhotos() == null) audit.setAdminPreTripPhotos(new ArrayList<>());
+
             List<TripPhoto> uploaded = new ArrayList<>();
             for (MultipartFile f : photos) {
                 if (!f.isEmpty()) {
