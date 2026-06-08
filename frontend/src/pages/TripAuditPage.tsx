@@ -122,6 +122,7 @@ const TripAuditPage: React.FC = () => {
   const [mileage, setMileage]       = useState<number | "">("");
   const [fuelLevel, setFuelLevel]   = useState("");
   const [checkinLoading, setCheckinLoading] = useState(false);
+  const [contractPhotos, setContractPhotos] = useState<string[]>([]);
 
   // Checkout state
   const [outMileage, setOutMileage] = useState<number | "">("");
@@ -157,6 +158,11 @@ const TripAuditPage: React.FC = () => {
   }, [chatOpen, messages]);
 
   const fetchAll = async () => {
+    // Also fetch contract pre-trip photos
+    try {
+      const cp = await api.get(`/api/admin/bookings/${bookingId}/photos`);
+      setContractPhotos(cp.data?.photos || []);
+    } catch { setContractPhotos([]); }
     setLoading(true);
     try {
       const [auditRes, bookingRes, msgRes] = await Promise.all([
@@ -257,6 +263,7 @@ const TripAuditPage: React.FC = () => {
 
   const identityDone  = audit.identityStatus === "VERIFIED";
   const checkinDone   = audit.checkinStatus  === "COMPLETED";
+  const checkinReady  = audit.checkinStatus  === "READY" || audit.checkinStatus  === "IN_PROGRESS";
   const tripCompleted = audit.tripCompleted;
   const tripStarted   = dayjs().isAfter(dayjs(booking.startDate));
   const tripEnded     = dayjs().isAfter(dayjs(booking.endDate));
@@ -344,7 +351,7 @@ const TripAuditPage: React.FC = () => {
               ) : (
                 <Box>
                   <Alert severity="success" sx={{ mb: 2 }}>
-                    {audit.adminPreTripPhotos.length} pre-trip photos posted by MCR Car Rental.
+                    {(audit.adminPreTripPhotos?.length ?? 0) + contractPhotos.length} pre-trip photos posted by MCR Car Rental.
                     Please review before your trip.
                   </Alert>
                   <ImageList cols={4} gap={6}>
@@ -361,7 +368,7 @@ const TripAuditPage: React.FC = () => {
           </Step>
 
           {/* Step 2: Check-In */}
-          <Step completed={checkinDone}>
+          <Step completed={checkinDone} active={checkinReady && !checkinDone}>
             <StepLabel>
               <Stack direction="row" spacing={1} alignItems="center">
                 <Typography fontWeight={600}>Check-In</Typography>
@@ -373,8 +380,11 @@ const TripAuditPage: React.FC = () => {
                 <Alert severity="success">
                   Checked in · {audit.checkinMileage} miles · Fuel: {audit.checkinFuelLevel}
                 </Alert>
-              ) : (
+              ) : checkinReady ? (
                 <Stack spacing={2}>
+                  <Alert severity="success" icon={"🚗"}>
+                    Your trip has started! Please complete check-in by taking photos of the vehicle.
+                  </Alert>
                   <Alert severity="info">
                     Please take photos of the vehicle before starting your trip.
                     Recommended: 20 exterior, 20 interior, and dashboard photos.
