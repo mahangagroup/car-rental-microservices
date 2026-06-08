@@ -53,12 +53,21 @@ const AdminTripAudit: React.FC = () => {
       );
       setBookings(active);
 
-      // Fetch audit for each booking
+      // Fetch audit + contract photos for each booking
       const auditMap: Record<string, AuditSummary> = {};
       await Promise.all(active.map(async (b: any) => {
         try {
-          const r = await api.get(`/api/bookings/${b.id}/audit`);
-          auditMap[b.id] = r.data;
+          const [auditRes, photoRes] = await Promise.allSettled([
+            api.get(`/api/bookings/${b.id}/audit`),
+            api.get(`/api/admin/bookings/${b.id}/photos`)
+          ]);
+          const auditData = auditRes.status === "fulfilled" ? auditRes.value.data : {};
+          const photoData = photoRes.status === "fulfilled" ? photoRes.value.data : {};
+          // Merge contract photos into audit summary
+          const contractPhotos = photoData?.photos || [];
+          const auditPhotos = auditData?.adminPreTripPhotos || [];
+          const allPhotos = [...new Set([...contractPhotos, ...auditPhotos])];
+          auditMap[b.id] = { ...auditData, adminPreTripPhotos: allPhotos };
         } catch { /* skip if no audit yet */ }
       }));
       setAudits(auditMap);
