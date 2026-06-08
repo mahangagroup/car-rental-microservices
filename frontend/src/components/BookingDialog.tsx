@@ -667,6 +667,11 @@ const BookingDialog: React.FC<Props> = ({
 
   const clearPromo = () => { setPromoCode(""); setPromoResult(null); setPromoError(null); };
 
+  const proceedFromDL = async () => {
+    // Called after DL upload — create booking then go to insurance
+    await proceedToInsurance();
+  };
+
   const proceedToInsurance = async () => {
     if (!estimate) { setError("Please calculate the price first."); return; }
     if (!start || !end) { setError("Please select your start and end dates."); return; }
@@ -985,24 +990,39 @@ const BookingDialog: React.FC<Props> = ({
                   {dlError && <Alert severity="error">{dlError}</Alert>}
 
                   <Stack direction="row" spacing={2}>
-                    <Button variant="outlined" onClick={() => setStep(0)}
-                      sx={{ textTransform: "none" }}>Back</Button>
+                    <Button variant="outlined" onClick={() => setStep(0)} sx={{ textTransform: "none" }}>Back</Button>
                     <Button fullWidth variant="contained" disabled={!dlFile || dlUploading}
                       onClick={async () => {
-                        if (!dlFile || !bookingId) return;
+                        if (!dlFile) return;
                         setDlUploading(true); setDlError(null);
                         try {
+                          // Create booking first if not yet created
+                          let bId = bookingId;
+                          if (!bId) {
+                            const res = await api.post("/api/bookings", {
+                              userId: userId ?? "unknown", vehicleId,
+                              startDate: start!.toISOString(), endDate: end!.toISOString(),
+                              rentalType, mileageOption: rideshare ? "UNLIMITED" : mileageOption,
+                              pickupTime, dropoffTime, rideshareBooking: rideshare,
+                              promoCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
+                            });
+                            bId = res.data.id || "";
+                            setBookingId(bId);
+                          }
+                          // Upload DL
                           const fd = new FormData();
                           fd.append("file", dlFile);
-                          await api.post(`/api/bookings/${bookingId}/dl-upload`, fd,
+                          await api.post(`/api/bookings/${bId}/dl-upload`, fd,
                             { headers: { "Content-Type": "multipart/form-data" } });
                           setDlStatus("PENDING_REVIEW");
+                          // Proceed to insurance
+                          setStep(2);
                         } catch (e: any) {
                           setDlError(e?.response?.data?.error || "Upload failed. Please try again.");
                         } finally { setDlUploading(false); }
                       }}
                       sx={{ textTransform: "none", fontWeight: 700 }}>
-                      {dlUploading ? "Uploading..." : "Submit Driver License"}
+                      {dlUploading ? "Creating booking & uploading..." : "Submit Driver License & Continue"}
                     </Button>
                   </Stack>
                 </>
@@ -1071,10 +1091,10 @@ const BookingDialog: React.FC<Props> = ({
       {step === 0 && (
         <DialogActions sx={{ px: 3, pb: 2, pt: 1 }}>
           <Button onClick={onClose} sx={{ textTransform: "none" }}>Cancel</Button>
-          <Button variant="contained" onClick={estimate ? proceedToInsurance : computeEstimate}
+          <Button variant="contained" onClick={estimate ? (dlValid ? proceedToInsurance : () => setStep(1)) : computeEstimate}
             disabled={loading}
             sx={{ textTransform: "none", fontWeight: 600, minWidth: 160 }}>
-            {loading ? <CircularProgress size={20} color="inherit" /> : estimate ? "Continue to Insurance" : "Calculate Price First"}
+            {loading ? <CircularProgress size={20} color="inherit" /> : estimate ? (dlValid ? "Continue to Insurance" : "Continue to Driver License") : "Calculate Price First"}
           </Button>
         </DialogActions>
       )}
