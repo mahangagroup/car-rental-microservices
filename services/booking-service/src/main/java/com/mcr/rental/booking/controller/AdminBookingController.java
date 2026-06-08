@@ -552,6 +552,25 @@ public class AdminBookingController {
             }
         }).orElse(ResponseEntity.notFound().build());
     }
+
+    /**
+     * POST /api/bookings/{id}/cash-payment
+     * Customer declares intent to pay by cash.
+     */
+    @PostMapping("/api/bookings/{id}/cash-payment")
+    public ResponseEntity<?> cashPaymentIntent(
+            @PathVariable("id") String bookingId,
+            @RequestBody Map<String, Object> body) {
+        return bookingRepo.findById(bookingId).map(b -> {
+            double amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+            String method = body.getOrDefault("method", "CASH").toString();
+            b.setCashPaid(b.getCashPaid() + amount);
+            b.setPaymentMethod(method);
+            bookingRepo.save(b);
+            System.out.println("[Booking] Cash payment intent: $" + amount + " for booking " + bookingId);
+            return ResponseEntity.ok(Map.of("status", "recorded", "amount", amount));
+        }).orElse(ResponseEntity.notFound().build());
+    }
     private boolean isAdmin(String role) {
         return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
     }
