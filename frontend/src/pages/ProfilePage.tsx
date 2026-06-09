@@ -295,17 +295,31 @@ const ProfilePage: React.FC = () => {
                       </Typography>
                     </Stack>
 
-                    {showAuditButton(b.status) && (
-                      <Button
-                        size="small"
-                        variant={b.status === "CONFIRMED" ? "contained" : "outlined"}
-                        startIcon={<AssignmentIcon />}
-                        onClick={() => navigate(`/bookings/${b.id}/audit`)}
-                        sx={{ textTransform: "none", fontWeight: 600, fontSize: "0.75rem", borderRadius: 2 }}
-                      >
-                        {b.status === "COMPLETED" ? "View Trip Audit" : "Trip Audit"}
-                      </Button>
-                    )}
+                    <Stack direction="row" spacing={1} flexWrap="wrap">
+                      {b.status === "REQUESTED" && b.dlApprovedAt && (
+                        <Button size="small" variant="contained" color="success"
+                          onClick={() => navigate(`/book/${b.vehicleId}?resume=${b.id}`)}
+                          sx={{ textTransform: "none", fontWeight: 700, fontSize: "0.75rem", borderRadius: 2 }}>
+                          ✅ Continue Booking →
+                        </Button>
+                      )}
+                      {b.status === "LICENSE_REVIEW" && (
+                        <Button size="small" variant="outlined" color="warning"
+                          onClick={() => navigate(`/book/${b.vehicleId}?resume=${b.id}`)}
+                          sx={{ textTransform: "none", fontWeight: 600, fontSize: "0.75rem", borderRadius: 2 }}>
+                          🕐 DL Under Review
+                        </Button>
+                      )}
+                      {showAuditButton(b.status) && (
+                        <Button size="small"
+                          variant={b.status === "CONFIRMED" ? "contained" : "outlined"}
+                          startIcon={<AssignmentIcon />}
+                          onClick={() => navigate(`/bookings/${b.id}/audit`)}
+                          sx={{ textTransform: "none", fontWeight: 600, fontSize: "0.75rem", borderRadius: 2 }}>
+                          {b.status === "COMPLETED" ? "View Trip Audit" : "Trip Audit"}
+                        </Button>
+                      )}
+                    </Stack>
                   </Stack>
                 </Stack>
               </Box>

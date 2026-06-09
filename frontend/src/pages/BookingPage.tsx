@@ -58,6 +58,26 @@ const BookingPage: React.FC = () => {
   const [payMethod, setPayMethod] = useState<"CARD"|"CASH"|"SPLIT">("CARD");
   const [cashAmount, setCashAmount] = useState("");
   const [cashSubmitting, setCashSubmitting] = useState(false);
+  const [searchParams] = useSearchParams();
+
+  // Resume existing booking after DL approval
+  useEffect(() => {
+    const resumeId = searchParams.get("resume");
+    if (resumeId) {
+      setBookingId(resumeId);
+      api.get(`/api/bookings/${resumeId}`)
+        .then(r => {
+          const b = r.data;
+          setBookingStatus(b.status);
+          if (b.dlApprovedAt) {
+            setStep("insurance");
+          } else if (b.status === "LICENSE_REVIEW") {
+            setStep("pending");
+          }
+        })
+        .catch(() => {});
+    }
+  }, []);
   const [dlFile,    setDlFile]    = useState<File | null>(null);
   const [dlUploading, setDlUploading] = useState(false);
   const [dlError,   setDlError]   = useState<string | null>(null);
