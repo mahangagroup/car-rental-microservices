@@ -51,7 +51,13 @@ const BookingPage: React.FC = () => {
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState<string | null>(null);
   const [bookingId, setBookingId] = useState<string | null>(null);
-  const [step,      setStep]      = useState<"configure"|"dl"|"success">("configure");
+  const [step,      setStep]      = useState<"configure"|"dl"|"pending"|"insurance"|"payment"|"confirmed">("configure");
+  const [bookingStatus, setBookingStatus] = useState<string>("");
+  const [insuranceType, setInsuranceType] = useState<string | null>(null);
+  const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [payMethod, setPayMethod] = useState<"CARD"|"CASH"|"SPLIT">("CARD");
+  const [cashAmount, setCashAmount] = useState("");
+  const [cashSubmitting, setCashSubmitting] = useState(false);
   const [dlFile,    setDlFile]    = useState<File | null>(null);
   const [dlUploading, setDlUploading] = useState(false);
   const [dlError,   setDlError]   = useState<string | null>(null);
@@ -147,7 +153,8 @@ const BookingPage: React.FC = () => {
       fd.append("file", dlFile);
       await api.post(`/api/bookings/${bId}/dl-upload`, fd,
         { headers: { "Content-Type": "multipart/form-data" } });
-      setStep("success");
+      setBookingStatus("LICENSE_REVIEW");
+      setStep("pending");
     } catch (e: any) {
       const apiError = e?.response?.data?.error;
       const status   = e?.response?.status;
@@ -207,15 +214,191 @@ const BookingPage: React.FC = () => {
     </Box>
   );
 
-  if (step === "success") return (
+
+  // ── Insurance Step ─────────────────────────────────────────────────────
+  if (step === "insurance") return (
+    <Box sx={{ maxWidth: 600, mx: "auto", mt: 4, px: 2 }}>
+      <Typography variant="h5" fontWeight={700} mb={1}>Select Insurance</Typography>
+      <Typography color="text.secondary" mb={3}>
+        Booking #{bookingId?.slice(-8).toUpperCase()} · {vehicle.year} {vehicle.make} {vehicle.model}
+      </Typography>
+      <Stack spacing={2}>
+        <Alert severity="info">Choose your insurance option before completing payment.</Alert>
+        {[
+          { type: "DECLINED", label: "❌ Decline Insurance", desc: "I have my own coverage" },
+          { type: "OWN",      label: "📄 Upload My Insurance", desc: "Upload proof of coverage" },
+          { type: "PROVIDER", label: "🛡️ MCR Insurance", desc: "Daily coverage through MCR" },
+        ].map(opt => (
+          <Box key={opt.type} onClick={() => setInsuranceType(opt.type)}
+            sx={{ border: "2px solid", borderColor: insuranceType === opt.type ? "primary.main" : "divider",
+              borderRadius: 2, p: 2, cursor: "pointer", backgroundColor: insuranceType === opt.type ? "primary.50" : "background.paper" }}>
+            <Typography fontWeight={700}>{opt.label}</Typography>
+            <Typography variant="body2" color="text.secondary">{opt.desc}</Typography>
+          </Box>
+        ))}
+        <Stack direction="row" spacing={2} mt={1}>
+          <Button variant="outlined" onClick={() => setStep("pending")} sx={{ textTransform: "none" }}>Back</Button>
+          <Button fullWidth variant="contained" disabled={!insuranceType}
+            onClick={async () => {
+              try {
+                await api.put(`/api/bookings/${bookingId}/insurance`, { type: insuranceType });
+                // Create payment intent
+                const intentRes = await api.post("/api/payments/create-intent", {
+                  amount: estimate?.depositAmount || 100, bookingId
+                });
+                setClientSecret(intentRes.data.clientSecret);
+                setStep("payment");
+              } catch (e: any) {
+                setError(e?.response?.data?.error || "Failed to proceed. Try again.");
+              }
+            }}
+            sx={{ textTransform: "none", fontWeight: 700 }}>
+            Continue to Payment →
+          </Button>
+        </Stack>
+      </Stack>
+    </Box>
+  );
+
+  // ── Payment Step ────────────────────────────────────────────────────────
+  if (step === "payment") return (
+    <Box sx={{ maxWidth: 600, mx: "auto", mt: 4, px: 2 }}>
+      <Typography variant="h5" fontWeight={700} mb={1}>Complete Payment</Typography>
+      <Typography color="text.secondary" mb={3}>
+        Total: <strong>${estimate ? estimate.grandTotal.toFixed(2) : "—"}</strong> · Deposit: <strong>${estimate?.depositAmount?.toFixed(2) || "100.00"}</strong>
+      </Typography>
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      <Stack direction="row" spacing={1} mb={2}>
+        {(["CARD","CASH","SPLIT"] as const).map(m => (
+          <Button key={m} variant={payMethod === m ? "contained" : "outlined"}
+            onClick={() => setPayMethod(m)} sx={{ textTransform: "none", flex: 1, fontWeight: 600 }}>
+            {m === "CARD" ? "💳 Card" : m === "CASH" ? "💵 Cash" : "🔀 Split"}
+          </Button>
+        ))}
+      </Stack>
+
+      {payMethod === "CASH" && (
+        <Stack spacing={2}>
+          <Alert severity="info">Pay in cash at pickup. Your booking will be held pending admin confirmation of cash receipt.</Alert>
+          <TextField fullWidth label="Cash Amount ($)" type="number"
+            value={cashAmount} onChange={e => setCashAmount(e.target.value)}/>
+          <Stack direction="row" spacing={1}>
+            <Button variant="outlined" onClick={() => setStep("insurance")} sx={{ textTransform: "none" }}>Back</Button>
+            <Button fullWidth variant="contained" color="success" disabled={cashSubmitting || !cashAmount}
+              onClick={async () => {
+                setCashSubmitting(true);
+                try {
+                  await api.post(`/api/bookings/${bookingId}/cash-payment`, {
+                    amount: parseFloat(cashAmount), method: "CASH"
+                  });
+                  setStep("confirmed");
+                  onBooked?.(bookingId!);
+                } catch (e: any) {
+                  setError(e?.response?.data?.error || "Failed to submit.");
+                } finally { setCashSubmitting(false); }
+              }}
+              sx={{ textTransform: "none", fontWeight: 700 }}>
+              {cashSubmitting ? "Submitting..." : "Submit Cash Payment Intent"}
+            </Button>
+          </Stack>
+        </Stack>
+      )}
+
+      {payMethod === "CARD" && clientSecret && (
+        <Elements stripe={stripePromise} options={{ clientSecret }}>
+          <PaymentForm depositAmount={estimate?.depositAmount || 100}
+            onSuccess={() => { setStep("confirmed"); onBooked?.(bookingId!); }}
+            onError={msg => setError(msg)}
+            onBack={() => setStep("insurance")} />
+        </Elements>
+      )}
+
+      {payMethod === "SPLIT" && (
+        <Stack spacing={2}>
+          <Alert severity="info">Split: part cash, part card.</Alert>
+          <Stack direction="row" spacing={2}>
+            <TextField label="Cash Amount ($)" type="number" value={cashAmount}
+              onChange={e => { setCashAmount(e.target.value);
+                const total = estimate?.grandTotal || 0;
+                setClientSecret(null);
+              }} sx={{ flex: 1 }}/>
+            <TextField label="Card Amount ($)" type="number"
+              value={cashAmount ? ((estimate?.grandTotal || 0) - parseFloat(cashAmount || "0")).toFixed(2) : ""}
+              sx={{ flex: 1 }} InputProps={{ readOnly: true }}/>
+          </Stack>
+          {clientSecret && (
+            <Elements stripe={stripePromise} options={{ clientSecret }}>
+              <PaymentForm depositAmount={parseFloat(((estimate?.grandTotal || 0) - parseFloat(cashAmount || "0")).toFixed(2))}
+                onSuccess={async () => {
+                  await api.post(`/api/bookings/${bookingId}/cash-payment`, {
+                    amount: parseFloat(cashAmount), method: "SPLIT_CASH"
+                  }).catch(() => {});
+                  setStep("confirmed");
+                  onBooked?.(bookingId!);
+                }}
+                onError={msg => setError(msg)}
+                onBack={() => setStep("insurance")} />
+            </Elements>
+          )}
+          <Button variant="outlined" onClick={async () => {
+            try {
+              const intentRes = await api.post("/api/payments/create-intent", {
+                amount: (estimate?.grandTotal || 0) - parseFloat(cashAmount || "0"), bookingId
+              });
+              setClientSecret(intentRes.data.clientSecret);
+            } catch (e: any) { setError("Failed to initialize card payment."); }
+          }} sx={{ textTransform: "none" }}>Setup Card Payment</Button>
+        </Stack>
+      )}
+    </Box>
+  );
+
+  // ── Confirmed Step ──────────────────────────────────────────────────────
+  if (step === "confirmed") return (
     <Box sx={{ maxWidth: 600, mx: "auto", mt: 8, px: 2, textAlign: "center" }}>
       <CheckCircleIcon sx={{ fontSize: 72, color: "success.main", mb: 2 }}/>
-      <Typography variant="h5" fontWeight={700} mb={1}>Booking Requested!</Typography>
+      <Typography variant="h5" fontWeight={700} mb={1}>Booking Confirmed!</Typography>
       <Typography color="text.secondary" mb={3}>
-        Your booking for the {vehicle.make} {vehicle.model} has been submitted with your driver license.
+        Your booking for the {vehicle.year} {vehicle.make} {vehicle.model} is confirmed. Check your email for details.
+      </Typography>
+      <Stack spacing={2} alignItems="center">
+        <Button variant="contained" onClick={() => navigate("/profile")}>View My Bookings</Button>
+        <Button variant="outlined" onClick={() => navigate("/vehicles")}>Back to Fleet</Button>
+      </Stack>
+    </Box>
+  );
+
+  if (step === "pending" || step === "success") return (
+    <Box sx={{ maxWidth: 600, mx: "auto", mt: 8, px: 2, textAlign: "center" }}>
+      <CheckCircleIcon sx={{ fontSize: 72, color: step === "confirmed" ? "success.main" : "warning.main", mb: 2 }}/>
+      <Typography variant="h5" fontWeight={700} mb={1}>
+        {step === "confirmed" ? "Booking Confirmed!" : "Driver License Under Review"}
+      </Typography>
+      <Typography color="text.secondary" mb={3}>
+        {step === "confirmed"
+          ? `Your booking for the ${vehicle.make} ${vehicle.model} has been confirmed.`
+          : `Your driver license has been submitted. MCR will review and approve within 1 hour. You'll receive an email once approved.`}
         You'll receive a confirmation email shortly.
       </Typography>
       <Stack direction="row" spacing={2} justifyContent="center">
+        {step !== "confirmed" && (
+          <Button variant="contained" color="primary" sx={{ textTransform: "none", fontWeight: 700, mb: 1 }}
+            onClick={async () => {
+              try {
+                const r = await api.get(`/api/bookings/${bookingId}`);
+                const s = r.data?.status || "";
+                setBookingStatus(s);
+                if (s === "REQUESTED" || r.data?.dlApprovedAt) {
+                  // DL approved — proceed to insurance
+                  setStep("insurance");
+                } else {
+                  setError("Your driver license is still under review. Please check back shortly.");
+                }
+              } catch { setError("Could not check status. Try again."); }
+            }}>
+            🔄 Check Approval Status
+          </Button>
+        )}
         <Button variant="contained" onClick={() => navigate("/profile")}>View My Bookings</Button>
         <Button variant="outlined" onClick={() => navigate("/vehicles")}>Back to Fleet</Button>
       </Stack>
