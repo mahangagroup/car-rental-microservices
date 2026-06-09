@@ -61,15 +61,15 @@ const BookingPage: React.FC = () => {
   const [searchParams] = useSearchParams();
 
   // Resume existing booking after DL approval
+  const resumeId = searchParams.get("resume");
   useEffect(() => {
-    const resumeId = searchParams.get("resume");
     if (resumeId) {
       setBookingId(resumeId);
       api.get(`/api/bookings/${resumeId}`)
         .then(r => {
           const b = r.data;
           setBookingStatus(b.status);
-          if (b.dlApprovedAt) {
+          if (b.dlApprovedAt || b.status === "REQUESTED") {
             setStep("insurance");
           } else if (b.status === "LICENSE_REVIEW") {
             setStep("pending");
@@ -77,7 +77,7 @@ const BookingPage: React.FC = () => {
         })
         .catch(() => {});
     }
-  }, []);
+  }, [resumeId]);
   const [dlFile,    setDlFile]    = useState<File | null>(null);
   const [dlUploading, setDlUploading] = useState(false);
   const [dlError,   setDlError]   = useState<string | null>(null);
@@ -405,14 +405,21 @@ const BookingPage: React.FC = () => {
           <Button variant="contained" color="primary" sx={{ textTransform: "none", fontWeight: 700, mb: 1 }}
             onClick={async () => {
               try {
-                const r = await api.get(`/api/bookings/${bookingId}`);
-                const s = r.data?.status || "";
-                setBookingStatus(s);
-                if (s === "REQUESTED" || r.data?.dlApprovedAt) {
-                  // DL approved — proceed to insurance
-                  setStep("insurance");
+                // Find most recent booking for this user
+                const bRes = await api.get("/api/bookings/my").catch(() => ({ data: [] }));
+                const bookings = Array.isArray(bRes.data) ? bRes.data : [];
+                const latest = bookings.find((b: any) => b.id === bookingId) || bookings[bookings.length - 1];
+                if (latest) {
+                  setBookingId(latest.id);
+                  const s = latest.status || "";
+                  setBookingStatus(s);
+                  if (latest.dlApprovedAt || s === "REQUESTED") {
+                    setStep("insurance");
+                  } else {
+                    setError("Your driver license is still under review. Please check back shortly.");
+                  }
                 } else {
-                  setError("Your driver license is still under review. Please check back shortly.");
+                  setError("Could not find your booking. Please check My Bookings.");
                 }
               } catch { setError("Could not check status. Try again."); }
             }}>
