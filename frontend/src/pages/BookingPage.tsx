@@ -17,7 +17,7 @@ import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
-import PaymentForm from "../components/PaymentForm";
+import { PaymentForm } from "../components/BookingDialog";
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "");
 
 const TAX_RATE = 8.25;

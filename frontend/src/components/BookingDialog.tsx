@@ -90,7 +90,7 @@ type InsurancePlan = {
 
 // ── Stripe Payment Form ───────────────────────────────────────────────────────
 
-const PaymentForm: React.FC<{
+export const PaymentForm: React.FC<{
   depositAmount: number;
   onSuccess: () => void;
   onError: (msg: string) => void;
