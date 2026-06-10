@@ -92,7 +92,7 @@ const BookingPage: React.FC = () => {
 
     // Load vehicle
     api.get(`/api/vehicles/${vehicleId}`)
-      .then(r => setVehicle(r.data))
+      .then(r => { setVehicle(r.data); setMileageOption(r.data.mileageType === 'LIMITED' ? 'LIMITED' : 'UNLIMITED'); })
       .catch(() => navigate("/vehicles"))
       .finally(() => setVLoading(false));
 
