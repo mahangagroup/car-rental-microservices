@@ -268,7 +268,7 @@ const BookingPage: React.FC = () => {
                 await api.put(`/api/bookings/${bookingId}/insurance`, { type: insuranceType });
                 // Create payment intent
                 const intentRes = await api.post("/api/payments/create-intent", {
-                  amount: estimate?.depositAmount || 100, bookingId
+                  amount: estimate?.grandTotal || estimate?.depositAmount || 100, bookingId
                 });
                 setClientSecret(intentRes.data.clientSecret);
                 setStep("payment");
@@ -289,7 +289,7 @@ const BookingPage: React.FC = () => {
     <Box sx={{ maxWidth: 600, mx: "auto", mt: 4, px: 2 }}>
       <Typography variant="h5" fontWeight={700} mb={1}>Complete Payment</Typography>
       <Typography color="text.secondary" mb={3}>
-        Total: <strong>${estimate ? estimate.grandTotal.toFixed(2) : "—"}</strong> · Deposit: <strong>${estimate?.depositAmount?.toFixed(2) || "100.00"}</strong>
+        Total: <strong>${estimate ? estimate.grandTotal.toFixed(2) : "—"}</strong> (includes $${estimate?.depositAmount?.toFixed(2) || "100"} refundable deposit)
       </Typography>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Stack direction="row" spacing={1} mb={2}>
@@ -665,7 +665,7 @@ const BookingPage: React.FC = () => {
                 disabled={loading || !start || !end}
                 sx={{ py: 1.5, fontWeight: 700, borderRadius: 2, fontSize: "1rem" }}>
                 {loading ? <CircularProgress size={24} color="inherit"/> :
-                  estimate ? `Request Booking · Deposit $${depositAmount}` : "Select dates to book"}
+                  estimate ? `Continue · Total $${estimate.grandTotal.toFixed(2)}` : "Select dates to book"}
               </Button>
 
               <Typography variant="caption" color="text.secondary" textAlign="center">
