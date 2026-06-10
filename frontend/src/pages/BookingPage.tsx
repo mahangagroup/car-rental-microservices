@@ -241,6 +241,53 @@ const BookingPage: React.FC = () => {
     );
   }
 
+  // Show pending screen even if vehicle hasn't loaded
+  if (step === "pending" || step === "success") {
+    const savedVehicleId = vehicleId || sessionStorage.getItem("mcr_pending_vehicle") || "";
+    return (
+      <Box sx={{ maxWidth: 600, mx: "auto", mt: 8, px: 2, textAlign: "center" }}>
+        <CheckCircleIcon sx={{ fontSize: 72, color: "warning.main", mb: 2 }}/>
+        <Typography variant="h5" fontWeight={700} mb={1}>Driver License Under Review</Typography>
+        <Typography color="text.secondary" mb={3}>
+          Your driver license has been submitted. MCR will review and approve within 1 hour. You'll receive an email once approved.
+        </Typography>
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+        <Stack direction="row" spacing={2} justifyContent="center">
+          <Button variant="contained" color="primary" sx={{ textTransform: "none", fontWeight: 700 }}
+            onClick={async () => {
+              try {
+                let bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
+                if (!bId) {
+                  const bRes = await api.get(`/api/bookings/user/${userId}`);
+                  const bks = Array.isArray(bRes.data) ? bRes.data : [];
+                  const pending = bks.find((b: any) => ["LICENSE_REVIEW","REQUESTED"].includes(b.status));
+                  if (pending) { bId = pending.id; persistBookingId(pending.id); }
+                }
+                if (!bId) { navigate("/dashboard"); return; }
+                const r = await api.get(`/api/bookings/${bId}`);
+                const s = r.data?.status || "";
+                if (r.data?.dlApprovedAt || s === "REQUESTED") {
+                  persistBookingId(bId);
+                  // Load vehicle if needed
+                  if (!vehicle && r.data?.vehicleId) {
+                    const vRes = await api.get(`/api/vehicles/${r.data.vehicleId}`);
+                    setVehicle(vRes.data);
+                  }
+                  setStep("insurance");
+                } else {
+                  setError("Still under review. Please check back shortly.");
+                }
+              } catch (e) { setError("Could not check status. Try again."); }
+            }}>
+            🔄 Check Approval Status
+          </Button>
+          <Button variant="contained" onClick={() => navigate("/dashboard")}>View My Bookings</Button>
+          <Button variant="outlined" onClick={() => navigate("/vehicles")}>Back to Fleet</Button>
+        </Stack>
+      </Box>
+    );
+  }
+
   if (vLoading) return <Box display="flex" justifyContent="center" pt={10}><CircularProgress/></Box>;
   if (!vehicle) return null;
 
