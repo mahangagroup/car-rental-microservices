@@ -49,10 +49,10 @@ const LoginPage: React.FC = () => {
         if (pending) {
           navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
         } else {
-          navigate("/vehicles");
+          navigate("/dashboard");
         }
       } catch {
-        navigate("/vehicles");
+        navigate("/dashboard");
       }
     } catch (err: any) {
       setError(err.response?.data?.error || "Login failed.");

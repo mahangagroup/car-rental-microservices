@@ -17,6 +17,7 @@ import TermsPage from "./pages/TermsPage";
 import ContactPage from "./pages/ContactPage";
 import TripAuditPage from "./pages/TripAuditPage";
 import { AdminRoute } from "./auth/AdminRoute";
+import DashboardPage from "./pages/DashboardPage";
 import BookingPage from "./pages/BookingPage";
 import AdminBookingDetail from "./pages/admin/AdminBookingDetail";
 import ContractSignPage from "./pages/ContractSignPage";
@@ -40,7 +41,8 @@ const AppRoutes: React.FC = () => {
   return (
     <MainLayout isAuthenticated={isAuth} onLogout={logout} centered={isCentered}>
       <Routes>
-        <Route path="/"                              element={<VehiclesPage />} />
+        <Route path="/"                              element={isAuth ? <DashboardPage /> : <VehiclesPage />} />
+        <Route path="/dashboard"                      element={isAuth ? <DashboardPage /> : <Navigate to="/login" />} />
         <Route path="/vehicles"                      element={<VehiclesPage />} />
         <Route path="/vehicles/:id"                  element={<VehicleDetailPage />} />
         <Route path="/book/:vehicleId"                element={isAuth ? <BookingPage /> : <Navigate to="/login" />} />

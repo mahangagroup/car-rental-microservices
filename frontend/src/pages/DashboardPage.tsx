@@ -1,0 +1,170 @@
+import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  Box, Typography, Button, Stack, Paper, Chip, CircularProgress,
+  Alert, Divider, Card, CardContent, Avatar
+} from "@mui/material";
+import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
+import AssignmentIcon    from "@mui/icons-material/Assignment";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
+import AddCircleIcon     from "@mui/icons-material/AddCircle";
+import ReceiptIcon       from "@mui/icons-material/Receipt";
+import api from "../api/client";
+import { useAuth } from "../auth/AuthContext";
+import dayjs from "dayjs";
+
+const statusColor = (s: string): "success"|"warning"|"error"|"default" => {
+  if (["CONFIRMED"].includes(s))  return "success";
+  if (["REQUESTED","LICENSE_REVIEW"].includes(s)) return "warning";
+  if (["CANCELLED","REJECTED"].includes(s)) return "error";
+  return "default";
+};
+
+const DashboardPage: React.FC = () => {
+  const navigate = useNavigate();
+  const { userId, roles } = useAuth() as any;
+  const isAdmin = roles?.includes("ADMIN") || roles?.includes("DELEGATE_MANAGER");
+
+  const [bookings,        setBookings]        = useState<any[]>([]);
+  const [loadingBookings, setLoadingBookings] = useState(true);
+  const [showAll,         setShowAll]         = useState(false);
+  const [userName,        setUserName]        = useState("");
+
+  useEffect(() => {
+    api.get("/api/bookings/my")
+      .then(r => setBookings(Array.isArray(r.data) ? r.data : []))
+      .catch(() => {})
+      .finally(() => setLoadingBookings(false));
+    api.get("/api/auth/users/me")
+      .then(r => setUserName(r.data?.name || r.data?.email || ""))
+      .catch(() => {});
+  }, []);
+
+  const activeBookings   = bookings.filter(b => ["CONFIRMED","REQUESTED","LICENSE_REVIEW"].includes(b.status));
+  const inactiveBookings = bookings.filter(b => !["CONFIRMED","REQUESTED","LICENSE_REVIEW"].includes(b.status));
+  const displayBookings  = showAll ? bookings : activeBookings;
+
+  const pendingBooking = activeBookings.find(b => ["LICENSE_REVIEW","REQUESTED"].includes(b.status));
+
+  return (
+    <Box sx={{ maxWidth: 900, mx: "auto", px: 2, py: 4 }}>
+      {/* Welcome */}
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
+        <Box>
+          <Typography variant="h5" fontWeight={700}>
+            Welcome back{userName ? `, ${userName.split(" ")[0]}` : ""}! 👋
+          </Typography>
+          <Typography color="text.secondary">
+            {activeBookings.length > 0 ? `You have ${activeBookings.length} active booking${activeBookings.length > 1 ? "s" : ""}` : "Ready to book your next ride?"}
+          </Typography>
+        </Box>
+        <Button variant="contained" startIcon={<DirectionsCarIcon/>}
+          onClick={() => navigate("/vehicles")}
+          sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2 }}>
+          Browse Vehicles
+        </Button>
+      </Stack>
+
+      {/* Pending booking CTA */}
+      {pendingBooking && (
+        <Alert severity={pendingBooking.status === "LICENSE_REVIEW" ? "warning" : "success"}
+          sx={{ mb: 3, borderRadius: 2 }}
+          action={
+            <Button color="inherit" size="small" fontWeight={700}
+              onClick={() => navigate(`/book/${pendingBooking.vehicleId}?resume=${pendingBooking.id}`)}>
+              {pendingBooking.status === "LICENSE_REVIEW" ? "Check Status" : "Continue →"}
+            </Button>
+          }>
+          {pendingBooking.status === "LICENSE_REVIEW"
+            ? "🕐 Your driver license is under review. We'll notify you once approved."
+            : "✅ Your driver license is approved! Complete your booking now."}
+        </Alert>
+      )}
+
+      {/* Admin quick links */}
+      {isAdmin && (
+        <Paper sx={{ p: 2, mb: 3, borderRadius: 2, backgroundColor: "primary.50", border: "1px solid", borderColor: "primary.200" }}>
+          <Typography variant="subtitle1" fontWeight={700} mb={1.5}>⚡ Admin Quick Links</Typography>
+          <Stack direction="row" spacing={1} flexWrap="wrap">
+            {[
+              { label: "Bookings",    icon: <AssignmentIcon/>,          path: "/admin" },
+              { label: "Financials",  icon: <ReceiptIcon/>,             path: "/admin/financials" },
+              { label: "Audit Monitor", icon: <AdminPanelSettingsIcon/>, path: "/admin" },
+            ].map(item => (
+              <Button key={item.label} variant="outlined" size="small" startIcon={item.icon}
+                onClick={() => navigate(item.path)}
+                sx={{ textTransform: "none", borderRadius: 2 }}>
+                {item.label}
+              </Button>
+            ))}
+          </Stack>
+        </Paper>
+      )}
+
+      {/* Bookings */}
+      <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+        <Typography variant="h6" fontWeight={700}>My Bookings</Typography>
+        <Stack direction="row" spacing={1} alignItems="center">
+          {inactiveBookings.length > 0 && (
+            <Button size="small" variant="text" onClick={() => setShowAll(!showAll)}
+              sx={{ textTransform: "none", fontSize: "0.8rem" }}>
+              {showAll ? "Show Active Only" : `Show All (${bookings.length})`}
+            </Button>
+          )}
+        </Stack>
+      </Stack>
+
+      {loadingBookings ? (
+        <Box display="flex" justifyContent="center" py={4}><CircularProgress/></Box>
+      ) : displayBookings.length === 0 ? (
+        <Paper sx={{ p: 4, textAlign: "center", borderRadius: 2 }}>
+          <Typography color="text.secondary" mb={2}>No active bookings yet.</Typography>
+          <Button variant="contained" onClick={() => navigate("/vehicles")}
+            sx={{ textTransform: "none", fontWeight: 700 }}>
+            Book Your First Ride
+          </Button>
+        </Paper>
+      ) : (
+        <Stack spacing={2}>
+          {displayBookings.map(b => (
+            <Paper key={b.id} sx={{ p: 2, borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                <Box>
+                  <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+                    <Typography fontWeight={700} fontSize="0.9rem">#{b.id?.slice(-8).toUpperCase()}</Typography>
+                    <Chip label={b.status} size="small" color={statusColor(b.status)}/>
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary">
+                    {b.startDate ? dayjs(b.startDate).format("MMM D") : "—"} → {b.endDate ? dayjs(b.endDate).format("MMM D, YYYY") : "—"}
+                    {" · "}{b.rentalDays} day{b.rentalDays !== 1 ? "s" : ""} · {b.rentalType}
+                  </Typography>
+                  <Typography variant="body2" fontWeight={600} color="primary.main" mt={0.5}>
+                    ${b.grandTotal?.toFixed(2) || "—"}
+                  </Typography>
+                </Box>
+                <Stack direction="row" spacing={1}>
+                  {["LICENSE_REVIEW","REQUESTED"].includes(b.status) && (
+                    <Button size="small" variant="contained" color="success"
+                      onClick={() => navigate(`/book/${b.vehicleId}?resume=${b.id}`)}
+                      sx={{ textTransform: "none", fontWeight: 700, fontSize: "0.75rem", borderRadius: 2 }}>
+                      {b.status === "LICENSE_REVIEW" ? "🕐 Check Status" : "✅ Continue →"}
+                    </Button>
+                  )}
+                  {["CONFIRMED","REQUESTED"].includes(b.status) && (
+                    <Button size="small" variant="outlined"
+                      onClick={() => navigate(`/bookings/${b.id}/audit`)}
+                      sx={{ textTransform: "none", fontSize: "0.75rem", borderRadius: 2 }}>
+                      Trip Audit
+                    </Button>
+                  )}
+                </Stack>
+              </Stack>
+            </Paper>
+          ))}
+        </Stack>
+      )}
+    </Box>
+  );
+};
+
+export default DashboardPage;
