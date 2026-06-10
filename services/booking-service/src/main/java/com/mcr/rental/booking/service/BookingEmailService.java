@@ -353,7 +353,7 @@ public class BookingEmailService {
                 fmt.format(startDate), fmt.format(endDate), dlPhotoUrl, shortId);
 
         sendEmail(supportEmail,
-            "&#x1FAA9; DL Review Required &mdash; Booking #" + shortId + " &mdash; " + customerName,
+            "🪪 DL Review Required — Booking #" + shortId + " — " + customerName,
             adminHtml, null, null);
 
         // Customer confirmation

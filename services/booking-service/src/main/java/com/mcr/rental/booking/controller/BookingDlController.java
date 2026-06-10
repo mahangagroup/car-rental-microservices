@@ -37,6 +37,7 @@ public class BookingDlController {
     private final BookingEmailService emailService;
     private final UserClient          userClient;
     private final WebClient           authClient;
+    private final WebClient           vehicleClient;
 
     public BookingDlController(BookingRepository repo,
                                 S3UploadService s3,
@@ -48,6 +49,7 @@ public class BookingDlController {
         this.emailService = emailService;
         this.userClient   = userClient;
         this.authClient   = WebClient.builder().baseUrl(authUrl).build();
+        this.vehicleClient = WebClient.builder().baseUrl(vehicleUrl).build();
     }
 
     // ── GET /api/bookings/dl-check — check if user has valid DL on file ──
@@ -112,6 +114,17 @@ public class BookingDlController {
             String userEmail   = userClient.getUserEmail(booking.getUserId());
             String userName    = userClient.getUserName(booking.getUserId());
             String vehicleName = "Vehicle #" + booking.getVehicleId();
+            try {
+                java.util.Map vMap = vehicleClient.get()
+                    .uri("/api/vehicles/" + booking.getVehicleId())
+                    .retrieve().bodyToMono(java.util.Map.class).block();
+                if (vMap != null) {
+                    vehicleName = vMap.getOrDefault("year","") + " " + vMap.getOrDefault("make","") + " " + vMap.getOrDefault("model","");
+                    vehicleName = vehicleName.trim();
+                }
+            } catch (Exception ve) {
+                System.err.println("Could not fetch vehicle name: " + ve.getMessage());
+            }
             try {
                 emailService.sendDlReviewRequired(userEmail, userName, bookingId, vehicleName, dlUrl,
                     booking.getStartDate(), booking.getEndDate());
