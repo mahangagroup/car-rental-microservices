@@ -35,9 +35,11 @@ const DashboardPage: React.FC = () => {
       .then(r => setBookings(Array.isArray(r.data) ? r.data : []))
       .catch(() => {})
       .finally(() => setLoadingBookings(false));
-    api.get("/api/auth/users/me")
-      .then(r => setUserName(r.data?.name || r.data?.email || ""))
-      .catch(() => {});
+    if (userId) {
+      api.get(`/api/auth/admin/users/${userId}`)
+        .then(r => setUserName(r.data?.name || r.data?.email || ""))
+        .catch(() => {});
+    }
   }, []);
 
   const activeBookings   = bookings.filter(b => ["CONFIRMED","REQUESTED","LICENSE_REVIEW"].includes(b.status));
