@@ -221,29 +221,7 @@ const ProfilePage: React.FC = () => {
         </Stack>
       </Paper>
 
-      {/* Risk Profile — customers only */}
-      {!isAdmin && (
-        <Paper sx={{ p: 3, mb: 3, borderRadius: 3 }}>
-          <Stack direction="row" spacing={1.5} alignItems="center" mb={2}>
-            <ShieldIcon color="primary" />
-            <Typography variant="h6" fontWeight={600}>Risk Profile</Typography>
-          </Stack>
-          <Divider sx={{ mb: 2 }} />
-          <Grid container spacing={2}>
-            <Grid item xs={6} sm={3}>
-              <Typography variant="caption" color="text.secondary">Risk Level</Typography>
-              <Box mt={0.5}>
-                <Chip label={riskBucket} color={riskColor(riskBucket)} size="small" sx={{ fontWeight: 700 }} />
-              </Box>
-            </Grid>
-            <Grid item xs={6} sm={3}>
-              <Typography variant="caption" color="text.secondary">Required Deposit</Typography>
-              <Typography variant="body1" fontWeight={700} color="primary.main">
-                ${Number(depositAmount).toFixed(2)}
-              </Typography>
-            </Grid>
-          </Grid>
-        </Paper>
+
       )}
 
     </Box>
