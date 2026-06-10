@@ -39,7 +39,21 @@ const LoginPage: React.FC = () => {
     try {
       const res = await api.post("/api/auth/login", { email, password });
       setTokens(res.data.accessToken, res.data.refreshToken);
-      navigate("/vehicles");
+      // Check for pending bookings after login
+      try {
+        const bRes = await import("../api/client").then(m => m.default.get("/api/bookings/my"));
+        const bookings = Array.isArray(bRes.data) ? bRes.data : [];
+        const pending = bookings.find((b: any) =>
+          ["LICENSE_REVIEW", "REQUESTED"].includes(b.status)
+        );
+        if (pending) {
+          navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
+        } else {
+          navigate("/vehicles");
+        }
+      } catch {
+        navigate("/vehicles");
+      }
     } catch (err: any) {
       setError(err.response?.data?.error || "Login failed.");
     } finally { setLoading(false); }
