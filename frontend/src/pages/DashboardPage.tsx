@@ -43,6 +43,9 @@ const DashboardPage: React.FC = () => {
   }, []);
 
   const activeBookings   = bookings.filter(b => ["CONFIRMED","REQUESTED","LICENSE_REVIEW"].includes(b.status));
+  const completedBookings = bookings.filter(b => b.status === "COMPLETED");
+  const totalRides        = completedBookings.length;
+  const totalDays         = completedBookings.reduce((sum: number, b: any) => sum + (b.rentalDays || 0), 0);
   const inactiveBookings = bookings.filter(b => !["CONFIRMED","REQUESTED","LICENSE_REVIEW"].includes(b.status));
   const displayBookings  = showAll ? bookings : activeBookings;
 
@@ -66,6 +69,24 @@ const DashboardPage: React.FC = () => {
           Browse Vehicles
         </Button>
       </Stack>
+
+      {/* Stats bar */}
+      {bookings.length > 0 && (
+        <Stack direction="row" spacing={2} mb={3}>
+          {[
+            { label: "Total Rides", value: totalRides, icon: "🚗" },
+            { label: "Days Rented", value: totalDays, icon: "📅" },
+            { label: "Active",      value: activeBookings.length, icon: "✅" },
+            { label: "Total Bookings", value: bookings.length, icon: "📋" },
+          ].map(stat => (
+            <Paper key={stat.label} sx={{ flex: 1, p: 2, borderRadius: 2, textAlign: "center", border: "1px solid", borderColor: "divider" }}>
+              <Typography fontSize="1.5rem">{stat.icon}</Typography>
+              <Typography variant="h6" fontWeight={700}>{stat.value}</Typography>
+              <Typography variant="caption" color="text.secondary">{stat.label}</Typography>
+            </Paper>
+          ))}
+        </Stack>
+      )}
 
       {/* Pending booking CTA */}
       {pendingBooking && (
