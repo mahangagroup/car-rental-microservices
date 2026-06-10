@@ -221,9 +221,6 @@ const ProfilePage: React.FC = () => {
         </Stack>
       </Paper>
 
-
-      )}
-
     </Box>
   );
 };
