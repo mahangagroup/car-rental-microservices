@@ -410,16 +410,22 @@ const BookingPage: React.FC = () => {
           <Button variant="contained" color="primary" sx={{ textTransform: "none", fontWeight: 700, mb: 1 }}
             onClick={async () => {
               try {
-                // Check the specific booking directly
-                const bId = bookingId;
-                if (!bId) { setError("No booking found. Please go to My Bookings."); return; }
+                let bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
+                if (!bId) {
+                  // Find latest pending booking for this user
+                  const bRes = await api.get(`/api/bookings/user/${userId}`);
+                  const bookings = Array.isArray(bRes.data) ? bRes.data : [];
+                  const pending = bookings.find((b: any) => ["LICENSE_REVIEW","REQUESTED"].includes(b.status));
+                  if (pending) { bId = pending.id; persistBookingId(pending.id); }
+                }
+                if (!bId) { navigate("/dashboard"); return; }
                 const r = await api.get(`/api/bookings/${bId}`);
                 const s = r.data?.status || "";
                 setBookingStatus(s);
                 if (r.data?.dlApprovedAt || s === "REQUESTED") {
                   setStep("insurance");
                 } else {
-                  setError("Your driver license is still under review. Please check back shortly.");
+                  setError("Still under review. Please check back shortly.");
                 }
               } catch { setError("Could not check status. Try again."); }
             }}>
