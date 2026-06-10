@@ -386,7 +386,7 @@ const BookingPage: React.FC = () => {
         Your booking for the {vehicle.year} {vehicle.make} {vehicle.model} is confirmed. Check your email for details.
       </Typography>
       <Stack spacing={2} alignItems="center">
-        <Button variant="contained" onClick={() => navigate("/profile")}>View My Bookings</Button>
+        <Button variant="contained" onClick={() => navigate("/dashboard")}>View My Bookings</Button>
         <Button variant="outlined" onClick={() => navigate("/vehicles")}>Back to Fleet</Button>
       </Stack>
     </Box>
@@ -409,28 +409,23 @@ const BookingPage: React.FC = () => {
           <Button variant="contained" color="primary" sx={{ textTransform: "none", fontWeight: 700, mb: 1 }}
             onClick={async () => {
               try {
-                // Find most recent booking for this user
-                const bRes = await api.get("/api/bookings/my").catch(() => ({ data: [] }));
-                const bookings = Array.isArray(bRes.data) ? bRes.data : [];
-                const latest = bookings.find((b: any) => b.id === bookingId) || bookings[bookings.length - 1];
-                if (latest) {
-                  setBookingId(latest.id);
-                  const s = latest.status || "";
-                  setBookingStatus(s);
-                  if (latest.dlApprovedAt || s === "REQUESTED") {
-                    setStep("insurance");
-                  } else {
-                    setError("Your driver license is still under review. Please check back shortly.");
-                  }
+                // Check the specific booking directly
+                const bId = bookingId;
+                if (!bId) { setError("No booking found. Please go to My Bookings."); return; }
+                const r = await api.get(`/api/bookings/${bId}`);
+                const s = r.data?.status || "";
+                setBookingStatus(s);
+                if (r.data?.dlApprovedAt || s === "REQUESTED") {
+                  setStep("insurance");
                 } else {
-                  setError("Could not find your booking. Please check My Bookings.");
+                  setError("Your driver license is still under review. Please check back shortly.");
                 }
               } catch { setError("Could not check status. Try again."); }
             }}>
             🔄 Check Approval Status
           </Button>
         )}
-        <Button variant="contained" onClick={() => navigate("/profile")}>View My Bookings</Button>
+        <Button variant="contained" onClick={() => navigate("/dashboard")}>View My Bookings</Button>
         <Button variant="outlined" onClick={() => navigate("/vehicles")}>Back to Fleet</Button>
       </Stack>
     </Box>
