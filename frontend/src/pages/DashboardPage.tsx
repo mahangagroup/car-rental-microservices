@@ -31,7 +31,7 @@ const DashboardPage: React.FC = () => {
   const [userName,        setUserName]        = useState("");
 
   useEffect(() => {
-    api.get("/api/bookings/my")
+    api.get(`/api/bookings/user/${userId}`)
       .then(r => setBookings(Array.isArray(r.data) ? r.data : []))
       .catch(() => {})
       .finally(() => setLoadingBookings(false));
