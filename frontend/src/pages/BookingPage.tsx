@@ -54,8 +54,9 @@ const BookingPage: React.FC = () => {
   const [estimate,  setEstimate]  = useState<any>(null);
   const [loading,   setLoading]   = useState(false);
   const [error,     setError]     = useState<string | null>(null);
-  const [bookingId, setBookingId] = useState<string | null>(null);
-  const [step,      setStep]      = useState<"configure"|"dl"|"pending"|"insurance"|"payment"|"confirmed">("configure");
+  const [bookingId, setBookingId] = useState<string | null>(() => sessionStorage.getItem("mcr_pending_booking"));
+  const persistBookingId = (id: string) => { setBookingId(id); sessionStorage.setItem("mcr_pending_booking", id); };
+  const [step,      setStep]      = useState<"configure"|"dl"|"pending"|"insurance"|"payment"|"confirmed">(() => (sessionStorage.getItem("mcr_pending_booking") ? "pending" : "configure") as any);
   const [bookingStatus, setBookingStatus] = useState<string>("");
   const [insuranceType, setInsuranceType] = useState<string | null>(null);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
@@ -68,7 +69,7 @@ const BookingPage: React.FC = () => {
   const resumeId = searchParams.get("resume");
   useEffect(() => {
     if (resumeId) {
-      setBookingId(resumeId);
+      persistBookingId(resumeId);
       api.get(`/api/bookings/${resumeId}`)
         .then(r => {
           const b = r.data;
@@ -171,7 +172,7 @@ const BookingPage: React.FC = () => {
         pickupTime, dropoffTime, rideshareBooking: rideshare,
       });
       const bId = res.data.id;
-      setBookingId(bId);
+      persistBookingId(bId);
       // Upload DL
       const fd = new FormData();
       fd.append("file", dlFile);
