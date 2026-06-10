@@ -20,7 +20,7 @@ import api from "../api/client";
 import ReferralCard from "../components/ReferralCard";
 import { useAuth } from "../auth/AuthContext";
 
-type Booking = {
+type Booking_UNUSED = {
   id: string;
   vehicleId: string;
   startDate: string;
@@ -57,8 +57,6 @@ const ProfilePage: React.FC = () => {
   const navigate = useNavigate();
   const { userId, email: jwtEmail, roles, depositAmount: jwtDeposit, riskBucket: jwtRiskBucket, setTokens } = useAuth() as any;
 
-  const [bookings, setBookings]               = useState<Booking[]>([]);
-  const [loadingBookings, setLoadingBookings] = useState(true);
   const [success, setSuccess]                 = useState<string | null>(null);
 
   // Profile edit
@@ -91,10 +89,6 @@ const ProfilePage: React.FC = () => {
 
   useEffect(() => {
     if (!userId) return;
-    api.get(`/api/bookings/user/${userId}`)
-      .then(res => setBookings(Array.isArray(res.data) ? res.data : []))
-      .catch(() => setBookings([]))
-      .finally(() => setLoadingBookings(false));
   }, [userId]);
 
   // ── Profile ──
@@ -252,166 +246,6 @@ const ProfilePage: React.FC = () => {
         </Paper>
       )}
 
-      {/* Booking History */}
-      <Paper sx={{ p: 3, borderRadius: 3 }}>
-        <Stack direction="row" spacing={1.5} alignItems="center" mb={2}>
-          <DirectionsCarIcon color="primary" />
-          <Typography variant="h6" fontWeight={600}>Booking History</Typography>
-        </Stack>
-        <Divider sx={{ mb: 2 }} />
-
-        {loadingBookings ? (
-          <Box display="flex" justifyContent="center" p={3}><CircularProgress /></Box>
-        ) : bookings.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">No bookings yet.</Typography>
-        ) : (
-          <Stack spacing={2}>
-            {bookings.map(b => (
-              <Box key={b.id} sx={{
-                p: 2, border: "1px solid", borderColor: "divider",
-                borderRadius: 2, backgroundColor: "grey.50",
-              }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                  <Box flex={1}>
-                    <Typography variant="caption" color="text.secondary"
-                      sx={{ fontFamily: "monospace", fontSize: "0.75rem" }}>
-                      #{b.id.slice(-8).toUpperCase()}
-                    </Typography>
-                    <Typography variant="body1" fontWeight={600} mt={0.5}>
-                      {new Date(b.startDate).toLocaleDateString()} → {new Date(b.endDate).toLocaleDateString()}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {b.rentalDays} day{b.rentalDays !== 1 ? "s" : ""}
-                      {b.rentalType ? ` · ${b.rentalType}` : ""}
-                      {" · "}Deposit: ${b.depositAmount?.toFixed(2) ?? "—"}
-                    </Typography>
-                  </Box>
-
-                  <Stack alignItems="flex-end" spacing={1}>
-                    <Stack alignItems="flex-end" spacing={0.5}>
-                      <Chip label={b.status} color={statusColor(b.status)} size="small" sx={{ fontWeight: 600 }} />
-                      <Typography variant="body1" fontWeight={700} color="primary.main">
-                        ${(b.grandTotal ?? b.totalPrice ?? 0).toFixed(2)}
-                      </Typography>
-                    </Stack>
-
-                    <Stack direction="row" spacing={1} flexWrap="wrap">
-                      {b.status === "REQUESTED" && b.dlApprovedAt && (
-                        <Button size="small" variant="contained" color="success"
-                          onClick={() => navigate(`/book/${b.vehicleId}?resume=${b.id}`)}
-                          sx={{ textTransform: "none", fontWeight: 700, fontSize: "0.75rem", borderRadius: 2 }}>
-                          ✅ Continue Booking →
-                        </Button>
-                      )}
-                      {b.status === "LICENSE_REVIEW" && (
-                        <Button size="small" variant="outlined" color="warning"
-                          onClick={() => navigate(`/book/${b.vehicleId}?resume=${b.id}`)}
-                          sx={{ textTransform: "none", fontWeight: 600, fontSize: "0.75rem", borderRadius: 2 }}>
-                          🕐 DL Under Review
-                        </Button>
-                      )}
-                      {showAuditButton(b.status) && (
-                        <Button size="small"
-                          variant={b.status === "CONFIRMED" ? "contained" : "outlined"}
-                          startIcon={<AssignmentIcon />}
-                          onClick={() => navigate(`/bookings/${b.id}/audit`)}
-                          sx={{ textTransform: "none", fontWeight: 600, fontSize: "0.75rem", borderRadius: 2 }}>
-                          {b.status === "COMPLETED" ? "View Trip Audit" : "Trip Audit"}
-                        </Button>
-                      )}
-                    </Stack>
-                  </Stack>
-                </Stack>
-              </Box>
-            ))}
-          </Stack>
-        )}
-      </Paper>
-
-      {/* ── Edit Profile Dialog ── */}
-      <Dialog open={profileOpen} onClose={() => setProfileOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle fontWeight={700}>Update Name & Phone</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} mt={0.5}>
-            <TextField label="Full Name" value={editName}
-              onChange={e => setEditName(e.target.value)} fullWidth autoFocus />
-            <TextField label="Phone Number" value={editPhone}
-              onChange={e => setEditPhone(e.target.value)} fullWidth />
-            {profileError && <Alert severity="error">{profileError}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setProfileOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
-          <Button variant="contained" onClick={saveProfile} disabled={profileSaving}
-            sx={{ textTransform: "none", fontWeight: 600 }}>
-            {profileSaving ? <CircularProgress size={20} color="inherit" /> : "Save"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* ── Change Email Dialog ── */}
-      <Dialog open={emailOpen} onClose={() => setEmailOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle fontWeight={700}>Change Email / Login</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} mt={0.5}>
-            <Alert severity="info">
-              Changing your email updates your login. You will be logged out to re-authenticate.
-            </Alert>
-            <TextField label="New Email Address" type="email" value={newEmail}
-              onChange={e => setNewEmail(e.target.value)} fullWidth autoFocus />
-            <TextField label="Current Password (to confirm)" type="password"
-              value={emailPassword} onChange={e => setEmailPassword(e.target.value)} fullWidth />
-            {emailError && <Alert severity="error">{emailError}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setEmailOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
-          <Button variant="contained" onClick={saveEmail} disabled={emailSaving}
-            sx={{ textTransform: "none", fontWeight: 600 }}>
-            {emailSaving ? <CircularProgress size={20} color="inherit" /> : "Change Email"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* ── Change Password Dialog ── */}
-      <Dialog open={pwOpen} onClose={() => setPwOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle fontWeight={700}>Change Password</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} mt={0.5}>
-            <TextField label="Current Password" type={showPw ? "text" : "password"}
-              value={currentPw} onChange={e => setCurrentPw(e.target.value)} fullWidth autoFocus
-              InputProps={{ endAdornment: (
-                <InputAdornment position="end">
-                  <MuiIconButton onClick={() => setShowPw(v => !v)} size="small">
-                    {showPw ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                  </MuiIconButton>
-                </InputAdornment>
-              )}} />
-            <TextField label="New Password" type={showPw ? "text" : "password"}
-              value={newPw} onChange={e => setNewPw(e.target.value)} fullWidth
-              helperText="Minimum 8 characters"
-              InputProps={{ endAdornment: (
-                <InputAdornment position="end">
-                  <MuiIconButton onClick={() => setShowPw(v => !v)} size="small">
-                    {showPw ? <VisibilityOffIcon /> : <VisibilityIcon />}
-                  </MuiIconButton>
-                </InputAdornment>
-              )}} />
-            <TextField label="Confirm New Password" type={showPw ? "text" : "password"}
-              value={confirmPw} onChange={e => setConfirmPw(e.target.value)} fullWidth
-              error={confirmPw.length > 0 && confirmPw !== newPw}
-              helperText={confirmPw.length > 0 && confirmPw !== newPw ? "Passwords do not match" : ""} />
-            {pwError && <Alert severity="error">{pwError}</Alert>}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setPwOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
-          <Button variant="contained" onClick={savePw} disabled={pwSaving}
-            sx={{ textTransform: "none", fontWeight: 600 }}>
-            {pwSaving ? <CircularProgress size={20} color="inherit" /> : "Change Password"}
-          </Button>
-        </DialogActions>
-      </Dialog>
     </Box>
   );
 };
