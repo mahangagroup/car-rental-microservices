@@ -552,13 +552,62 @@ const BookingPage: React.FC = () => {
   if (step === "confirmed") return (
     <Box sx={{ maxWidth: 600, mx: "auto", mt: 8, px: 2, textAlign: "center" }}>
       <CheckCircleIcon sx={{ fontSize: 72, color: "success.main", mb: 2 }}/>
-      <Typography variant="h5" fontWeight={700} mb={1}>Booking Confirmed!</Typography>
+      <Typography variant="h5" fontWeight={700} mb={1}>Booking Confirmed! 🎉</Typography>
       <Typography color="text.secondary" mb={3}>
-        Your booking for the {vehicle.year} {vehicle.make} {vehicle.model} is confirmed. Check your email for details.
+        Your booking for the {vehicle?.year} {vehicle?.make} {vehicle?.model} is confirmed. Check your email for details.
       </Typography>
+      {extendSuccess && <Alert severity="success" sx={{ mb: 2 }}>Trip extended successfully!</Alert>}
+      {extendError && <Alert severity="error" sx={{ mb: 2 }}>{extendError}</Alert>}
+      {extendOpen && (
+        <Box sx={{ textAlign: "left", border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2, mb: 2 }}>
+          <Typography fontWeight={700} mb={1}>Extend Your Trip</Typography>
+          <Typography variant="body2" color="text.secondary" mb={2}>
+            Select a new end date. Subject to vehicle availability.
+          </Typography>
+          <LocalizationProvider dateAdapter={AdapterDayjs}>
+            <DatePicker label="New End Date" value={newEndDate}
+              onChange={(d) => setNewEndDate(d)}
+              minDate={dayjs().add(1, "day")}
+              slotProps={{ textField: { fullWidth: true, size: "small" } }}/>
+          </LocalizationProvider>
+          <Stack direction="row" spacing={1} mt={2}>
+            <Button variant="outlined" onClick={() => setExtendOpen(false)}
+              sx={{ textTransform: "none" }}>Cancel</Button>
+            <Button fullWidth variant="contained" disabled={!newEndDate || extending}
+              onClick={async () => {
+                setExtending(true); setExtendError(null);
+                try {
+                  const bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
+                  await api.post(`/api/bookings/${bId}/extend`, {
+                    newEndDate: newEndDate.toISOString()
+                  });
+                  setExtendSuccess(true);
+                  setExtendOpen(false);
+                } catch (e: any) {
+                  setExtendError(e?.response?.data?.error || "Failed to extend. Dates may not be available.");
+                } finally { setExtending(false); }
+              }}
+              sx={{ textTransform: "none", fontWeight: 700 }}>
+              {extending ? "Extending..." : "Confirm Extension"}
+            </Button>
+          </Stack>
+        </Box>
+      )}
       <Stack spacing={2} alignItems="center">
-        <Button variant="contained" onClick={() => navigate("/dashboard")}>View My Bookings</Button>
-        <Button variant="outlined" onClick={() => navigate("/vehicles")}>Back to Fleet</Button>
+        <Button variant="contained" onClick={() => navigate("/dashboard")}
+          sx={{ textTransform: "none", fontWeight: 700, minWidth: 200 }}>
+          View My Bookings
+        </Button>
+        {!extendOpen && !extendSuccess && (
+          <Button variant="outlined" onClick={() => setExtendOpen(true)}
+            sx={{ textTransform: "none", fontWeight: 600, minWidth: 200 }}>
+            📅 Extend My Trip
+          </Button>
+        )}
+        <Button variant="text" onClick={() => navigate("/vehicles")}
+          sx={{ textTransform: "none", color: "text.secondary" }}>
+          Back to Fleet
+        </Button>
       </Stack>
     </Box>
   );
