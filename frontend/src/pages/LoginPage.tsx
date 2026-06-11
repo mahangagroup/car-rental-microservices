@@ -1,5 +1,7 @@
 import React, { useState } from "react";
+import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
 import {
+  Divider,
   Paper, TextField, Button, Typography, Stack,
   Divider, Alert, CircularProgress
 } from "@mui/material";
@@ -134,7 +136,38 @@ const LoginPage: React.FC = () => {
           <Divider sx={{ my: 3 }} />
           <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
             <Typography variant="body2" color="text.secondary">
-              Don't have an account?
+              <Divider sx={{ my: 2 }}>or</Divider>
+            <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ""}>
+              <GoogleLogin
+                onSuccess={async (credentialResponse) => {
+                  try {
+                    const res = await api.post("/api/auth/google", {
+                      idToken: credentialResponse.credential
+                    });
+                    setTokens(res.data.accessToken, res.data.refreshToken);
+                    const uid = res.data.userId;
+                    try {
+                      const bRes = await api.get(`/api/bookings/user/${uid}`);
+                      const bookings = Array.isArray(bRes.data) ? bRes.data : [];
+                      const pending = bookings.find((b: any) =>
+                        ["LICENSE_REVIEW","REQUESTED"].includes(b.status)
+                      );
+                      if (pending) navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
+                      else navigate("/dashboard");
+                    } catch { navigate("/dashboard"); }
+                  } catch (e: any) {
+                    setError(e?.response?.data?.error || "Google login failed.");
+                  }
+                }}
+                onError={() => setError("Google login failed.")}
+                width="100%"
+                text="continue_with"
+                shape="rectangular"
+                size="large"
+              />
+            </GoogleOAuthProvider>
+            <Box mt={2} />
+            Don't have an account?
             </Typography>
             <Button
               size="small" onClick={() => navigate("/register")}
