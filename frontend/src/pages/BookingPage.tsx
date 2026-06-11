@@ -560,37 +560,89 @@ const BookingPage: React.FC = () => {
       {extendError && <Alert severity="error" sx={{ mb: 2 }}>{extendError}</Alert>}
       {extendOpen && (
         <Box sx={{ textAlign: "left", border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2, mb: 2 }}>
-          <Typography fontWeight={700} mb={1}>Extend Your Trip</Typography>
-          <Typography variant="body2" color="text.secondary" mb={2}>
-            Select a new end date. Subject to vehicle availability.
-          </Typography>
-          <LocalizationProvider dateAdapter={AdapterDayjs}>
-            <DatePicker label="New End Date" value={newEndDate}
-              onChange={(d) => setNewEndDate(d)}
-              minDate={dayjs().add(1, "day")}
-              slotProps={{ textField: { fullWidth: true, size: "small" } }}/>
-          </LocalizationProvider>
-          <Stack direction="row" spacing={1} mt={2}>
-            <Button variant="outlined" onClick={() => setExtendOpen(false)}
-              sx={{ textTransform: "none" }}>Cancel</Button>
-            <Button fullWidth variant="contained" disabled={!newEndDate || extending}
-              onClick={async () => {
-                setExtending(true); setExtendError(null);
-                try {
-                  const bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
-                  await api.post(`/api/bookings/${bId}/extend`, {
-                    newEndDate: newEndDate.toISOString()
-                  });
-                  setExtendSuccess(true);
-                  setExtendOpen(false);
-                } catch (e: any) {
-                  setExtendError(e?.response?.data?.error || "Failed to extend. Dates may not be available.");
-                } finally { setExtending(false); }
-              }}
-              sx={{ textTransform: "none", fontWeight: 700 }}>
-              {extending ? "Extending..." : "Confirm Extension"}
-            </Button>
-          </Stack>
+          <Typography fontWeight={700} mb={1}>📅 Extend Your Trip</Typography>
+          {!extendPreview && !extendPaid && (
+            <>
+              <Typography variant="body2" color="text.secondary" mb={2}>
+                Select a new end date to see pricing. No additional deposit required.
+              </Typography>
+              <LocalizationProvider dateAdapter={AdapterDayjs}>
+                <DatePicker label="New End Date" value={newEndDate}
+                  onChange={(d) => { setNewEndDate(d); setExtendPreview(null); }}
+                  minDate={dayjs().add(1, "day")}
+                  slotProps={{ textField: { fullWidth: true, size: "small" } }}/>
+              </LocalizationProvider>
+              <Stack direction="row" spacing={1} mt={2}>
+                <Button variant="outlined" onClick={() => { setExtendOpen(false); setExtendPreview(null); }}
+                  sx={{ textTransform: "none" }}>Cancel</Button>
+                <Button fullWidth variant="contained" disabled={!newEndDate || extending}
+                  onClick={async () => {
+                    setExtending(true); setExtendError(null);
+                    try {
+                      const bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
+                      const r = await api.post(`/api/bookings/${bId}/extend-preview`, {
+                        newEndDate: newEndDate.toISOString()
+                      });
+                      setExtendPreview(r.data);
+                    } catch (e: any) {
+                      setExtendError(e?.response?.data?.error || "Dates not available.");
+                    } finally { setExtending(false); }
+                  }}
+                  sx={{ textTransform: "none", fontWeight: 700 }}>
+                  {extending ? "Checking..." : "Check Availability & Price"}
+                </Button>
+              </Stack>
+            </>
+          )}
+          {extendPreview && !extendPaid && (
+            <Stack spacing={2}>
+              <Alert severity="success">✅ Dates available!</Alert>
+              <Box sx={{ backgroundColor: "grey.50", borderRadius: 2, p: 2 }}>
+                <Typography variant="body2" color="text.secondary">Additional {extendPreview.additionalDays} day{extendPreview.additionalDays > 1 ? "s" : ""}</Typography>
+                <Typography variant="h6" fontWeight={700}>${extendPreview.totalCost.toFixed(2)}</Typography>
+                <Typography variant="caption" color="text.secondary">
+                  ${extendPreview.extensionCost.toFixed(2)} + ${extendPreview.taxAmount.toFixed(2)} tax · No additional deposit
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1}>
+                <Button variant="outlined" onClick={() => setExtendPreview(null)} sx={{ textTransform: "none" }}>Back</Button>
+                <Button fullWidth variant="contained" disabled={extending}
+                  onClick={async () => {
+                    setExtending(true); setExtendError(null);
+                    try {
+                      const bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
+                      const r = await api.post("/api/payments/create-intent", {
+                        amount: extendPreview.totalCost, bookingId: bId
+                      });
+                      setExtendClientSecret(r.data.clientSecret);
+                    } catch (e: any) {
+                      setExtendError("Failed to initialize payment.");
+                    } finally { setExtending(false); }
+                  }}
+                  sx={{ textTransform: "none", fontWeight: 700 }}>
+                  Pay ${extendPreview?.totalCost?.toFixed(2)} to Extend
+                </Button>
+              </Stack>
+              {extendClientSecret && (
+                <Elements stripe={stripePromise} options={{ clientSecret: extendClientSecret }}>
+                  <PaymentForm depositAmount={extendPreview.totalCost}
+                    onSuccess={async () => {
+                      try {
+                        const bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
+                        await api.post(`/api/bookings/${bId}/extend-customer`, {
+                          newEndDate: newEndDate.toISOString()
+                        });
+                        setExtendPaid(true); setExtendSuccess(true); setExtendOpen(false);
+                      } catch (e: any) {
+                        setExtendError("Payment succeeded but extension failed. Contact support.");
+                      }
+                    }}
+                    onError={msg => setExtendError(msg)}
+                    onBack={() => setExtendClientSecret(null)} />
+                </Elements>
+              )}
+            </Stack>
+          )}
         </Box>
       )}
       <Stack spacing={2} alignItems="center">
