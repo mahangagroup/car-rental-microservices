@@ -43,7 +43,8 @@ public class BookingDlController {
                                 S3UploadService s3,
                                 BookingEmailService emailService,
                                 UserClient userClient,
-                                @Value("${auth.service.url:http://auth-service.railway.internal:80}") String authUrl) {
+                                @Value("${auth.service.url:http://auth-service.railway.internal:80}") String authUrl,
+                @Value("${vehicle.service.url:http://vehicle-service.railway.internal:80}") String vehicleUrl) {
         this.repo         = repo;
         this.s3           = s3;
         this.emailService = emailService;
