@@ -59,6 +59,8 @@ const BookingPage: React.FC = () => {
   const [step,      setStep]      = useState<"configure"|"dl"|"pending"|"insurance"|"payment"|"confirmed">(() => (sessionStorage.getItem("mcr_pending_booking") ? "pending" : "configure") as any);
   const [bookingStatus, setBookingStatus] = useState<string>("");
   const [insuranceType, setInsuranceType] = useState<string | null>(null);
+  const [insurancePolicyUrl, setInsurancePolicyUrl] = useState<string>("");
+  const [insuranceUploading, setInsuranceUploading] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [payMethod, setPayMethod] = useState<"CARD"|"CASH"|"SPLIT">("CARD");
   const [cashAmount, setCashAmount] = useState("");
@@ -344,9 +346,9 @@ const BookingPage: React.FC = () => {
       <Stack spacing={2}>
         <Alert severity="info">Choose your insurance option before completing payment.</Alert>
         {[
-          { type: "DECLINED", label: "❌ Decline Insurance", desc: "I have my own coverage" },
-          { type: "OWN",      label: "📄 Upload My Insurance", desc: "Upload proof of coverage" },
-          { type: "PROVIDER", label: "🛡️ MCR Insurance", desc: "Daily coverage through MCR" },
+          { type: "DECLINED", label: "❌ Decline Insurance", desc: "I have my own personal auto insurance" },
+          { type: "OWN",      label: "📄 Upload My Insurance", desc: "Upload proof of your own coverage" },
+          { type: "PROVIDER", label: "🛡️ MCR Protection Plan", desc: "MCR will contact you with coverage options" },
         ].map(opt => (
           <Box key={opt.type} onClick={() => setInsuranceType(opt.type)}
             sx={{ border: "2px solid", borderColor: insuranceType === opt.type ? "primary.main" : "divider",
@@ -355,6 +357,30 @@ const BookingPage: React.FC = () => {
             <Typography variant="body2" color="text.secondary">{opt.desc}</Typography>
           </Box>
         ))}
+        {insuranceType === "OWN" && (
+          <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2 }}>
+            <Typography variant="body2" fontWeight={600} mb={1}>Upload Insurance Document</Typography>
+            <Box sx={{ border: "2px dashed", borderColor: insurancePolicyUrl ? "success.main" : "divider",
+              borderRadius: 2, p: 2, textAlign: "center", cursor: "pointer" }}
+              onClick={() => document.getElementById("ins-upload")?.click()}>
+              <input id="ins-upload" type="file" accept="image/*,.pdf" hidden
+                onChange={async e => {
+                  const file = e.target.files?.[0]; if (!file) return;
+                  setInsuranceUploading(true);
+                  try {
+                    const fd = new FormData(); fd.append("file", file);
+                    const r = await api.post("/api/uploads/insurance", fd,
+                      { headers: { "Content-Type": "multipart/form-data" }});
+                    setInsurancePolicyUrl(r.data?.url || r.data?.fileUrl || r.data?.s3Url || "");
+                  } catch { setError("Failed to upload. Try again."); }
+                  finally { setInsuranceUploading(false); }
+                }}/>
+              {insuranceUploading ? <CircularProgress size={20}/> :
+                insurancePolicyUrl ? <Typography color="success.main" fontWeight={600}>✅ Document uploaded</Typography> :
+                <Typography variant="body2" color="text.secondary">Click to upload PDF or image (max 10MB)</Typography>}
+            </Box>
+          </Box>
+        )}
         <Stack direction="row" spacing={2} mt={1}>
           <Button variant="outlined" onClick={() => setStep("pending")} sx={{ textTransform: "none" }}>Back</Button>
           <Button fullWidth variant="contained" disabled={!insuranceType}
@@ -365,10 +391,10 @@ const BookingPage: React.FC = () => {
                 // Build payload based on type
                 let insurancePayload: any = { type: insuranceType };
                 if (insuranceType === "OWN") {
-                  insurancePayload.uploadedPolicyUrl = "pending_upload";
+                  if (!insurancePolicyUrl) { setError("Please upload your insurance document first."); return; }
+                  insurancePayload.uploadedPolicyUrl = insurancePolicyUrl;
                 } else if (insuranceType === "PROVIDER") {
-                  // PROVIDER — no planId needed, treat like DECLINED for now, admin will follow up
-                  insurancePayload = { type: "DECLINED" };
+                  insurancePayload = { type: "DECLINED" }; // Admin will follow up with plan details
                 }
                 await api.put(`/api/bookings/${bId}/insurance`, insurancePayload);
                 // Get booking total if estimate not available
