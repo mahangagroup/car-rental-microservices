@@ -88,6 +88,16 @@ const BookingPage: React.FC = () => {
         .catch(() => {});
     }
   }, [resumeId]);
+
+  // Fetch insurance plans when insurance step is active
+  useEffect(() => {
+    if (step === "insurance" && insurancePlans.length === 0) {
+      const days = estimate?.days || 1;
+      api.get(`/api/bookings/insurance/plans?days=${days}`)
+        .then(r => setInsurancePlans(Array.isArray(r.data) ? r.data : []))
+        .catch(() => {});
+    }
+  }, [step]);
   const [dlFile,    setDlFile]    = useState<File | null>(null);
   const [dlUploading, setDlUploading] = useState(false);
   const [dlError,   setDlError]   = useState<string | null>(null);
@@ -340,16 +350,6 @@ const BookingPage: React.FC = () => {
 
 
   // ── Insurance Step ─────────────────────────────────────────────────────
-  // Fetch insurance plans when step loads
-  React.useEffect(() => {
-    if (step === "insurance" && insurancePlans.length === 0) {
-      const days = estimate?.days || 1;
-      api.get(`/api/bookings/insurance/plans?days=${days}`)
-        .then(r => setInsurancePlans(Array.isArray(r.data) ? r.data : []))
-        .catch(() => {});
-    }
-  }, [step]);
-
   if (step === "insurance") return (
     <Box sx={{ maxWidth: 600, mx: "auto", mt: 4, px: 2 }}>
       <Typography variant="h5" fontWeight={700} mb={1}>Select Insurance</Typography>
