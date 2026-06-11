@@ -35,6 +35,43 @@ public class PaymentController {
         Stripe.apiKey = stripeSecretKey;
     }
 
+
+    /**
+     * POST /api/payments/create-deposit-hold
+     * Creates a Stripe PaymentIntent with capture_method=manual for the security deposit.
+     * This authorizes (holds) the amount without charging — released after vehicle return.
+     */
+    @PostMapping("/create-deposit-hold")
+    public ResponseEntity<?> createDepositHold(@RequestBody Map<String, Object> body) {
+        try {
+            double depositAmount = Double.parseDouble(body.getOrDefault("amount", "100").toString());
+            String bookingId     = body.getOrDefault("bookingId", "").toString();
+
+            PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
+                .setAmount((long) (depositAmount * 100))
+                .setCurrency("usd")
+                .setCaptureMethod(PaymentIntentCreateParams.CaptureMethod.MANUAL)
+                .putMetadata("bookingId", bookingId)
+                .putMetadata("type", "SECURITY_DEPOSIT")
+                .setAutomaticPaymentMethods(
+                    PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
+                        .setEnabled(true)
+                        .build()
+                )
+                .build();
+
+            PaymentIntent intent = PaymentIntent.create(params);
+
+            return ResponseEntity.ok(Map.of(
+                "clientSecret",    intent.getClientSecret(),
+                "paymentIntentId", intent.getId(),
+                "depositAmount",   depositAmount,
+                "type",            "SECURITY_DEPOSIT"
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
     // ── POST /api/payments/create-intent ─────────────────────────────────────
     // Creates a Stripe PaymentIntent — supports card, Apple Pay, Google Pay.
     // Pass cashAmount if guest is paying part in cash (reduces card charge).
