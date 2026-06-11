@@ -362,7 +362,15 @@ const BookingPage: React.FC = () => {
               try {
                 const bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
                 if (!bId) { setError("No booking found."); return; }
-                await api.put(`/api/bookings/${bId}/insurance`, { type: insuranceType });
+                // Build payload based on type
+                let insurancePayload: any = { type: insuranceType };
+                if (insuranceType === "OWN") {
+                  insurancePayload.uploadedPolicyUrl = "pending_upload";
+                } else if (insuranceType === "PROVIDER") {
+                  // PROVIDER — no planId needed, treat like DECLINED for now, admin will follow up
+                  insurancePayload = { type: "DECLINED" };
+                }
+                await api.put(`/api/bookings/${bId}/insurance`, insurancePayload);
                 // Get booking total if estimate not available
                 let amount = estimate?.grandTotal || 0;
                 if (!amount) {
