@@ -1,11 +1,13 @@
 # cache bust - v6
 FROM node:20-alpine AS build
 ARG VITE_API_BASE_URL
+ARG VITE_GOOGLE_CLIENT_ID
+ARG VITE_STRIPE_PUBLISHABLE_KEY
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN VITE_API_BASE_URL=${VITE_API_BASE_URL} npm run build \
+RUN VITE_API_BASE_URL=${VITE_API_BASE_URL} VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID} VITE_STRIPE_PUBLISHABLE_KEY=${VITE_STRIPE_PUBLISHABLE_KEY} npm run build \
     && echo "=== dist root ===" \
     && ls -la /app/dist/ \
     && echo "=== dist/assets ===" \
