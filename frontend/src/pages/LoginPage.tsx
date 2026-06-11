@@ -132,44 +132,41 @@ const LoginPage: React.FC = () => {
               </Button>
             </Stack>
           </form>
-          <Divider sx={{ my: 3 }} />
-          <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
-            <Typography variant="body2" color="text.secondary">
-              <Divider sx={{ my: 2 }}>or</Divider>
-            <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ""}>
-              <Box sx={{ width: "100%" }}>
-                <GoogleLogin
-                  onSuccess={async (credentialResponse) => {
+          <Divider sx={{ my: 2 }}>or</Divider>
+          <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ""}>
+            <Box sx={{ width: "100%", display: "flex", justifyContent: "center" }}>
+              <GoogleLogin
+                onSuccess={async (credentialResponse) => {
+                  try {
+                    const res = await api.post("/api/auth/google", {
+                      idToken: credentialResponse.credential
+                    });
+                    setTokens(res.data.accessToken, res.data.refreshToken);
+                    const uid = res.data.userId;
                     try {
-                      const res = await api.post("/api/auth/google", {
-                        idToken: credentialResponse.credential
-                      });
-                      setTokens(res.data.accessToken, res.data.refreshToken);
-                      const uid = res.data.userId;
-                      try {
-                        const bRes = await api.get(`/api/bookings/user/${uid}`);
-                        const bookings = Array.isArray(bRes.data) ? bRes.data : [];
-                        const pending = bookings.find((b: any) =>
-                          ["LICENSE_REVIEW","REQUESTED"].includes(b.status)
-                        );
-                        if (pending) navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
-                        else navigate("/dashboard");
-                      } catch { navigate("/dashboard"); }
-                    } catch (e: any) {
-                      setError(e?.response?.data?.error || "Google login failed.");
-                    }
-                  }}
-                  onError={() => setError("Google login failed.")}
-                  width="368"
-                  text="continue_with"
-                  shape="rectangular"
-                  size="large"
-                />
-              </Box>
-            </GoogleOAuthProvider>
-            <Box mt={1} />
-            Don't have an account?
-            </Typography>
+                      const bRes = await api.get(`/api/bookings/user/${uid}`);
+                      const bookings = Array.isArray(bRes.data) ? bRes.data : [];
+                      const pending = bookings.find((b: any) =>
+                        ["LICENSE_REVIEW","REQUESTED"].includes(b.status)
+                      );
+                      if (pending) navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
+                      else navigate("/dashboard");
+                    } catch { navigate("/dashboard"); }
+                  } catch (e: any) {
+                    setError(e?.response?.data?.error || "Google login failed.");
+                  }
+                }}
+                onError={() => setError("Google login failed.")}
+                width="368"
+                text="continue_with"
+                shape="rectangular"
+                size="large"
+              />
+            </Box>
+          </GoogleOAuthProvider>
+          <Divider sx={{ my: 2 }} />
+          <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
+            <Typography variant="body2" color="text.secondary">Don't have an account?</Typography>
             <Button
               size="small" onClick={() => navigate("/register")}
               sx={{ textTransform: "none", fontWeight: 600, p: 0, minWidth: 0 }}
