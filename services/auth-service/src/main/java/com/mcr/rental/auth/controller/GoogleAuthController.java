@@ -6,7 +6,7 @@ import com.google.api.client.http.javanet.NetHttpTransport;
 import com.google.api.client.json.gson.GsonFactory;
 import com.mcr.rental.auth.model.User;
 import com.mcr.rental.auth.repo.UserRepository;
-import com.mcr.rental.auth.service.JwtService;
+import com.mcr.rental.auth.security.JwtUtil;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,14 +22,14 @@ import java.util.UUID;
 public class GoogleAuthController {
 
     private final UserRepository userRepo;
-    private final JwtService     jwtService;
+    private final JwtUtil        jwtUtil;
 
     @Value("${google.client-id:}")
     private String googleClientId;
 
-    public GoogleAuthController(UserRepository userRepo, JwtService jwtService) {
-        this.userRepo   = userRepo;
-        this.jwtService = jwtService;
+    public GoogleAuthController(UserRepository userRepo, JwtUtil jwtUtil) {
+        this.userRepo  = userRepo;
+        this.jwtUtil   = jwtUtil;
     }
 
     @PostMapping("/google")
@@ -68,7 +68,7 @@ public class GoogleAuthController {
                 user = new User();
                 user.setEmail(email);
                 user.setName(name != null ? name : email.split("@")[0]);
-                user.setPassword(UUID.randomUUID().toString()); // random password
+                user.setPasswordHash(UUID.randomUUID().toString()); // random password
                 user.setRoles(java.util.List.of("CUSTOMER"));
                 user.setEmailVerified(true);
                 user.setCreatedAt(Instant.now());
@@ -77,8 +77,16 @@ public class GoogleAuthController {
                 isNew = true;
             }
 
-            String accessToken  = jwtService.generateToken(user);
-            String refreshToken = jwtService.generateRefreshToken(user);
+            var claims = java.util.Map.<String, Object>of(
+                "roles",         user.getRoles(),
+                "email",         user.getEmail(),
+                "userId",        user.getId(),
+                "riskBucket",    "LOW",
+                "depositAmount", 100,
+                "bookingRestricted", false
+            );
+            String accessToken  = jwtUtil.generateAccessToken(user.getId(), claims);
+            String refreshToken = jwtUtil.generateRefreshToken(user.getId());
 
             return ResponseEntity.ok(Map.of(
                 "accessToken",  accessToken,
