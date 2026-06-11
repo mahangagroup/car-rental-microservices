@@ -1,0 +1,96 @@
+package com.mcr.rental.auth.controller;
+
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdToken;
+import com.google.api.client.googleapis.auth.oauth2.GoogleIdTokenVerifier;
+import com.google.api.client.http.javanet.NetHttpTransport;
+import com.google.api.client.json.gson.GsonFactory;
+import com.mcr.rental.auth.model.User;
+import com.mcr.rental.auth.repo.UserRepository;
+import com.mcr.rental.auth.service.JwtService;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.time.Instant;
+import java.util.Collections;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/auth")
+public class GoogleAuthController {
+
+    private final UserRepository userRepo;
+    private final JwtService     jwtService;
+
+    @Value("${google.client-id:}")
+    private String googleClientId;
+
+    public GoogleAuthController(UserRepository userRepo, JwtService jwtService) {
+        this.userRepo   = userRepo;
+        this.jwtService = jwtService;
+    }
+
+    @PostMapping("/google")
+    public ResponseEntity<?> googleLogin(@RequestBody Map<String, String> body) {
+        String idTokenStr = body.getOrDefault("idToken", "");
+        if (idTokenStr.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "idToken is required"));
+
+        if (googleClientId.isBlank())
+            return ResponseEntity.status(503).body(Map.of("error", "Google login not configured"));
+
+        try {
+            GoogleIdTokenVerifier verifier = new GoogleIdTokenVerifier.Builder(
+                new NetHttpTransport(), GsonFactory.getDefaultInstance())
+                .setAudience(Collections.singletonList(googleClientId))
+                .build();
+
+            GoogleIdToken idToken = verifier.verify(idTokenStr);
+            if (idToken == null)
+                return ResponseEntity.status(401).body(Map.of("error", "Invalid Google token"));
+
+            GoogleIdToken.Payload payload = idToken.getPayload();
+            String email  = payload.getEmail();
+            String name   = (String) payload.get("name");
+            String picture = (String) payload.get("picture");
+
+            // Find or create user
+            Optional<User> existing = userRepo.findByEmail(email);
+            User user;
+            boolean isNew = false;
+            if (existing.isPresent()) {
+                user = existing.get();
+                // Update name/picture if missing
+                if (user.getName() == null && name != null) { user.setName(name); userRepo.save(user); }
+            } else {
+                user = new User();
+                user.setEmail(email);
+                user.setName(name != null ? name : email.split("@")[0]);
+                user.setPassword(UUID.randomUUID().toString()); // random password
+                user.setRoles(java.util.List.of("CUSTOMER"));
+                user.setEmailVerified(true);
+                user.setCreatedAt(Instant.now());
+                user.setAuthProvider("GOOGLE");
+                userRepo.save(user);
+                isNew = true;
+            }
+
+            String accessToken  = jwtService.generateToken(user);
+            String refreshToken = jwtService.generateRefreshToken(user);
+
+            return ResponseEntity.ok(Map.of(
+                "accessToken",  accessToken,
+                "refreshToken", refreshToken,
+                "userId",       user.getId(),
+                "email",        user.getEmail(),
+                "name",         user.getName() != null ? user.getName() : "",
+                "isNew",        isNew
+            ));
+        } catch (Exception e) {
+            System.err.println("[GoogleAuth] Error: " + e.getMessage());
+            return ResponseEntity.status(500).body(Map.of("error", "Google authentication failed"));
+        }
+    }
+}

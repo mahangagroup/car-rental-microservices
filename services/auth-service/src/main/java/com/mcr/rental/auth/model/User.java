@@ -25,6 +25,7 @@ public class User {
 
     // Email verification
     private boolean emailVerified;
+    private String  authProvider;   // EMAIL, GOOGLE
     private String  verifyToken;
 
     // Background check / risk fields
@@ -96,6 +97,8 @@ public class User {
     public void setLastLoginAt(Instant v)              { this.lastLoginAt = v; }
     public boolean isEmailVerified()                   { return emailVerified; }
     public void setEmailVerified(boolean v)            { this.emailVerified = v; }
+    public String getAuthProvider()                    { return authProvider; }
+    public void setAuthProvider(String v)              { this.authProvider = v; }
     public String getVerifyToken()                     { return verifyToken; }
     public void setVerifyToken(String v)               { this.verifyToken = v; }
     public int getRiskScore()                          { return riskScore; }
