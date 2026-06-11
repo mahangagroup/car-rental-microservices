@@ -369,7 +369,7 @@ const BookingPage: React.FC = () => {
                   setInsuranceUploading(true);
                   try {
                     const fd = new FormData(); fd.append("file", file);
-                    const r = await api.post("/api/uploads/insurance", fd,
+                    const r = await api.post("/api/uploads/evidence", fd,
                       { headers: { "Content-Type": "multipart/form-data" }});
                     setInsurancePolicyUrl(r.data?.url || r.data?.fileUrl || r.data?.s3Url || "");
                   } catch { setError("Failed to upload. Try again."); }
