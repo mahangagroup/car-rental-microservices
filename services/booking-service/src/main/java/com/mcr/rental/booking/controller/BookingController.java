@@ -343,6 +343,111 @@ public class BookingController {
     }
 
     // -----------------------------------------------------------------------
+
+    /**
+     * POST /api/bookings/{id}/extend-preview
+     * Customer previews extension cost — checks availability without committing.
+     */
+    @PostMapping("/{id}/extend-preview")
+    public ResponseEntity<?> previewExtension(@PathVariable("id") String id,
+                                               @RequestBody Map<String, Object> body) {
+        Optional<Booking> opt = repo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        String newEndStr = body.getOrDefault("newEndDate", "").toString();
+        if (newEndStr.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
+
+        Instant newEndDate;
+        try { newEndDate = Instant.parse(newEndStr); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format")); }
+
+        if (!newEndDate.isAfter(b.getEndDate()))
+            return ResponseEntity.badRequest().body(Map.of("error", "New end date must be after current end date"));
+
+        // Check availability
+        RentalSettings extSettings = settingsRepo.findById("global").orElse(new RentalSettings());
+        int bufferHours = extSettings.getDropoffBufferHours();
+        Instant bufferedNewEnd = newEndDate.plusSeconds(bufferHours * 3600L);
+        Instant currentEnd = b.getEndDate();
+
+        List<Booking> conflicts = repo.findAll().stream()
+            .filter(other -> !other.getId().equals(id))
+            .filter(other -> b.getVehicleId().equals(other.getVehicleId()))
+            .filter(other -> !"CANCELLED".equals(other.getStatus()) && !"REJECTED".equals(other.getStatus())
+                          && !"LICENSE_REVIEW".equals(other.getStatus()))
+            .filter(other -> currentEnd.isBefore(other.getEndDate()) && bufferedNewEnd.isAfter(other.getStartDate()))
+            .collect(Collectors.toList());
+
+        if (!conflicts.isEmpty()) {
+            return ResponseEntity.status(409).body(Map.of(
+                "available", false,
+                "error", "Dates not available — vehicle is booked during that period"
+            ));
+        }
+
+        int additionalDays = (int) java.time.Duration.between(currentEnd, newEndDate).toDays();
+        double extensionCost = additionalDays * b.getDailyRate();
+        double taxAmount     = Math.round(extensionCost * (TAX_RATE / 100.0) * 100.0) / 100.0;
+        double totalCost     = Math.round((extensionCost + taxAmount) * 100.0) / 100.0;
+
+        return ResponseEntity.ok(Map.of(
+            "available",       true,
+            "additionalDays",  additionalDays,
+            "dailyRate",       b.getDailyRate(),
+            "extensionCost",   extensionCost,
+            "taxAmount",       taxAmount,
+            "totalCost",       totalCost,
+            "newEndDate",      newEndDate.toString()
+        ));
+    }
+
+    /**
+     * POST /api/bookings/{id}/extend-customer
+     * Customer extends booking after payment — no admin required.
+     */
+    @PostMapping("/{id}/extend-customer")
+    public ResponseEntity<?> customerExtend(@PathVariable("id") String id,
+                                             @RequestHeader(value = "X-User-Id", required = false) String userId,
+                                             @RequestBody Map<String, Object> body) {
+        Optional<Booking> opt = repo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        String newEndStr = body.getOrDefault("newEndDate", "").toString();
+        String paymentIntentId = body.getOrDefault("paymentIntentId", "").toString();
+        if (newEndStr.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
+
+        Instant newEndDate;
+        try { newEndDate = Instant.parse(newEndStr); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format")); }
+        if (!newEndDate.isAfter(b.getEndDate()))
+            return ResponseEntity.badRequest().body(Map.of("error", "New end date must be after current end date"));
+
+        Instant currentEnd = b.getEndDate();
+        int additionalDays = (int) java.time.Duration.between(currentEnd, newEndDate).toDays();
+        double extensionCost = additionalDays * b.getDailyRate();
+        double taxAmount     = Math.round(extensionCost * (TAX_RATE / 100.0) * 100.0) / 100.0;
+        double totalCost     = Math.round((extensionCost + taxAmount) * 100.0) / 100.0;
+
+        b.getExtensions().add(new BookingExtension(
+            currentEnd, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, userId, "Customer extension"));
+        b.setEndDate(newEndDate);
+        b.setRentalDays(b.getRentalDays() + additionalDays);
+        b.setTotalPrice(b.getTotalPrice() + extensionCost);
+        b.setTaxAmount(b.getTaxAmount() + taxAmount);
+        b.setGrandTotal(b.getGrandTotal() + totalCost);
+        repo.save(b);
+
+        return ResponseEntity.ok(Map.of(
+            "status", "extended",
+            "newEndDate", newEndDate.toString(),
+            "additionalDays", additionalDays,
+            "totalCost", totalCost
+        ));
+    }
     // POST /api/bookings/{id}/extend — extends trip + sends updated contract
     // -----------------------------------------------------------------------
     @PostMapping("/{id}/extend")
