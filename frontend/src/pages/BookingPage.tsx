@@ -65,6 +65,7 @@ const BookingPage: React.FC = () => {
   const [payMethod, setPayMethod] = useState<"CARD"|"CASH"|"SPLIT">("CARD");
   const [cashAmount, setCashAmount] = useState("");
   const [cashSubmitting, setCashSubmitting] = useState(false);
+  const [paymentTotal, setPaymentTotal] = useState(0);
   const [searchParams] = useSearchParams();
 
   // Resume existing booking after DL approval
@@ -403,6 +404,7 @@ const BookingPage: React.FC = () => {
                   const bRes = await api.get(`/api/bookings/${bId}`);
                   amount = bRes.data?.grandTotal || bRes.data?.totalPrice || 100;
                 }
+                setPaymentTotal(amount);
                 const intentRes = await api.post("/api/payments/create-intent", {
                   amount, bookingId: bId
                 });
@@ -467,7 +469,7 @@ const BookingPage: React.FC = () => {
 
       {payMethod === "CARD" && clientSecret && (
         <Elements stripe={stripePromise} options={{ clientSecret }}>
-          <PaymentForm depositAmount={estimate?.depositAmount || 100}
+          <PaymentForm depositAmount={paymentTotal || estimate?.grandTotal || estimate?.depositAmount || 100}
             onSuccess={() => { setStep("confirmed"); onBooked?.(bookingId!); }}
             onError={msg => setError(msg)}
             onBack={() => setStep("insurance")} />
