@@ -41,7 +41,8 @@ const LoginPage: React.FC = () => {
       setTokens(res.data.accessToken, res.data.refreshToken);
       // Check for pending bookings after login
       try {
-        const bRes = await import("../api/client").then(m => m.default.get("/api/bookings/my"));
+        const { userId: uid } = res.data;
+        const bRes = await import("../api/client").then(m => m.default.get(`/api/bookings/user/${uid}`));
         const bookings = Array.isArray(bRes.data) ? bRes.data : [];
         const pending = bookings.find((b: any) =>
           ["LICENSE_REVIEW", "REQUESTED"].includes(b.status)
