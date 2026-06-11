@@ -119,16 +119,16 @@ export const PaymentForm: React.FC<{
   return (
     <Stack spacing={3}>
       <Box sx={{ p: 2, backgroundColor: "warning.50", borderRadius: 2, border: "1px solid", borderColor: "warning.200" }}>
-        <Typography variant="body2" color="text.secondary">Security Deposit Due Now</Typography>
-        <Typography variant="h5" fontWeight={700} color="warning.dark">${depositAmount.toFixed(2)}</Typography>
-        <Typography variant="caption" color="text.secondary">Held and returned after vehicle return.</Typography>
+        <Typography variant="body2" color="text.secondary">Total Due</Typography>
+        <Typography variant="h5" fontWeight={700} color="primary.main">${depositAmount.toFixed(2)}</Typography>
+        <Typography variant="caption" color="text.secondary">Includes rental + refundable security deposit.</Typography>
       </Box>
       <PaymentElement />
       <Stack direction="row" spacing={2}>
         <Button variant="outlined" onClick={onBack} disabled={paying} sx={{ textTransform: "none" }}>Back</Button>
         <Button fullWidth variant="contained" onClick={handlePay} disabled={paying || !stripe}
           sx={{ textTransform: "none", fontWeight: 600 }}>
-          {paying ? <CircularProgress size={22} color="inherit" /> : `Pay Deposit $${depositAmount.toFixed(2)}`}
+          {paying ? <CircularProgress size={22} color="inherit" /> : `Pay $${depositAmount.toFixed(2)}`}
         </Button>
       </Stack>
     </Stack>
