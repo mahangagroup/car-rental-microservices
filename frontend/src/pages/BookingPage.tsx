@@ -360,12 +360,20 @@ const BookingPage: React.FC = () => {
           <Button fullWidth variant="contained" disabled={!insuranceType}
             onClick={async () => {
               try {
-                await api.put(`/api/bookings/${bookingId}/insurance`, { type: insuranceType });
-                // Create payment intent
+                const bId = bookingId || sessionStorage.getItem("mcr_pending_booking");
+                if (!bId) { setError("No booking found."); return; }
+                await api.put(`/api/bookings/${bId}/insurance`, { type: insuranceType });
+                // Get booking total if estimate not available
+                let amount = estimate?.grandTotal || 0;
+                if (!amount) {
+                  const bRes = await api.get(`/api/bookings/${bId}`);
+                  amount = bRes.data?.grandTotal || bRes.data?.totalPrice || 100;
+                }
                 const intentRes = await api.post("/api/payments/create-intent", {
-                  amount: estimate?.grandTotal || estimate?.depositAmount || 100, bookingId
+                  amount, bookingId: bId
                 });
                 setClientSecret(intentRes.data.clientSecret);
+                setBookingId(bId);
                 setStep("payment");
               } catch (e: any) {
                 setError(e?.response?.data?.error || "Failed to proceed. Try again.");
