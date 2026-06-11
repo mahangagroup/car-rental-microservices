@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
 import {
-  Paper, TextField, Button, Typography, Stack,
+  Box, Paper, TextField, Button, Typography, Stack,
   Divider, Alert, CircularProgress
 } from "@mui/material";
 import api from "../api/client";
