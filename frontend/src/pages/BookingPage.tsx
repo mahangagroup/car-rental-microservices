@@ -61,6 +61,8 @@ const BookingPage: React.FC = () => {
   const [insuranceType, setInsuranceType] = useState<string | null>(null);
   const [insurancePolicyUrl, setInsurancePolicyUrl] = useState<string>("");
   const [insuranceUploading, setInsuranceUploading] = useState(false);
+  const [insurancePlans, setInsurancePlans] = useState<any[]>([]);
+  const [selectedPlan, setSelectedPlan] = useState<any>(null);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [payMethod, setPayMethod] = useState<"CARD"|"CASH"|"SPLIT">("CARD");
   const [cashAmount, setCashAmount] = useState("");
@@ -338,6 +340,16 @@ const BookingPage: React.FC = () => {
 
 
   // ── Insurance Step ─────────────────────────────────────────────────────
+  // Fetch insurance plans when step loads
+  React.useEffect(() => {
+    if (step === "insurance" && insurancePlans.length === 0) {
+      const days = estimate?.days || 1;
+      api.get(`/api/bookings/insurance/plans?days=${days}`)
+        .then(r => setInsurancePlans(Array.isArray(r.data) ? r.data : []))
+        .catch(() => {});
+    }
+  }, [step]);
+
   if (step === "insurance") return (
     <Box sx={{ maxWidth: 600, mx: "auto", mt: 4, px: 2 }}>
       <Typography variant="h5" fontWeight={700} mb={1}>Select Insurance</Typography>
@@ -358,6 +370,24 @@ const BookingPage: React.FC = () => {
             <Typography variant="body2" color="text.secondary">{opt.desc}</Typography>
           </Box>
         ))}
+        {insuranceType === "PROVIDER" && insurancePlans.length > 0 && (
+          <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2 }}>
+            <Typography variant="body2" fontWeight={600} mb={1}>Select Coverage Level</Typography>
+            <Stack spacing={1}>
+              {insurancePlans.map((plan: any) => (
+                <Box key={plan.planId} onClick={() => setSelectedPlan(plan)}
+                  sx={{ border: "2px solid", borderColor: selectedPlan?.planId === plan.planId ? "primary.main" : "divider",
+                    borderRadius: 2, p: 1.5, cursor: "pointer", backgroundColor: selectedPlan?.planId === plan.planId ? "primary.50" : "background.paper" }}>
+                  <Stack direction="row" justifyContent="space-between">
+                    <Typography fontWeight={600} fontSize="0.9rem">{plan.planName}</Typography>
+                    <Typography fontWeight={700} color="primary.main">${plan.dailyRate}/day · ${plan.totalCost} total</Typography>
+                  </Stack>
+                  <Typography variant="caption" color="text.secondary">{plan.description}</Typography>
+                </Box>
+              ))}
+            </Stack>
+          </Box>
+        )}
         {insuranceType === "OWN" && (
           <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2 }}>
             <Typography variant="body2" fontWeight={600} mb={1}>Upload Insurance Document</Typography>
@@ -395,11 +425,13 @@ const BookingPage: React.FC = () => {
                   if (!insurancePolicyUrl) { setError("Please upload your insurance document first."); return; }
                   insurancePayload.uploadedPolicyUrl = insurancePolicyUrl;
                 } else if (insuranceType === "PROVIDER") {
-                  insurancePayload = { type: "DECLINED" }; // Admin will follow up with plan details
+                  if (!selectedPlan) { setError("Please select a coverage plan."); return; }
+                  insurancePayload = { type: "PROVIDER", planId: selectedPlan.planId, provider: selectedPlan.provider };
                 }
                 await api.put(`/api/bookings/${bId}/insurance`, insurancePayload);
                 // Get booking total if estimate not available
-                let amount = estimate?.grandTotal || 0;
+                const insuranceCostAdd = insuranceType === "PROVIDER" && selectedPlan ? selectedPlan.totalCost : 0;
+                let amount = (estimate?.grandTotal || 0) + insuranceCostAdd;
                 if (!amount) {
                   const bRes = await api.get(`/api/bookings/${bId}`);
                   amount = bRes.data?.grandTotal || bRes.data?.totalPrice || 100;
@@ -428,7 +460,7 @@ const BookingPage: React.FC = () => {
     <Box sx={{ maxWidth: 600, mx: "auto", mt: 4, px: 2 }}>
       <Typography variant="h5" fontWeight={700} mb={1}>Complete Payment</Typography>
       <Typography color="text.secondary" mb={3}>
-        Total: <strong>${estimate ? estimate.grandTotal.toFixed(2) : "—"}</strong> (includes $${estimate?.depositAmount?.toFixed(2) || "100"} refundable deposit)
+        Total: <strong>${paymentTotal ? paymentTotal.toFixed(2) : estimate ? estimate.grandTotal.toFixed(2) : "—"}</strong> · Security Deposit: <strong>$100.00</strong> refundable
       </Typography>
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
       <Stack direction="row" spacing={1} mb={2}>
