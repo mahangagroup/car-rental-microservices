@@ -1,11 +1,14 @@
 FROM node:20-alpine AS frontend-build
-ARG VITE_API_BASE_URL
+ARG VITE_GOOGLE_CLIENT_ID
 ARG VITE_STRIPE_PUBLISHABLE_KEY
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ .
-RUN VITE_API_BASE_URL=${VITE_API_BASE_URL} npm run build
+RUN VITE_API_BASE_URL=/api \
+    VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID} \
+    VITE_STRIPE_PUBLISHABLE_KEY=${VITE_STRIPE_PUBLISHABLE_KEY} \
+    npm run build
 
 FROM maven:3.9.5-eclipse-temurin-17 AS build
 WORKDIR /app
