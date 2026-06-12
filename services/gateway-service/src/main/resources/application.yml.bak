@@ -1,0 +1,115 @@
+server:
+  port: ${PORT:8080}
+  address: 0.0.0.0
+
+spring:
+  cloud:
+    gateway:
+      routes:
+        - id: auth
+          uri: ${AUTH_SERVICE_URL:http://auth-service.railway.internal:80}
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - PreserveHostHeader
+
+        - id: vehicles
+          uri: ${VEHICLE_SERVICE_URL:http://vehicle-service.railway.internal:80}
+          predicates:
+            - Path=/api/vehicles/**
+          filters:
+            - PreserveHostHeader
+
+        - id: bookings
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/bookings/**
+          filters:
+            - PreserveHostHeader
+
+        - id: uploads
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/uploads/**
+          filters:
+            - PreserveHostHeader
+
+        - id: webhooks
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/webhooks/**
+          filters:
+            - PreserveHostHeader
+
+        - id: payments
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/payments/**
+          filters:
+            - PreserveHostHeader
+
+        - id: admin
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/admin/**
+          filters:
+            - PreserveHostHeader
+
+        - id: contracts
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/contracts/**
+          filters:
+            - PreserveHostHeader
+
+        - id: referrals
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/referrals/**
+          filters:
+            - PreserveHostHeader
+
+        - id: rental-settings
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/rental-settings/**
+          filters:
+            - PreserveHostHeader
+
+        - id: turo-earnings
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/turo-earnings/**
+          filters:
+            - PreserveHostHeader
+
+        - id: promo-codes
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/promo-codes/**
+          filters:
+            - PreserveHostHeader
+
+        - id: reviews
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/reviews/**
+          filters:
+            - PreserveHostHeader
+
+        - id: users
+          uri: ${USER_SERVICE_URL:http://user-service.railway.internal:80}
+          predicates:
+            - Path=/api/users/**
+          filters:
+            - PreserveHostHeader
+
+      default-filters:
+        - RemoveRequestHeader=Cookie
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+
+jwt:
+  secret: ${JWT_SECRET:your-super-secret-jwt-key-that-is-at-least-256-bits-long-change-this-in-production}
