@@ -7,11 +7,14 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+RUN rm -rf node_modules/.vite dist
 RUN VITE_API_BASE_URL=${VITE_API_BASE_URL} VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_CLIENT_ID} VITE_STRIPE_PUBLISHABLE_KEY=${VITE_STRIPE_PUBLISHABLE_KEY} npm run build \
     && echo "=== dist root ===" \
     && ls -la /app/dist/ \
     && echo "=== dist/assets ===" \
-    && ls -la /app/dist/assets/
+    && ls -la /app/dist/assets/ \
+    && echo "=== index.html script tag ===" \
+    && grep -o 'index-[A-Za-z0-9]*\.js' /app/dist/index.html
 
 RUN echo "=== index.html asset hash ===" && cat /app/dist/index.html | grep -o 'index-[a-zA-Z0-9]*\.js'
 
