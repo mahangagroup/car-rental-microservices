@@ -13,6 +13,8 @@ RUN VITE_API_BASE_URL=${VITE_API_BASE_URL} VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_C
     && echo "=== dist/assets ===" \
     && ls -la /app/dist/assets/
 
+RUN echo "=== index.html asset hash ===" && cat /app/dist/index.html | grep -o 'index-[a-zA-Z0-9]*\.js'
+
 FROM nginx:alpine
 # Remove the default nginx config to avoid conflicts
 RUN rm -f /etc/nginx/conf.d/default.conf
