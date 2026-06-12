@@ -19,7 +19,6 @@ import { loadStripe } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
 import { PaymentForm } from "../components/BookingDialog";
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || "");
-import api from "../api/client";
 
 const statusColor = (s: string): "success"|"warning"|"error"|"default" => {
   if (["CONFIRMED"].includes(s))  return "success";
