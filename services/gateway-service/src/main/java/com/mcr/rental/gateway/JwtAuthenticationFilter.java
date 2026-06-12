@@ -75,6 +75,7 @@ public class JwtAuthenticationFilter implements GlobalFilter {
 
             || path.startsWith("/api/promo-codes/validate")
             || path.startsWith("/api/reviews")
+            || path.startsWith("/api/contracts/sign/")
             || path.startsWith("/assets/")
             || path.equals("/")
             || path.equals("/index.html")
