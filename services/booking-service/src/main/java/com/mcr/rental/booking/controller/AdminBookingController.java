@@ -130,6 +130,28 @@ public class AdminBookingController {
         return id.substring(id.length() - 8).toUpperCase();
     }
 
+
+    /**
+     * GET /api/admin/bookings/{id}/contracts/debug
+     * Lists all contracts for a booking with tokens and statuses (for debugging signing link issues).
+     */
+    @GetMapping("/api/admin/bookings/{id}/contracts/debug")
+    public ResponseEntity<?> debugContracts(@PathVariable("id") String bookingId) {
+        List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+        List<Map<String, Object>> result = contracts.stream().map(c -> {
+            Map<String, Object> m = new java.util.HashMap<>();
+            m.put("contractId", c.getId());
+            m.put("status", c.getStatus());
+            m.put("signingToken", c.getSigningToken());
+            m.put("signingUrl", c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : null);
+            m.put("createdAt", c.getCreatedAt());
+            m.put("sentAt", c.getSentAt());
+            m.put("renterEmail", c.getRenterEmail());
+            return m;
+        }).collect(Collectors.toList());
+        return ResponseEntity.ok(result);
+    }
+
     // ── Manual booking ────────────────────────────────────────────────────────
 
     /**
