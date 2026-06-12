@@ -4,6 +4,9 @@ import com.mcr.rental.booking.model.Booking;
 import com.mcr.rental.booking.model.TripAudit;
 import com.mcr.rental.booking.repo.TripAuditRepository;
 import com.mcr.rental.booking.service.BookingEmailService;
+import com.mcr.rental.booking.client.UserClient;
+import com.mcr.rental.booking.client.VehicleClient;
+import com.mcr.rental.booking.client.VehicleDto;
 import com.mcr.rental.booking.model.RentalContract;
 import com.mcr.rental.booking.repo.BookingRepository;
 import com.mcr.rental.booking.repo.RentalContractRepository;
@@ -53,6 +56,8 @@ public class AdminBookingController {
     private final S3UploadService           s3;
     private final BookingEmailService       emailService;
     private final TripAuditRepository       tripAuditRepo;
+    private final UserClient                userClient;
+    private final VehicleClient             vehicleClient;
 
     @Value("${app.base-url:https://drivemcr.com}")
     private String baseUrl;
@@ -63,13 +68,61 @@ public class AdminBookingController {
             RentalContractService contractService,
             S3UploadService s3,
             BookingEmailService emailService,
-            TripAuditRepository tripAuditRepo) {
+            TripAuditRepository tripAuditRepo,
+            UserClient userClient,
+            VehicleClient vehicleClient) {
         this.bookingRepo     = bookingRepo;
         this.contractRepo    = contractRepo;
         this.contractService = contractService;
         this.s3              = s3;
         this.emailService    = emailService;
         this.tripAuditRepo   = tripAuditRepo;
+        this.userClient      = userClient;
+        this.vehicleClient   = vehicleClient;
+    }
+
+
+    /**
+     * POST /api/admin/bookings/{id}/send-ending-notification
+     * Admin manually sends the "trip ending soon" email with drop-off details.
+     */
+    @PostMapping("/api/admin/bookings/{id}/send-ending-notification")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
+    public ResponseEntity<?> sendEndingNotification(@PathVariable("id") String id,
+                                                      @RequestBody(required = false) Map<String, Object> body) {
+        Optional<Booking> opt = bookingRepo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String userEmail = userClient.getUserEmail(b.getUserId());
+            if (userEmail == null || userEmail.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
+
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null
+                ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                : "your vehicle";
+
+            String dropoffLocation = (body != null && body.containsKey("dropoffLocation"))
+                ? body.get("dropoffLocation").toString()
+                : "900 S Preston Rd Ste 50-331, Prosper, TX 75078";
+            String dropoffTime = (body != null && body.containsKey("dropoffTime"))
+                ? body.get("dropoffTime").toString()
+                : (b.getDropoffTime() != null ? b.getDropoffTime() : "End of day");
+
+            emailService.sendTripEndingSoon(
+                userEmail, b.getId(), vehicleName, b.getEndDate(),
+                dropoffLocation, dropoffTime
+            );
+
+            b.setTripEndingNotificationSent(true);
+            bookingRepo.save(b);
+
+            return ResponseEntity.ok(Map.of("status", "sent", "to", userEmail));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
     }
 
     // ── Manual booking ────────────────────────────────────────────────────────
