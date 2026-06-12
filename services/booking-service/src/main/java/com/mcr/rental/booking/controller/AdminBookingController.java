@@ -13,6 +13,7 @@ import com.mcr.rental.booking.repo.RentalContractRepository;
 import com.mcr.rental.booking.service.RentalContractService;
 import com.mcr.rental.booking.service.S3UploadService;
 import org.springframework.beans.factory.annotation.Value;
+import java.util.stream.Collectors;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -87,9 +88,12 @@ public class AdminBookingController {
      * Admin manually sends the "trip ending soon" email with drop-off details.
      */
     @PostMapping("/api/admin/bookings/{id}/send-ending-notification")
-    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
     public ResponseEntity<?> sendEndingNotification(@PathVariable("id") String id,
+                                                      @RequestHeader(value = "X-User-Role", required = false) String role,
                                                       @RequestBody(required = false) Map<String, Object> body) {
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
         Optional<Booking> opt = bookingRepo.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         Booking b = opt.get();
@@ -144,7 +148,6 @@ public class AdminBookingController {
             m.put("status", c.getStatus());
             m.put("signingToken", c.getSigningToken());
             m.put("signingUrl", c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : null);
-            m.put("createdAt", c.getCreatedAt());
             m.put("sentAt", c.getSentAt());
             m.put("renterEmail", c.getRenterEmail());
             return m;

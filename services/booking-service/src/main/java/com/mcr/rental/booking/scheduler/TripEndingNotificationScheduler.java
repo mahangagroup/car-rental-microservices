@@ -4,7 +4,7 @@ import com.mcr.rental.booking.client.UserClient;
 import com.mcr.rental.booking.client.VehicleClient;
 import com.mcr.rental.booking.client.VehicleDto;
 import com.mcr.rental.booking.model.Booking;
-import com.mcr.rental.booking.repository.BookingRepository;
+import com.mcr.rental.booking.repo.BookingRepository;
 import com.mcr.rental.booking.service.BookingEmailService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
