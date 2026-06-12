@@ -1,4 +1,4 @@
-# cache bust - v6
+# cache bust - v7
 FROM node:20-alpine AS build
 ARG VITE_API_BASE_URL
 ARG VITE_GOOGLE_CLIENT_ID
