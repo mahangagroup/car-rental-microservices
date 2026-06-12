@@ -160,6 +160,41 @@ public class BookingEmailService {
                 "Return expected: " + FMT.format(endDate)), null, null);
     }
 
+
+    // ── Trip Ending Soon (24hr reminder) ────────────────────────────────────
+    public void sendTripEndingSoon(String toEmail, String bookingId,
+                                    String vehicleName, Instant endDate,
+                                    String dropoffLocation, String dropoffTime) {
+        String shortId = shortId(bookingId);
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1976d2;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:32px;background:#f9f9f9;">
+                <h2 style="color:#f57c00;">⏰ Your Trip Ends Tomorrow</h2>
+                <p style="color:#555;">Just a friendly reminder — your rental period is ending soon. Please plan to return the vehicle on time to avoid late fees.</p>
+                <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
+                  <table style="width:100%%;border-collapse:collapse;">
+                    <tr><td style="padding:8px;color:#888;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Vehicle</td><td style="padding:8px;">%s</td></tr>
+                    <tr><td style="padding:8px;color:#888;">Return By</td><td style="padding:8px;font-weight:bold;color:#d32f2f;">%s</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Drop-off Location</td><td style="padding:8px;">%s</td></tr>
+                    <tr><td style="padding:8px;color:#888;">Drop-off Time</td><td style="padding:8px;">%s</td></tr>
+                  </table>
+                </div>
+                <p style="color:#555;">Need more time? You can extend your trip directly from your dashboard if the vehicle is available.</p>
+                <div style="text-align:center;margin:24px 0;">
+                  <a href="https://drivemcr.com/dashboard" style="background:#1976d2;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;">View My Booking</a>
+                </div>
+                <p style="color:#888;font-size:13px;">Questions? Contact us at support@drivemcr.com or (469) 215-5413.</p>
+              </div>
+              <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
+            </div>""".formatted(shortId, vehicleName, FMT.format(endDate),
+                dropoffLocation, dropoffTime);
+        sendEmail(toEmail, "⏰ Trip Ending Tomorrow — MCR Car Rental #" + shortId, html, null, null);
+    }
+
     // ── Trip Completed ─────────────────────────────────────────────────────
     public void sendTripCompleted(String toEmail, String bookingId, String vehicleName) {
         String shortId = shortId(bookingId);

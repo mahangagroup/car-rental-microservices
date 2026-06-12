@@ -38,6 +38,10 @@ public class Booking {
     private Double  extraMileRate;
 
     private boolean rideshareBooking;
+    private boolean tripEndingNotificationSent;
+
+    public boolean isTripEndingNotificationSent() { return tripEndingNotificationSent; }
+    public void setTripEndingNotificationSent(boolean v) { this.tripEndingNotificationSent = v; }
 
     private int     riskScore;
     private String  riskBucket;
