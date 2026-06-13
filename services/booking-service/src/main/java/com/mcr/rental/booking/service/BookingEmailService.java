@@ -631,6 +631,9 @@ public class BookingEmailService {
         Email to        = new Email(toEmail);
         Content content = new Content("text/html", htmlContent);
         Mail mail       = new Mail(from, subject, to, content);
+        if (supportEmail != null && !supportEmail.isBlank() && !supportEmail.equalsIgnoreCase(toEmail)) {
+            mail.addBcc(new Email(supportEmail));
+        }
 
         if (attachmentBase64 != null && attachmentFilename != null) {
             Attachments attachment = new Attachments();
