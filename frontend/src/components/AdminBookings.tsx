@@ -3,7 +3,8 @@ import {
   Box, Typography, Paper, Stack, Chip, Button, CircularProgress,
   Table, TableBody, TableCell, TableHead, TableRow, TableContainer,
   Alert, Dialog, DialogTitle, DialogContent, DialogActions,
-  Tooltip, IconButton, Avatar, TextField
+  Tooltip, IconButton, Avatar, TextField,
+  Select, MenuItem, FormControl, InputLabel
 } from "@mui/material";
 import CheckIcon     from "@mui/icons-material/Check";
 import CloseIcon     from "@mui/icons-material/Close";
@@ -77,6 +78,7 @@ const riskColor = (b: string): "success" | "warning" | "error" => {
 const AdminBookings: React.FC = () => {
   const navigate = useNavigate();
   const [bookings, setBookings]           = useState<Booking[]>([]);
+  const [statusFilter, setStatusFilter]   = useState<string>("active");
   const [users, setUsers]                 = useState<Record<string, UserInfo>>({});
   const [vehicles, setVehicles]           = useState<Record<string, VehicleInfo>>({});
   const [loading, setLoading]             = useState(true);
@@ -186,6 +188,12 @@ const AdminBookings: React.FC = () => {
     } finally { setActionLoading(null); }
   };
 
+  const INACTIVE_STATUSES = ["CANCELLED", "REJECTED"];
+
+  const filteredBookings = statusFilter === "all"
+    ? bookings
+    : bookings.filter(b => !INACTIVE_STATUSES.includes(b.status));
+
   // Stats
   const stats = {
     total:     bookings.length,
@@ -210,7 +218,19 @@ const AdminBookings: React.FC = () => {
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
         <Typography variant="h6" fontWeight={700}>All Bookings</Typography>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <FormControl size="small" sx={{ minWidth: 140 }}>
+            <InputLabel id="status-filter-label">Show</InputLabel>
+            <Select
+              labelId="status-filter-label"
+              label="Show"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as string)}
+            >
+              <MenuItem value="active">Active</MenuItem>
+              <MenuItem value="all">All</MenuItem>
+            </Select>
+          </FormControl>
           <Button size="small" variant="contained" color="primary"
             onClick={() => { setManualOpen(true); setManualError(null); setManualSuccess(null); }}
             sx={{ textTransform: "none", fontWeight: 600 }}>
@@ -241,7 +261,7 @@ const AdminBookings: React.FC = () => {
       <Paper sx={{ borderRadius: 3, overflow: "hidden" }}>
         {loading ? (
           <Box display="flex" justifyContent="center" p={4}><CircularProgress /></Box>
-        ) : bookings.length === 0 ? (
+        ) : filteredBookings.length === 0 ? (
           <Box p={4} textAlign="center">
             <Typography variant="body2" color="text.secondary">No bookings found.</Typography>
           </Box>
@@ -261,7 +281,7 @@ const AdminBookings: React.FC = () => {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {bookings
+                {filteredBookings
                   .sort((a, b) => new Date(b.startDate).getTime() - new Date(a.startDate).getTime())
                   .map(b => {
                   const user    = users[b.userId];
