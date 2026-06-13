@@ -658,6 +658,69 @@ public class BookingEmailService {
         }
     }
 
+    public void sendDepositRefundedWithReview(String toEmail, String customerName,
+                                               String bookingId, String vehicleName,
+                                               String vehicleId, double depositAmount) {
+        String shortId   = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String reviewUrl = "https://drivemcr.com/vehicles/" + vehicleId;
+        String googleUrl = "https://share.google/bjzQzS5yVprDHJA0U";
+
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#2e7d32;margin-top:0;">&#x2705; Security Deposit Released</h2>
+                <p>Hi %s,</p>
+                <p>Your security deposit of <strong>$%.2f</strong> for booking <strong>#%s</strong>
+                   (%s) has been released. Depending on your bank, funds typically appear
+                   within 5-7 business days.</p>
+                <p>Thank you for taking great care of the vehicle!</p>
+
+                <hr style="border:none;border-top:1px solid #eee;margin:24px 0;"/>
+
+                <h2 style="color:#1565C0;margin-top:0;">&#x2B50; How was your rental?</h2>
+                <p>We hope you had a great experience. Your feedback helps us improve and
+                   helps other customers make informed decisions.</p>
+
+                <table style="width:100%%;border-spacing:0 8px;">
+                  <tr>
+                    <td style="padding:4px;">
+                      <a href="%s"
+                         style="display:block;background:#1565C0;color:white;padding:14px 20px;
+                                text-decoration:none;border-radius:8px;font-weight:700;text-align:center;">
+                        &#x2B50; Review on MCR Car Rental
+                      </a>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td style="padding:4px;">
+                      <a href="%s"
+                         style="display:block;background:#EA4335;color:white;padding:14px 20px;
+                                text-decoration:none;border-radius:8px;font-weight:700;text-align:center;">
+                        &#x1F4CD; Review on Google
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+
+                <p style="color:#666;font-size:13px;margin-top:20px;">
+                  Both reviews take less than a minute and make a huge difference for our small business.
+                  Thank you for your support!
+                </p>
+                <p style="color:#666;font-size:13px;">
+                  Questions? Reply to this email or WhatsApp us at +1 (469) 215-5413.
+                </p>
+              </div>
+            </div>
+            """.formatted(customerName, depositAmount, shortId, vehicleName, reviewUrl, googleUrl);
+
+        sendEmail(toEmail,
+            "Your security deposit has been released ✅ — How was your rental?",
+            html, null, null);
+    }
+
     public void sendRawEmail(String toEmail, String subject, String htmlBody) {
         String recipient = (toEmail != null && !toEmail.isBlank()) ? toEmail : supportEmail;
         sendEmail(recipient, subject, htmlBody, null, null);

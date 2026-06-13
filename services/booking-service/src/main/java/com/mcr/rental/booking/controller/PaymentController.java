@@ -4,6 +4,15 @@ import com.stripe.Stripe;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Balance;
 import com.stripe.model.PaymentIntent;
+import java.util.Optional;
+import com.mcr.rental.booking.model.Booking;
+import com.mcr.rental.booking.repo.BookingRepository;
+import com.mcr.rental.booking.client.VehicleDto;
+import com.mcr.rental.booking.client.VehicleClient;
+import com.mcr.rental.booking.client.UserClient;
+import com.mcr.rental.booking.service.BookingEmailService;
+import com.stripe.param.PaymentIntentSearchParams;
+import com.stripe.model.PaymentIntentSearchResult;
 import com.stripe.model.Transfer;
 import com.stripe.model.BalanceTransaction;
 import com.stripe.model.BalanceTransactionCollection;
@@ -29,6 +38,18 @@ public class PaymentController {
 
     @Value("${stripe.connect-account-id:}")
     private String connectAccountId;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private BookingRepository bookingRepo;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private UserClient userClient;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private VehicleClient vehicleClient;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private BookingEmailService emailService;
 
     @PostConstruct
     public void init() {
@@ -216,4 +237,83 @@ public class PaymentController {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
         }
     }
+
+    /**
+     * POST /api/admin/bookings/{id}/refund-deposit
+     * Releases/cancels the security deposit hold for a booking.
+     * Since deposits use capture_method=manual, cancelling the PaymentIntent releases the hold.
+     */
+    @PostMapping("/deposit-refund/{id}")
+    public ResponseEntity<?> refundDeposit(@PathVariable("id") String id,
+                                            @RequestHeader(value = "X-User-Role", required = false) String role) {
+        String r = role != null ? role : "";
+        if (!r.equals("ADMIN") && !r.equals("DELEGATE_FINANCIAL"))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin or financial delegate required"));
+
+        try {
+            PaymentIntentSearchParams searchParams = PaymentIntentSearchParams.builder()
+                .setQuery("metadata[\'bookingId\']:\'" + id + "\' AND metadata[\'type\']:\'SECURITY_DEPOSIT\'")
+                .build();
+            PaymentIntentSearchResult results = PaymentIntent.search(searchParams);
+
+            if (results.getData().isEmpty())
+                return ResponseEntity.status(404).body(Map.of("error",
+                    "No deposit PaymentIntent found for this booking. It may have been released already."));
+
+            PaymentIntent depositIntent = results.getData().get(0);
+            String intentStatus = depositIntent.getStatus();
+            String action;
+
+            if ("requires_capture".equals(intentStatus)) {
+                depositIntent.cancel();
+                action = "released";
+            } else if ("succeeded".equals(intentStatus)) {
+                com.stripe.model.Refund.create(
+                    com.stripe.param.RefundCreateParams.builder()
+                        .setPaymentIntent(depositIntent.getId())
+                        .build()
+                );
+                action = "refunded";
+            } else {
+                return ResponseEntity.ok(Map.of(
+                    "status", "no_action",
+                    "intentStatus", intentStatus,
+                    "message", "Deposit intent status is " + intentStatus + " — no action taken"
+                ));
+            }
+
+            // Send deposit released + review request email
+            try {
+                Optional<Booking> bookingOpt = bookingRepo.findById(id);
+                if (bookingOpt.isPresent()) {
+                    Booking booking = bookingOpt.get();
+                    String userEmail   = userClient.getUserEmail(booking.getUserId());
+                    String userName    = userClient.getUserName(booking.getUserId());
+                    VehicleDto vehicle = vehicleClient.getVehicleById(booking.getVehicleId());
+                    String vehicleName = vehicle != null
+                        ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                        : "your vehicle";
+                    double depositAmt  = depositIntent.getAmount() / 100.0;
+                    if (userEmail != null && !userEmail.isBlank()) {
+                        emailService.sendDepositRefundedWithReview(
+                            userEmail, userName, id, vehicleName,
+                            booking.getVehicleId(), depositAmt);
+                    }
+                }
+            } catch (Exception emailEx) {
+                System.err.println("Deposit refund email failed: " + emailEx.getMessage());
+            }
+
+            return ResponseEntity.ok(Map.of(
+                "status", action,
+                "paymentIntentId", depositIntent.getId(),
+                "amount", depositIntent.getAmount() / 100.0,
+                "bookingId", id
+            ));
+
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
 }
