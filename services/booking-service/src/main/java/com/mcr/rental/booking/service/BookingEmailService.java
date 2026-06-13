@@ -566,7 +566,7 @@ public class BookingEmailService {
                                    String vehicleId) {
         String shortId    = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
         String reviewUrl  = "https://drivemcr.com/vehicles/" + vehicleId;
-        String googleUrl  = "https://g.page/r/drivemcr/review"; // update with real Google review link
+        String googleUrl  = "https://share.google/bjzQzS5yVprDHJA0U";
 
         String html = """
             <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">

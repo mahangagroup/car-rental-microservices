@@ -129,6 +129,42 @@ public class AdminBookingController {
         }
     }
 
+    /**
+     * POST /api/admin/bookings/{id}/send-review-request
+     * Admin manually sends a review-request email (MCR vehicle page + Google review link).
+     */
+    @PostMapping("/api/admin/bookings/{id}/send-review-request")
+    public ResponseEntity<?> sendReviewRequest(@PathVariable("id") String id,
+                                                 @RequestHeader(value = "X-User-Role", required = false) String role) {
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String userEmail = userClient.getUserEmail(b.getUserId());
+            if (userEmail == null || userEmail.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
+
+            String userName = userClient.getUserName(b.getUserId());
+
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null
+                ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                : "your vehicle";
+
+            emailService.sendReviewRequest(
+                userEmail, userName, b.getId(), vehicleName, b.getVehicleId()
+            );
+
+            return ResponseEntity.ok(Map.of("status", "sent", "to", userEmail));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     private String shortId(String id) {
         if (id == null || id.length() < 8) return id;
         return id.substring(id.length() - 8).toUpperCase();
