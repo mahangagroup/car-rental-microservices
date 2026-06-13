@@ -632,7 +632,7 @@ public class BookingEmailService {
         Content content = new Content("text/html", htmlContent);
         Mail mail       = new Mail(from, subject, to, content);
         if (supportEmail != null && !supportEmail.isBlank() && !supportEmail.equalsIgnoreCase(toEmail)) {
-            mail.addBcc(new Email(supportEmail));
+            mail.personalization.get(0).addBcc(new Email(supportEmail));
         }
 
         if (attachmentBase64 != null && attachmentFilename != null) {
