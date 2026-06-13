@@ -208,6 +208,13 @@ public class BookingController {
                 "conflictCount", conflicts.size()));
 
         long   days = Math.max(1, Duration.between(startDate, endDate).toDays());
+        if (days >= 30 && vehicle.getMonthlyRate() != null) {
+            rentalType = "MONTHLY";
+        } else if (days >= 7 && days < 30 && vehicle.getWeeklyRate() != null) {
+            rentalType = "WEEKLY";
+        } else if (days < 7) {
+            rentalType = "DAILY";
+        }
         double rate, basePrice;
         switch (rentalType) {
             case "WEEKLY"  -> { long w = Math.max(1, days/7);  rate = vehicle.getWeeklyRate()  != null ? vehicle.getWeeklyRate()  : vehicle.getDailyRate()*7;  basePrice = rate*w; }

@@ -164,6 +164,18 @@ const BookingPage: React.FC = () => {
       totalPrice: total, taxAmount: tax, grandTotal, depositAmount });
   };
 
+  useEffect(() => {
+    if (!start || !end || !vehicle) return;
+    const days = Math.max(1, end.diff(start, "day"));
+    if (days >= 30 && vehicle.monthlyRate && rentalType !== "MONTHLY") {
+      setRentalType("MONTHLY");
+    } else if (days >= 7 && days < 30 && vehicle.weeklyRate && rentalType !== "WEEKLY") {
+      setRentalType("WEEKLY");
+    } else if (days < 7 && rentalType !== "DAILY") {
+      setRentalType("DAILY");
+    }
+  }, [start, end, vehicle]);
+
   useEffect(() => { setEstimate(null); }, [start, end, rentalType, mileageOption, rideshare]);
   useEffect(() => { if (start && end) computeEstimate(); }, [start, end, rentalType, mileageOption, rideshare, vehicle]);
 
