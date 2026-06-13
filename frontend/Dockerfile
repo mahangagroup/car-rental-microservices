@@ -12,9 +12,7 @@ RUN VITE_API_BASE_URL=${VITE_API_BASE_URL} VITE_GOOGLE_CLIENT_ID=${VITE_GOOGLE_C
     && echo "=== dist root ===" \
     && ls -la /app/dist/ \
     && echo "=== dist/assets ===" \
-    && ls -la /app/dist/assets/ \
-
-
+    && ls -la /app/dist/assets/
 
 FROM nginx:alpine
 # Remove the default nginx config to avoid conflicts
