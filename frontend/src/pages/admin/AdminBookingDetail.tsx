@@ -37,6 +37,8 @@ const AdminBookingDetail: React.FC = () => {
   const [loading,   setLoading]   = useState(true);
   const [error,     setError]     = useState<string | null>(null);
   const [success,   setSuccess]   = useState<string | null>(null);
+  const [depositLoading, setDepositLoading] = useState(false);
+  const [depositDone,    setDepositDone]    = useState(false);
 
   // Contract form
   const [renterName,    setRenterName]    = useState("");
@@ -266,6 +268,29 @@ const AdminBookingDetail: React.FC = () => {
             <Typography variant="caption" color="text.secondary">
               Deposit: ${booking.depositAmount?.toFixed(2)}
             </Typography>
+            <Button
+              size="small"
+              variant="outlined"
+              color="success"
+              disabled={depositLoading || depositDone}
+              sx={{ mt: 1, textTransform: "none", fontSize: "0.75rem" }}
+              onClick={async () => {
+                if (!window.confirm(`Release $${booking.depositAmount?.toFixed(2)} deposit for this booking? Customer will receive an email confirmation.`)) return;
+                setDepositLoading(true);
+                setError(null);
+                try {
+                  const r = await api.post(`/api/payments/deposit-refund/${booking.id}`);
+                  setDepositDone(true);
+                  setSuccess(`Deposit ${r.data.status} successfully. Customer email sent.`);
+                } catch (e: any) {
+                  setError(e?.response?.data?.error || "Failed to release deposit.");
+                } finally {
+                  setDepositLoading(false);
+                }
+              }}
+            >
+              {depositLoading ? "Releasing..." : depositDone ? "✅ Deposit Released" : "Release Deposit"}
+            </Button>
           </Grid>
         </Grid>
       </Paper>
