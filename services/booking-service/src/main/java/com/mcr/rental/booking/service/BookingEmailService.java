@@ -584,7 +584,7 @@ public class BookingEmailService {
                 <div style="margin:24px 0;">
                   <p style="font-weight:700;margin-bottom:12px;">Please take 1 minute to leave a review:</p>
 
-                  <table style="width:100%;border-spacing:0 8px;">
+                  <table style="width:100%%;border-spacing:0 8px;">
                     <tr>
                       <td style="padding:4px;">
                         <a href="%s"
