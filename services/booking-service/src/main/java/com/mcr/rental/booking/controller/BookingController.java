@@ -482,6 +482,24 @@ public class BookingController {
             "totalCost", totalCost
         ));
     }
+    /**
+     * PATCH /api/bookings/{id}/deposit-intent
+     * Saves the Stripe PaymentIntent ID for the deposit payment on the booking.
+     */
+    @PatchMapping("/{id}/deposit-intent")
+    public ResponseEntity<?> saveDepositIntent(@PathVariable("id") String id,
+                                                @RequestBody Map<String, Object> body) {
+        Optional<Booking> opt = repo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+        String intentId = body.getOrDefault("depositPaymentIntentId", "").toString();
+        if (!intentId.isBlank()) {
+            b.setDepositPaymentIntentId(intentId);
+            repo.save(b);
+        }
+        return ResponseEntity.ok(Map.of("status", "saved"));
+    }
+
     // POST /api/bookings/{id}/extend — extends trip + sends updated contract
     // -----------------------------------------------------------------------
     @PostMapping("/{id}/extend")

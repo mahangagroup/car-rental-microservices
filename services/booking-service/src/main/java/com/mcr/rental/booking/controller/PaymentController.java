@@ -251,16 +251,27 @@ public class PaymentController {
             return ResponseEntity.status(403).body(Map.of("error", "Admin or financial delegate required"));
 
         try {
-            PaymentIntentSearchParams searchParams = PaymentIntentSearchParams.builder()
-                .setQuery("metadata[\'bookingId\']:\'" + id + "\' AND metadata[\'type\']:\'SECURITY_DEPOSIT\'")
-                .build();
-            PaymentIntentSearchResult results = PaymentIntent.search(searchParams);
+            // First try stored depositPaymentIntentId on booking
+            Optional<Booking> bookingOpt2 = bookingRepo.findById(id);
+            if (bookingOpt2.isEmpty())
+                return ResponseEntity.notFound().build();
 
-            if (results.getData().isEmpty())
-                return ResponseEntity.status(404).body(Map.of("error",
-                    "No deposit PaymentIntent found for this booking. It may have been released already."));
+            String storedIntentId = bookingOpt2.get().getDepositPaymentIntentId();
 
-            PaymentIntent depositIntent = results.getData().get(0);
+            PaymentIntent depositIntent;
+            if (storedIntentId != null && !storedIntentId.isBlank()) {
+                depositIntent = PaymentIntent.retrieve(storedIntentId);
+            } else {
+                // Fallback: search Stripe by metadata
+                PaymentIntentSearchParams searchParams = PaymentIntentSearchParams.builder()
+                    .setQuery("metadata[\'bookingId\']:\'" + id + "\' AND metadata[\'type\']:\'SECURITY_DEPOSIT\'")
+                    .build();
+                PaymentIntentSearchResult results = PaymentIntent.search(searchParams);
+                if (results.getData().isEmpty())
+                    return ResponseEntity.status(404).body(Map.of("error",
+                        "No deposit PaymentIntent found for this booking. Deposit may not have been collected via card."));
+                depositIntent = results.getData().get(0);
+            }
             String intentStatus = depositIntent.getStatus();
             String action;
 

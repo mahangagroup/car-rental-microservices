@@ -92,7 +92,7 @@ type InsurancePlan = {
 
 export const PaymentForm: React.FC<{
   depositAmount: number;
-  onSuccess: () => void;
+  onSuccess: (paymentIntentId: string) => void;
   onError: (msg: string) => void;
   onBack: () => void;
 }> = ({ depositAmount, onSuccess, onError, onBack }) => {
@@ -111,7 +111,7 @@ export const PaymentForm: React.FC<{
     if (result.error) {
       onError(result.error.message || "Payment failed.");
     } else if (result.paymentIntent?.status === "succeeded") {
-      onSuccess();
+      onSuccess(result.paymentIntent.id);
     }
     setPaying(false);
   };
@@ -1085,7 +1085,14 @@ const BookingDialog: React.FC<Props> = ({
               {payMethod === "CARD" && clientSecret && (
                 <Elements stripe={stripePromise} options={{ clientSecret }}>
                   <PaymentForm depositAmount={depositAmount}
-                    onSuccess={() => {
+                    onSuccess={async (paymentIntentId: string) => {
+                      if (bookingId && paymentIntentId) {
+                        try {
+                          await api.patch(`/api/bookings/${bookingId}/deposit-intent`, {
+                            depositPaymentIntentId: paymentIntentId
+                          });
+                        } catch (e) { console.warn("Failed to save deposit intent ID", e); }
+                      }
                       const confirmedStep = dlValid ? 3 : 4;
                       setStep(confirmedStep);
                       if (bookingId) onBooked?.(bookingId);

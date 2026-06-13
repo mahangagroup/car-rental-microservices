@@ -38,6 +38,7 @@ public class Booking {
     private Double  extraMileRate;
 
     private boolean rideshareBooking;
+    private String  depositPaymentIntentId;
     private boolean tripEndingNotificationSent;
 
     public boolean isTripEndingNotificationSent() { return tripEndingNotificationSent; }
@@ -127,6 +128,8 @@ public class Booking {
     public void setExtraMileRate(Double extraMileRate) { this.extraMileRate = extraMileRate; }
 
     public boolean isRideshareBooking() { return rideshareBooking; }
+    public String  getDepositPaymentIntentId() { return depositPaymentIntentId; }
+    public void    setDepositPaymentIntentId(String v) { this.depositPaymentIntentId = v; }
     public void setRideshareBooking(boolean rideshareBooking) { this.rideshareBooking = rideshareBooking; }
 
     public int getRiskScore() { return riskScore; }
