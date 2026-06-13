@@ -138,19 +138,36 @@ public class VehicleAdminController {
             return ResponseEntity.notFound().build();
         }
 
-        double newRate;
-        try {
-            newRate = Double.parseDouble(body.get("newDailyRate").toString());
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("error", "newDailyRate must be a number"));
+        double newRate = 0;
+        Double newWeeklyRate = null;
+        Double newMonthlyRate = null;
+        if (body.containsKey("newDailyRate") && !body.get("newDailyRate").toString().isBlank()) {
+            try { newRate = Double.parseDouble(body.get("newDailyRate").toString()); }
+            catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "newDailyRate must be a number")); }
         }
+        if (body.containsKey("newWeeklyRate") && !body.get("newWeeklyRate").toString().isBlank()) {
+            try { newWeeklyRate = Double.parseDouble(body.get("newWeeklyRate").toString()); }
+            catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "newWeeklyRate must be a number")); }
+        }
+        if (body.containsKey("newMonthlyRate") && !body.get("newMonthlyRate").toString().isBlank()) {
+            try { newMonthlyRate = Double.parseDouble(body.get("newMonthlyRate").toString()); }
+            catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "newMonthlyRate must be a number")); }
+        }
+        if (newRate == 0 && newWeeklyRate == null && newMonthlyRate == null)
+            return ResponseEntity.badRequest().body(Map.of("error", "At least one rate is required"));
 
         boolean permanent = Boolean.parseBoolean(body.getOrDefault("permanent", "false").toString());
         String  note      = body.getOrDefault("note", "").toString();
 
+        final double finalNewRate = newRate;
+        final Double finalWeeklyRate = newWeeklyRate;
+        final Double finalMonthlyRate = newMonthlyRate;
+
         VehiclePriceOverride override = new VehiclePriceOverride();
         override.setVehicleId(id);
-        override.setNewDailyRate(newRate);
+        override.setNewDailyRate(finalNewRate);
+        override.setNewWeeklyRate(finalWeeklyRate);
+        override.setNewMonthlyRate(finalMonthlyRate);
         override.setPermanent(permanent);
         override.setNote(note);
         override.setCreatedBy(adminId);
@@ -158,7 +175,9 @@ public class VehicleAdminController {
 
         if (permanent) {
             vehicleRepo.findById(id).ifPresent(v -> {
-                v.setDailyRate(java.math.BigDecimal.valueOf(newRate));
+                if (finalNewRate > 0) v.setDailyRate(java.math.BigDecimal.valueOf(finalNewRate));
+                if (finalWeeklyRate != null) v.setWeeklyRate(java.math.BigDecimal.valueOf(finalWeeklyRate));
+                if (finalMonthlyRate != null) v.setMonthlyRate(java.math.BigDecimal.valueOf(finalMonthlyRate));
                 vehicleRepo.save(v);
             });
             priceRepo.findByVehicleIdAndPermanentTrue(id).ifPresent(priceRepo::delete);

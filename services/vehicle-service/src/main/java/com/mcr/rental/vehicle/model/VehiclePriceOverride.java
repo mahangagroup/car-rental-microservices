@@ -13,6 +13,8 @@ public class VehiclePriceOverride {
 
     private String vehicleId;
     private double newDailyRate;
+    private Double newWeeklyRate;
+    private Double newMonthlyRate;
     private boolean permanent;    // true = permanent price change, false = date range only
     private Instant startDate;    // null if permanent
     private Instant endDate;      // null if permanent
@@ -29,6 +31,10 @@ public class VehiclePriceOverride {
 
     public double getNewDailyRate() { return newDailyRate; }
     public void setNewDailyRate(double newDailyRate) { this.newDailyRate = newDailyRate; }
+    public Double getNewWeeklyRate() { return newWeeklyRate; }
+    public void setNewWeeklyRate(Double newWeeklyRate) { this.newWeeklyRate = newWeeklyRate; }
+    public Double getNewMonthlyRate() { return newMonthlyRate; }
+    public void setNewMonthlyRate(Double newMonthlyRate) { this.newMonthlyRate = newMonthlyRate; }
 
     public boolean isPermanent() { return permanent; }
     public void setPermanent(boolean permanent) { this.permanent = permanent; }
