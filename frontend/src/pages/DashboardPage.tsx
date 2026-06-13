@@ -227,6 +227,22 @@ const DashboardPage: React.FC = () => {
               </LocalizationProvider>
               <Stack direction="row" spacing={1}>
                 <Button variant="outlined" onClick={() => setExtendBooking(null)} sx={{ textTransform: "none" }}>Cancel</Button>
+                <Button fullWidth variant="contained" color="secondary" disabled={extendLoading}
+                  onClick={async () => {
+                    setExtendLoading(true); setExtendError(null);
+                    try {
+                      const r = await api.post(`/api/bookings/${extendBooking.id}/extend-preview`, {
+                        weeklyExtension: true
+                      });
+                      setExtendPreview(r.data);
+                      setNewEndDate(dayjs(r.data.newEndDate));
+                    } catch (e: any) {
+                      setExtendError(e?.response?.data?.error || "Dates not available.");
+                    } finally { setExtendLoading(false); }
+                  }}
+                  sx={{ textTransform: "none", fontWeight: 700 }}>
+                  {extendLoading ? "Checking..." : "Extend by 1 Week"}
+                </Button>
                 <Button fullWidth variant="contained" disabled={!newEndDate || extendLoading}
                   onClick={async () => {
                     setExtendLoading(true); setExtendError(null);
@@ -240,7 +256,7 @@ const DashboardPage: React.FC = () => {
                     } finally { setExtendLoading(false); }
                   }}
                   sx={{ textTransform: "none", fontWeight: 700 }}>
-                  {extendLoading ? "Checking..." : "Check Availability & Price"}
+                  {extendLoading ? "Checking..." : "Custom Date"}
                 </Button>
               </Stack>
             </Stack>
@@ -278,7 +294,8 @@ const DashboardPage: React.FC = () => {
                 onSuccess={async () => {
                   try {
                     await api.post(`/api/bookings/${extendBooking.id}/extend-customer`, {
-                      newEndDate: newEndDate.toISOString()
+                      newEndDate: newEndDate.toISOString(),
+                      weeklyExtension: !!extendPreview?.weeklyExtension
                     });
                     setExtendSuccess(true);
                     setExtendBooking(null);

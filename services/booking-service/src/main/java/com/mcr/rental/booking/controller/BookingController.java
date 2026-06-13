@@ -362,13 +362,18 @@ public class BookingController {
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         Booking b = opt.get();
 
-        String newEndStr = body.getOrDefault("newEndDate", "").toString();
-        if (newEndStr.isBlank())
-            return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
+        boolean weeklyExtension = Boolean.parseBoolean(body.getOrDefault("weeklyExtension", "false").toString());
 
         Instant newEndDate;
-        try { newEndDate = Instant.parse(newEndStr); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format")); }
+        if (weeklyExtension) {
+            newEndDate = b.getEndDate().plus(7, java.time.temporal.ChronoUnit.DAYS);
+        } else {
+            String newEndStr = body.getOrDefault("newEndDate", "").toString();
+            if (newEndStr.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
+            try { newEndDate = Instant.parse(newEndStr); }
+            catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format")); }
+        }
 
         if (!newEndDate.isAfter(b.getEndDate()))
             return ResponseEntity.badRequest().body(Map.of("error", "New end date must be after current end date"));
@@ -395,7 +400,15 @@ public class BookingController {
         }
 
         int additionalDays = (int) java.time.Duration.between(currentEnd, newEndDate).toDays();
-        double extensionCost = additionalDays * b.getDailyRate();
+        double extensionCost;
+        if (weeklyExtension) {
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            extensionCost = (vehicle != null && vehicle.getWeeklyRate() != null)
+                ? vehicle.getWeeklyRate()
+                : additionalDays * b.getDailyRate();
+        } else {
+            extensionCost = additionalDays * b.getDailyRate();
+        }
         double taxAmount     = Math.round(extensionCost * (TAX_RATE / 100.0) * 100.0) / 100.0;
         double totalCost     = Math.round((extensionCost + taxAmount) * 100.0) / 100.0;
 
@@ -406,7 +419,8 @@ public class BookingController {
             "extensionCost",   extensionCost,
             "taxAmount",       taxAmount,
             "totalCost",       totalCost,
-            "newEndDate",      newEndDate.toString()
+            "newEndDate",      newEndDate.toString(),
+            "weeklyExtension", weeklyExtension
         ));
     }
 
@@ -422,20 +436,33 @@ public class BookingController {
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         Booking b = opt.get();
 
-        String newEndStr = body.getOrDefault("newEndDate", "").toString();
+        boolean weeklyExtension = Boolean.parseBoolean(body.getOrDefault("weeklyExtension", "false").toString());
         String paymentIntentId = body.getOrDefault("paymentIntentId", "").toString();
-        if (newEndStr.isBlank())
-            return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
 
         Instant newEndDate;
-        try { newEndDate = Instant.parse(newEndStr); }
-        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format")); }
+        if (weeklyExtension) {
+            newEndDate = b.getEndDate().plus(7, java.time.temporal.ChronoUnit.DAYS);
+        } else {
+            String newEndStr = body.getOrDefault("newEndDate", "").toString();
+            if (newEndStr.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
+            try { newEndDate = Instant.parse(newEndStr); }
+            catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format")); }
+        }
         if (!newEndDate.isAfter(b.getEndDate()))
             return ResponseEntity.badRequest().body(Map.of("error", "New end date must be after current end date"));
 
         Instant currentEnd = b.getEndDate();
         int additionalDays = (int) java.time.Duration.between(currentEnd, newEndDate).toDays();
-        double extensionCost = additionalDays * b.getDailyRate();
+        double extensionCost;
+        if (weeklyExtension) {
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            extensionCost = (vehicle != null && vehicle.getWeeklyRate() != null)
+                ? vehicle.getWeeklyRate()
+                : additionalDays * b.getDailyRate();
+        } else {
+            extensionCost = additionalDays * b.getDailyRate();
+        }
         double taxAmount     = Math.round(extensionCost * (TAX_RATE / 100.0) * 100.0) / 100.0;
         double totalCost     = Math.round((extensionCost + taxAmount) * 100.0) / 100.0;
 
