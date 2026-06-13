@@ -104,11 +104,6 @@ spring:
           filters:
             - PreserveHostHeader
 
-        - id: frontend
-          uri: ${FRONTEND_SERVICE_URL:http://frontend.railway.internal:80}
-          predicates:
-            - Path=/**
-
       default-filters:
         - RemoveRequestHeader=Cookie
 
