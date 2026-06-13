@@ -9,6 +9,7 @@ import CameraAltIcon from "@mui/icons-material/CameraAlt";
 import VerifiedUserIcon from "@mui/icons-material/VerifiedUser";
 import ChatIcon from "@mui/icons-material/Chat";
 import VisibilityIcon from "@mui/icons-material/Visibility";
+import StarIcon from "@mui/icons-material/Star";
 import api from "../api/client";
 import dayjs from "dayjs";
 
@@ -40,8 +41,25 @@ const AdminTripAudit: React.FC = () => {
   const [uploading, setUploading]     = useState(false);
   const [success, setSuccess]         = useState<string | null>(null);
   const [error, setError]             = useState<string | null>(null);
+  const [reviewSending, setReviewSending] = useState<string | null>(null);
+  const [reviewSent, setReviewSent]       = useState<Record<string, boolean>>({});
 
   useEffect(() => { fetchBookings(); }, []);
+
+  const requestReview = async (bookingId: string) => {
+    setReviewSending(bookingId);
+    setError(null);
+    setSuccess(null);
+    try {
+      await api.post(`/api/admin/bookings/${bookingId}/send-review-request`);
+      setReviewSent(prev => ({ ...prev, [bookingId]: true }));
+      setSuccess("Review request email sent.");
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed to send review request.");
+    } finally {
+      setReviewSending(null);
+    }
+  };
 
   const fetchBookings = async () => {
     setLoading(true);
@@ -189,6 +207,13 @@ const AdminTripAudit: React.FC = () => {
                             startIcon={<VisibilityIcon />}
                             sx={{ textTransform: "none", fontSize: "0.7rem" }}>
                             View
+                          </Button>
+                          <Button size="small" variant="outlined" color="warning"
+                            startIcon={reviewSending === b.id ? <CircularProgress size={12} /> : <StarIcon />}
+                            disabled={reviewSending === b.id}
+                            onClick={() => requestReview(b.id)}
+                            sx={{ textTransform: "none", fontSize: "0.7rem" }}>
+                            {reviewSent[b.id] ? "Sent" : "Request Review"}
                           </Button>
                         </Stack>
                       </TableCell>
