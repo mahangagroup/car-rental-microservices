@@ -10,6 +10,9 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.mcr.rental.vehicle.repo.VehiclePriceOverrideRepository;
+import com.mcr.rental.vehicle.model.VehiclePriceOverride;
+import java.time.Instant;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
@@ -80,8 +83,19 @@ public class VehicleController {
     // ── GET /api/vehicles — public list ───────────────────────────────────
     @GetMapping
     public List<VehicleDto> list() {
+        Instant now = Instant.now();
         return repo.findAll().stream()
-            .map(v -> toDto(v, true))
+            .map(v -> {
+                priceRepo.findActiveOverride(v.getId(), now).ifPresent(o -> {
+                    if (o.getNewDailyRate() > 0)
+                        v.setDailyRate(java.math.BigDecimal.valueOf(o.getNewDailyRate()));
+                    if (o.getNewWeeklyRate() != null)
+                        v.setWeeklyRate(java.math.BigDecimal.valueOf(o.getNewWeeklyRate()));
+                    if (o.getNewMonthlyRate() != null)
+                        v.setMonthlyRate(java.math.BigDecimal.valueOf(o.getNewMonthlyRate()));
+                });
+                return toDto(v, true);
+            })
             .collect(Collectors.toList());
     }
 
@@ -89,7 +103,18 @@ public class VehicleController {
     @GetMapping("/{id}")
     public ResponseEntity<VehicleDto> get(@PathVariable("id") String id) {
         return repo.findById(id)
-            .map(v -> ResponseEntity.ok(toDto(v, true)))
+            .map(v -> {
+                // Apply active temporary price override if exists
+                priceRepo.findActiveOverride(id, Instant.now()).ifPresent(o -> {
+                    if (o.getNewDailyRate() > 0)
+                        v.setDailyRate(java.math.BigDecimal.valueOf(o.getNewDailyRate()));
+                    if (o.getNewWeeklyRate() != null)
+                        v.setWeeklyRate(java.math.BigDecimal.valueOf(o.getNewWeeklyRate()));
+                    if (o.getNewMonthlyRate() != null)
+                        v.setMonthlyRate(java.math.BigDecimal.valueOf(o.getNewMonthlyRate()));
+                });
+                return ResponseEntity.ok(toDto(v, true));
+            })
             .orElse(ResponseEntity.notFound().build());
     }
 
