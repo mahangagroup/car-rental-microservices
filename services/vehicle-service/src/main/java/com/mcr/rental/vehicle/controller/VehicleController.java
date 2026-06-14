@@ -27,15 +27,18 @@ import java.util.stream.Collectors;
 public class VehicleController {
 
     private final VehicleRepository         repo;
+    private final VehiclePriceOverrideRepository priceRepo;
     private final ReviewClient              reviewClient;
     private final ObjectMapper              objectMapper;
     private final S3ImageService            s3ImageService;
 
     public VehicleController(VehicleRepository repo,
+                              VehiclePriceOverrideRepository priceRepo,
                               ReviewClient reviewClient,
                               ObjectMapper objectMapper,
                               S3ImageService s3ImageService) {
         this.repo           = repo;
+        this.priceRepo      = priceRepo;
         this.reviewClient   = reviewClient;
         this.objectMapper   = objectMapper;
         this.s3ImageService = s3ImageService;
