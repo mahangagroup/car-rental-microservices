@@ -62,6 +62,8 @@ const AdminVehicleManagement: React.FC = () => {
   // Price dialog
   const [priceOpen, setPriceOpen]           = useState(false);
   const [newRate, setNewRate]               = useState<number | "">("");
+  const [newWeeklyRate, setNewWeeklyRate]   = useState<number | "">("");
+  const [newMonthlyRate, setNewMonthlyRate] = useState<number | "">("");
   const [permanent, setPermanent]           = useState(false);
   const [priceStart, setPriceStart]         = useState<Dayjs | null>(null);
   const [priceEnd, setPriceEnd]             = useState<Dayjs | null>(null);
