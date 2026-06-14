@@ -483,6 +483,24 @@ public class BookingController {
         ));
     }
     /**
+     * PATCH /api/bookings/{id}/stripe-customer
+     * Saves Stripe customer and payment method IDs for future off-session charges.
+     */
+    @PatchMapping("/{id}/stripe-customer")
+    public ResponseEntity<?> saveStripeCustomer(@PathVariable("id") String id,
+                                                 @RequestBody Map<String, Object> body) {
+        Optional<Booking> opt = repo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+        String customerId = body.getOrDefault("stripeCustomerId", "").toString();
+        String methodId   = body.getOrDefault("stripePaymentMethodId", "").toString();
+        if (!customerId.isBlank()) b.setStripeCustomerId(customerId);
+        if (!methodId.isBlank())   b.setStripePaymentMethodId(methodId);
+        repo.save(b);
+        return ResponseEntity.ok(Map.of("status", "saved"));
+    }
+
+    /**
      * PATCH /api/bookings/{id}/deposit-intent
      * Saves the Stripe PaymentIntent ID for the deposit payment on the booking.
      */

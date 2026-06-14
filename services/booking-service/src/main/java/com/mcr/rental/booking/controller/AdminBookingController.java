@@ -1,5 +1,14 @@
 package com.mcr.rental.booking.controller; // v2
 
+import com.mcr.rental.booking.model.AdditionalCharge;
+import com.mcr.rental.booking.repo.AdditionalChargeRepository;
+import com.stripe.model.PaymentLink;
+import com.stripe.model.Price;
+import com.stripe.model.Product;
+import com.stripe.param.PaymentLinkCreateParams;
+import com.stripe.param.PriceCreateParams;
+import com.stripe.param.ProductCreateParams;
+import com.stripe.Stripe;
 import com.mcr.rental.booking.model.Booking;
 import com.mcr.rental.booking.model.TripAudit;
 import com.mcr.rental.booking.repo.TripAuditRepository;
@@ -690,4 +699,155 @@ public class AdminBookingController {
     private boolean isAdmin(String role) {
         return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
     }
+
+    /**
+     * POST /api/admin/bookings/{id}/additional-charges
+     * Creates an additional charge for a booking.
+     * Auto-charges card on file if available, otherwise generates a Stripe Payment Link.
+     */
+    @PostMapping("/api/admin/bookings/{id}/additional-charges")
+    public ResponseEntity<?> addAdditionalCharge(
+            @PathVariable("id") String id,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestHeader(value = "X-User-Id",   required = false) String adminId,
+            @RequestBody Map<String, Object> body) {
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        String chargeType   = body.getOrDefault("chargeType", "OTHER").toString();
+        String description  = body.getOrDefault("description", "").toString();
+        double amount;
+        try {
+            amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid amount"));
+        }
+        if (amount <= 0)
+            return ResponseEntity.badRequest().body(Map.of("error", "Amount must be greater than 0"));
+
+        String notes = body.getOrDefault("notes", "").toString();
+
+        try {
+            com.stripe.Stripe.apiKey = stripeSecretKey;
+
+            AdditionalCharge charge = new AdditionalCharge();
+            charge.setBookingId(id);
+            charge.setVehicleId(b.getVehicleId());
+            charge.setUserId(b.getUserId());
+            charge.setChargeType(chargeType);
+            charge.setDescription(description);
+            charge.setAmount(amount);
+            charge.setNotes(notes);
+            charge.setCreatedBy(adminId);
+            charge.setCreatedAt(java.time.Instant.now());
+
+            String userEmail   = userClient.getUserEmail(b.getUserId());
+            String userName    = userClient.getUserName(b.getUserId());
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null
+                ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                : "your vehicle";
+
+            // Check for card on file (stripePaymentMethodId on booking)
+            String paymentMethodId = b.getStripePaymentMethodId();
+            String customerId      = b.getStripeCustomerId();
+
+            if (paymentMethodId != null && !paymentMethodId.isBlank()
+                    && customerId != null && !customerId.isBlank()) {
+                // Auto-charge card on file
+                com.stripe.param.PaymentIntentCreateParams params =
+                    com.stripe.param.PaymentIntentCreateParams.builder()
+                        .setAmount((long)(amount * 100))
+                        .setCurrency("usd")
+                        .setCustomer(customerId)
+                        .setPaymentMethod(paymentMethodId)
+                        .setConfirm(true)
+                        .setOffSession(true)
+                        .putMetadata("bookingId", id)
+                        .putMetadata("chargeType", chargeType)
+                        .build();
+
+                com.stripe.model.PaymentIntent intent =
+                    com.stripe.model.PaymentIntent.create(params);
+                charge.setStatus("AUTO_CHARGED");
+                charge.setPaymentIntentId(intent.getId());
+                charge.setPaidAt(java.time.Instant.now());
+                additionalChargeRepo.save(charge);
+
+                if (userEmail != null)
+                    emailService.sendAdditionalCharge(
+                        userEmail, userName, id, vehicleName,
+                        chargeType, description, amount, null);
+
+                return ResponseEntity.ok(Map.of(
+                    "status", "auto_charged",
+                    "paymentIntentId", intent.getId(),
+                    "amount", amount
+                ));
+            } else {
+                // Generate Stripe Payment Link
+                Product product = Product.create(
+                    ProductCreateParams.builder()
+                        .setName("MCR Rental Charge — " + chargeType.replace("_", " ") +
+                                 " (Booking #" + id.substring(Math.max(0, id.length()-8)).toUpperCase() + ")")
+                        .build()
+                );
+                Price price = Price.create(
+                    PriceCreateParams.builder()
+                        .setProduct(product.getId())
+                        .setUnitAmount((long)(amount * 100))
+                        .setCurrency("usd")
+                        .build()
+                );
+                PaymentLink link = PaymentLink.create(
+                    PaymentLinkCreateParams.builder()
+                        .addLineItem(
+                            PaymentLinkCreateParams.LineItem.builder()
+                                .setPrice(price.getId())
+                                .setQuantity(1L)
+                                .build()
+                        )
+                        .putMetadata("bookingId", id)
+                        .putMetadata("chargeType", chargeType)
+                        .build()
+                );
+
+                charge.setStatus("PENDING");
+                charge.setPaymentLinkUrl(link.getUrl());
+                charge.setPaymentLinkId(link.getId());
+                additionalChargeRepo.save(charge);
+
+                if (userEmail != null)
+                    emailService.sendAdditionalCharge(
+                        userEmail, userName, id, vehicleName,
+                        chargeType, description, amount, link.getUrl());
+
+                return ResponseEntity.ok(Map.of(
+                    "status", "payment_link_sent",
+                    "paymentLinkUrl", link.getUrl(),
+                    "amount", amount
+                ));
+            }
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /**
+     * GET /api/admin/bookings/{id}/additional-charges
+     * Lists all additional charges for a booking.
+     */
+    @GetMapping("/api/admin/bookings/{id}/additional-charges")
+    public ResponseEntity<?> getAdditionalCharges(
+            @PathVariable("id") String id,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+        return ResponseEntity.ok(additionalChargeRepo.findByBookingId(id));
+    }
+
 }

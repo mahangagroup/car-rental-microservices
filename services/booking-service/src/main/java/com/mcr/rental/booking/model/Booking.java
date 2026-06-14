@@ -39,6 +39,8 @@ public class Booking {
 
     private boolean rideshareBooking;
     private String  depositPaymentIntentId;
+    private String  stripeCustomerId;
+    private String  stripePaymentMethodId;
     private boolean tripEndingNotificationSent;
 
     public boolean isTripEndingNotificationSent() { return tripEndingNotificationSent; }
@@ -129,6 +131,10 @@ public class Booking {
 
     public boolean isRideshareBooking() { return rideshareBooking; }
     public String  getDepositPaymentIntentId() { return depositPaymentIntentId; }
+    public String  getStripeCustomerId() { return stripeCustomerId; }
+    public void    setStripeCustomerId(String v) { this.stripeCustomerId = v; }
+    public String  getStripePaymentMethodId() { return stripePaymentMethodId; }
+    public void    setStripePaymentMethodId(String v) { this.stripePaymentMethodId = v; }
     public void    setDepositPaymentIntentId(String v) { this.depositPaymentIntentId = v; }
     public void setRideshareBooking(boolean rideshareBooking) { this.rideshareBooking = rideshareBooking; }
 

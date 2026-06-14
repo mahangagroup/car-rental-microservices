@@ -721,6 +721,57 @@ public class BookingEmailService {
             html, null, null);
     }
 
+    public void sendAdditionalCharge(String toEmail, String customerName,
+                                      String bookingId, String vehicleName,
+                                      String chargeType, String description,
+                                      double amount, String paymentLinkUrl) {
+        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        boolean hasLink = paymentLinkUrl != null && !paymentLinkUrl.isBlank();
+
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#d32f2f;margin-top:0;">&#x26A0;&#xFE0F; Additional Charge — Booking #%s</h2>
+                <p>Hi %s,</p>
+                <p>An additional charge has been applied to your recent rental of the <strong>%s</strong>.</p>
+                <table style="width:100%%;border-collapse:collapse;margin:16px 0;">
+                  <tr style="background:#f5f5f5;">
+                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Charge Type</td>
+                    <td style="padding:10px;border:1px solid #ddd;">%s</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Description</td>
+                    <td style="padding:10px;border:1px solid #ddd;">%s</td>
+                  </tr>
+                  <tr style="background:#f5f5f5;">
+                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Amount Due</td>
+                    <td style="padding:10px;border:1px solid #ddd;color:#d32f2f;font-weight:bold;">$%.2f</td>
+                  </tr>
+                </table>
+                %s
+                <p style="color:#666;font-size:13px;margin-top:20px;">
+                  Questions? Reply to this email or WhatsApp us at +1 (469) 215-5413.
+                </p>
+              </div>
+            </div>
+            """.formatted(
+                shortId, customerName, vehicleName,
+                chargeType.replace("_", " "),
+                description,
+                amount,
+                hasLink
+                    ? "<a href=\"" + paymentLinkUrl + "\" style=\"display:block;background:#d32f2f;color:white;padding:14px 20px;text-decoration:none;border-radius:8px;font-weight:700;text-align:center;margin:16px 0;\">Pay $" + String.format("%.2f", amount) + " Now</a>"
+                    : "<p style=\"color:#2e7d32;font-weight:600;\">&#x2705; This charge has been automatically applied to your card on file.</p>"
+            );
+
+        sendEmail(toEmail,
+            "Additional charge for your MCR rental #" + shortId + " — $" + String.format("%.2f", amount),
+            html, null, null);
+    }
+
     public void sendRawEmail(String toEmail, String subject, String htmlBody) {
         String recipient = (toEmail != null && !toEmail.isBlank()) ? toEmail : supportEmail;
         sendEmail(recipient, subject, htmlBody, null, null);
