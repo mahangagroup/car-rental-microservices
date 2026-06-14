@@ -39,6 +39,15 @@ const AdminBookingDetail: React.FC = () => {
   const [success,   setSuccess]   = useState<string | null>(null);
   const [depositLoading, setDepositLoading] = useState(false);
   const [depositDone,    setDepositDone]    = useState(false);
+  const [charges,        setCharges]        = useState<any[]>([]);
+  const [chargesLoading, setChargesLoading] = useState(false);
+  const [chargeType,     setChargeType]     = useState("TOLL");
+  const [chargeAmount,   setChargeAmount]   = useState("");
+  const [chargeDesc,     setChargeDesc]     = useState("");
+  const [chargeNotes,    setChargeNotes]    = useState("");
+  const [chargeSaving,   setChargeSaving]   = useState(false);
+  const [chargeSuccess,  setChargeSuccess]  = useState<string|null>(null);
+  const [chargeError,    setChargeError]    = useState<string|null>(null);
 
   // Contract form
   const [renterName,    setRenterName]    = useState("");
@@ -302,6 +311,14 @@ const AdminBookingDetail: React.FC = () => {
           <Tab icon={<PaymentsIcon/>}    iconPosition="start" label="Payments"     sx={{ textTransform: "none", minHeight: 40 }}/>
           <Tab icon={<PhotoCameraIcon/>} iconPosition="start" label="Pre-Trip Photos" sx={{ textTransform: "none", minHeight: 40 }}/>
           <Tab icon={<VerifiedUserIcon/>}iconPosition="start" label="ID Verify"    sx={{ textTransform: "none", minHeight: 40 }}/>
+          <Tab icon={<PaymentsIcon/>}    iconPosition="start" label="Charges"      sx={{ textTransform: "none", minHeight: 40 }}
+            onClick={async () => {
+              setChargesLoading(true);
+              try {
+                const r = await api.get(`/api/admin/bookings/${bookingId}/additional-charges`);
+                setCharges(r.data);
+              } catch { } finally { setChargesLoading(false); }
+            }}/>
         </Tabs>
       </Box>
 
@@ -664,6 +681,95 @@ const AdminBookingDetail: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* ── Tab 4: Additional Charges ── */}
+      {tab === 4 && (
+        <Stack spacing={3}>
+          <Typography variant="h6" fontWeight={700}>Additional Charges</Typography>
+
+          {chargeSuccess && <Alert severity="success" onClose={() => setChargeSuccess(null)}>{chargeSuccess}</Alert>}
+          {chargeError   && <Alert severity="error"   onClose={() => setChargeError(null)}>{chargeError}</Alert>}
+
+          {/* Add Charge Form */}
+          <Paper sx={{ p: 2.5, borderRadius: 2 }}>
+            <Typography variant="subtitle1" fontWeight={700} mb={2}>Add New Charge</Typography>
+            <Stack spacing={2}>
+              <TextField select fullWidth label="Charge Type" value={chargeType}
+                onChange={e => setChargeType(e.target.value)} SelectProps={{ native: true }}>
+                <option value="TOLL">Toll Charge</option>
+                <option value="EXTRA_MILEAGE">Extra Mileage</option>
+                <option value="SMOKING">Smoking Fee</option>
+                <option value="CLEANING">Cleaning Fee</option>
+                <option value="DAMAGE">Damage Fee</option>
+                <option value="LATE_RETURN">Late Return Fee</option>
+                <option value="OTHER">Other</option>
+              </TextField>
+              <TextField fullWidth label="Amount ($)" type="number" value={chargeAmount}
+                onChange={e => setChargeAmount(e.target.value)} placeholder="0.00"/>
+              <TextField fullWidth label="Description" value={chargeDesc}
+                onChange={e => setChargeDesc(e.target.value)}
+                placeholder="e.g. NTTA toll on I-35 on June 10"/>
+              <TextField fullWidth label="Internal Notes (optional)" value={chargeNotes}
+                onChange={e => setChargeNotes(e.target.value)} multiline rows={2}/>
+              <Button variant="contained" color="error" disabled={chargeSaving || !chargeAmount || !chargeDesc}
+                sx={{ textTransform: "none", fontWeight: 700, alignSelf: "flex-start" }}
+                onClick={async () => {
+                  setChargeSaving(true); setChargeError(null); setChargeSuccess(null);
+                  try {
+                    const r = await api.post(`/api/admin/bookings/${bookingId}/additional-charges`, {
+                      chargeType, amount: parseFloat(chargeAmount),
+                      description: chargeDesc, notes: chargeNotes
+                    });
+                    const status = r.data.status;
+                    setChargeSuccess(
+                      status === "auto_charged"
+                        ? `✅ $${parseFloat(chargeAmount).toFixed(2)} charged to card on file. Email sent.`
+                        : `📧 Payment link sent to customer. Status: ${status}`
+                    );
+                    setChargeAmount(""); setChargeDesc(""); setChargeNotes("");
+                    const updated = await api.get(`/api/admin/bookings/${bookingId}/additional-charges`);
+                    setCharges(updated.data);
+                  } catch (e: any) {
+                    setChargeError(e?.response?.data?.error || "Failed to add charge.");
+                  } finally { setChargeSaving(false); }
+                }}>
+                {chargeSaving ? <CircularProgress size={20} color="inherit"/> : "Add Charge & Notify Customer"}
+              </Button>
+            </Stack>
+          </Paper>
+
+          {/* Charge History */}
+          <Typography variant="subtitle1" fontWeight={700}>Charge History ({charges.length})</Typography>
+          {chargesLoading && <CircularProgress size={24}/>}
+          {!chargesLoading && charges.length === 0 && (
+            <Typography color="text.secondary" variant="body2">No additional charges for this booking.</Typography>
+          )}
+          {charges.map((c: any) => (
+            <Paper key={c.id} sx={{ p: 2, borderRadius: 2, border: "1px solid #eee" }}>
+              <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                <Stack spacing={0.5}>
+                  <Typography fontWeight={700}>{c.chargeType?.replace(/_/g," ")} — ${c.amount?.toFixed(2)}</Typography>
+                  <Typography variant="body2" color="text.secondary">{c.description}</Typography>
+                  {c.notes && <Typography variant="caption" color="text.secondary">Note: {c.notes}</Typography>}
+                  <Typography variant="caption" color="text.secondary">
+                    {c.createdAt ? dayjs(c.createdAt).format("MMM D, YYYY h:mm A") : ""}
+                  </Typography>
+                  {c.paymentLinkUrl && (
+                    <Typography variant="caption">
+                      <a href={c.paymentLinkUrl} target="_blank" rel="noreferrer">Payment Link ↗</a>
+                    </Typography>
+                  )}
+                </Stack>
+                <Chip
+                  label={c.status}
+                  size="small"
+                  color={c.status === "PAID" || c.status === "AUTO_CHARGED" ? "success" : c.status === "FAILED" ? "error" : "warning"}
+                />
+              </Stack>
+            </Paper>
+          ))}
+        </Stack>
+      )}
 
       {/* Contract Preview Dialog */}
       <Dialog open={previewOpen} onClose={() => setPreviewOpen(false)} maxWidth="md" fullWidth>
