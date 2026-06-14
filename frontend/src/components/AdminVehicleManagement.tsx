@@ -140,16 +140,22 @@ const AdminVehicleManagement: React.FC = () => {
   };
 
   const savePrice = async () => {
-    if (!selected || !newRate) { setPriceError("Daily rate required."); return; }
+    if (!selected || (!newRate && !newWeeklyRate && !newMonthlyRate)) { setPriceError("At least one rate required."); return; }
     if (!permanent && (!priceStart || !priceEnd)) { setPriceError("Dates required for temporary override."); return; }
     setPriceSaving(true); setPriceError(null);
     try {
-      const payload: any = { newDailyRate: Number(newRate), permanent, note: priceNote };
+      const payload: any = { permanent, note: priceNote };
+      if (newRate) payload.newDailyRate = Number(newRate);
+      if (newWeeklyRate) payload.newWeeklyRate = Number(newWeeklyRate);
+      if (newMonthlyRate) payload.newMonthlyRate = Number(newMonthlyRate);
       if (!permanent) { payload.startDate = priceStart!.toISOString(); payload.endDate = priceEnd!.toISOString(); }
       const res = await api.post(`/api/vehicles/${selected.id}/price-overrides`, payload);
       setPriceOverrides(prev => [...prev, res.data]);
-      if (permanent) setSelected({ ...selected, dailyRate: Number(newRate) });
-      setPriceOpen(false); setNewRate(""); setPermanent(false);
+      if (permanent) setSelected({ ...selected,
+        ...(newRate ? { dailyRate: Number(newRate) } : {}),
+        ...(newWeeklyRate ? { weeklyRate: Number(newWeeklyRate) } : {}),
+        ...(newMonthlyRate ? { monthlyRate: Number(newMonthlyRate) } : {}) });
+      setPriceOpen(false); setNewRate(""); setNewWeeklyRate(""); setNewMonthlyRate(""); setPermanent(false);
       setPriceStart(null); setPriceEnd(null); setPriceNote("");
       setSuccessMsg("Price override saved.");
     } catch (err: any) {
@@ -446,6 +452,12 @@ const AdminVehicleManagement: React.FC = () => {
             <Stack spacing={2} mt={1}>
               <TextField label="New Daily Rate ($)" type="number" value={newRate}
                 onChange={e => setNewRate(e.target.value ? Number(e.target.value) : "")} fullWidth />
+              <TextField label="New Weekly Rate ($)" type="number" value={newWeeklyRate}
+                onChange={e => setNewWeeklyRate(e.target.value ? Number(e.target.value) : "")} fullWidth
+                helperText="Optional — leave blank to keep current" />
+              <TextField label="New Monthly Rate ($)" type="number" value={newMonthlyRate}
+                onChange={e => setNewMonthlyRate(e.target.value ? Number(e.target.value) : "")} fullWidth
+                helperText="Optional — leave blank to keep current" />
               <FormControlLabel control={<Switch checked={permanent} onChange={e => setPermanent(e.target.checked)} />}
                 label="Permanent price change" />
               {!permanent && (
