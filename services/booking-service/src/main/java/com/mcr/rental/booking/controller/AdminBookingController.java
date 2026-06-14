@@ -69,6 +69,12 @@ public class AdminBookingController {
     private final UserClient                userClient;
     private final VehicleClient             vehicleClient;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mcr.rental.booking.repo.AdditionalChargeRepository additionalChargeRepo;
+
+    @org.springframework.beans.factory.annotation.Value("${stripe.secret-key}")
+    private String stripeSecretKey;
+
     @Value("${app.base-url:https://drivemcr.com}")
     private String baseUrl;
 
