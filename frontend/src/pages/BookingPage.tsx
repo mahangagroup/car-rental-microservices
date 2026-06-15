@@ -776,9 +776,6 @@ const BookingPage: React.FC = () => {
                         <Typography variant="body2" color="text.secondary">Base price</Typography>
                         <Typography variant="body2">${estimate.basePrice.toFixed(2)}</Typography>
                       </Stack>
-</Typography>
-                        </Stack>
-                      )}
                       <Stack direction="row" justifyContent="space-between">
                         <Typography variant="body2" color="text.secondary">Tax (8.25%)</Typography>
                         <Typography variant="body2">${estimate.taxAmount.toFixed(2)}</Typography>
