@@ -57,7 +57,7 @@ public class BookingController {
     public ResponseEntity<?> getActiveVehicleIds() {
         Instant now = Instant.now();
         List<String> activeIds = repo.findAll().stream()
-            .filter(b -> "CONFIRMED".equals(b.getStatus()) || "REQUESTED".equals(b.getStatus()))
+            .filter(b -> "CONFIRMED".equals(b.getStatus()) || "ACTIVE".equals(b.getStatus()))
             .filter(b -> b.getStartDate() != null && b.getEndDate() != null)
             .filter(b -> b.getStartDate().isBefore(now) && b.getEndDate().isAfter(now))
             .map(Booking::getVehicleId)
