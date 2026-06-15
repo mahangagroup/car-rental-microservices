@@ -156,8 +156,8 @@ const BookingPage: React.FC = () => {
     if (rentalType === "WEEKLY" && wr) base = wr * Math.max(1, Math.floor(days/7));
     else if (rentalType === "MONTHLY" && mr) base = mr * Math.max(1, Math.floor(days/30));
     else base = dr * days;
-    const discount   = days >= 30 ? 20 : days >= 7 ? 10 : 0;
-    const total      = base * (1 - discount/100);
+    const discount   = 0;
+    const total      = base;
     const tax        = total * (TAX_RATE/100);
     const grandTotal = total + tax;
     setEstimate({ days, rentalType, basePrice: base, discountPercent: discount,
@@ -776,10 +776,7 @@ const BookingPage: React.FC = () => {
                         <Typography variant="body2" color="text.secondary">Base price</Typography>
                         <Typography variant="body2">${estimate.basePrice.toFixed(2)}</Typography>
                       </Stack>
-                      {estimate.discountPercent > 0 && (
-                        <Stack direction="row" justifyContent="space-between">
-                          <Typography variant="body2" color="success.main">Discount ({estimate.discountPercent}%)</Typography>
-                          <Typography variant="body2" color="success.main">-${(estimate.basePrice - estimate.totalPrice).toFixed(2)}</Typography>
+</Typography>
                         </Stack>
                       )}
                       <Stack direction="row" justifyContent="space-between">
@@ -938,12 +935,7 @@ const BookingPage: React.FC = () => {
               </Stack>
               {promoResult && <Alert severity="success" sx={{ py: 0.5 }}>Promo applied: {promoResult.description}</Alert>}
 
-              {/* Discount notice */}
-              {start && end && end.diff(start,"day") >= 7 && (
-                <Alert severity="info" sx={{ py: 0.5 }}>
-                  {end.diff(start,"day") >= 30 ? "🎉 20% monthly discount applied!" : "🎉 10% weekly discount applied!"}
-                </Alert>
-              )}
+
 
               {/* Book button */}
               <Button fullWidth variant="contained" size="large" onClick={handleBook}
