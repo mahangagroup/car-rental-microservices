@@ -19,6 +19,7 @@ import VerifiedIcon           from "@mui/icons-material/Verified";
 import { useAuth }       from "../auth/AuthContext";
 import { useNavigate }   from "react-router-dom";
 import dayjs             from "dayjs";
+import SearchIcon        from "@mui/icons-material/Search";
 
 type Vehicle = {
   id: string; make: string; model: string; year: number; status: string;
@@ -43,6 +44,9 @@ const VehiclesPage: React.FC = () => {
   const { accessToken } = useAuth();
   const navigate = useNavigate();
   const [activeFilter, setActiveFilter] = useState<string>("All");
+  const [searchLocation, setSearchLocation] = useState("Prosper, TX (DFW Area)");
+  const [searchFrom,     setSearchFrom]     = useState("");
+  const [searchTo,       setSearchTo]       = useState("");
 
   const FILTERS = [
     { label: "All",          match: (_v: Vehicle) => true },
@@ -152,21 +156,68 @@ const VehiclesPage: React.FC = () => {
           <Box component="span" sx={{ color: "#fff", fontWeight: 700 }}>$52/day.</Box>
         </Typography>
 
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-          <Button variant="contained" size="large"
+        {/* ── Search Bar ── */}
+        <Box sx={{
+          display: "flex", flexDirection: { xs: "column", md: "row" },
+          backgroundColor: "white", borderRadius: 3,
+          boxShadow: "0 8px 32px rgba(0,0,0,0.25)",
+          overflow: "hidden", maxWidth: 860, width: "100%",
+        }}>
+          <Box sx={{ flex: 1.3, px: 2.5, py: 1.5, borderRight: { md: "1px solid #e0e0e0" }, borderBottom: { xs: "1px solid #e0e0e0", md: "none" } }}>
+            <Typography sx={{ fontSize: "0.65rem", fontWeight: 700, color: "#666", letterSpacing: 0.8, textTransform: "uppercase", mb: 0.5 }}>Where</Typography>
+            <select value={searchLocation} onChange={e => setSearchLocation(e.target.value)}
+              style={{ width: "100%", border: "none", outline: "none", fontSize: "0.95rem", fontWeight: 600, color: "#1a1a2e", background: "transparent", cursor: "pointer" }}>
+              <option>Prosper, TX (DFW Area)</option>
+              <option>DFW Airport</option>
+              <option>Dallas Love Field (DAL)</option>
+              <option>Downtown Dallas</option>
+              <option>Frisco, TX</option>
+              <option>McKinney, TX</option>
+              <option>Plano, TX</option>
+              <option>Allen, TX</option>
+              <option>The Colony, TX</option>
+            </select>
+          </Box>
+          <Box sx={{ flex: 1, px: 2.5, py: 1.5, borderRight: { md: "1px solid #e0e0e0" }, borderBottom: { xs: "1px solid #e0e0e0", md: "none" } }}>
+            <Typography sx={{ fontSize: "0.65rem", fontWeight: 700, color: "#666", letterSpacing: 0.8, textTransform: "uppercase", mb: 0.5 }}>From</Typography>
+            <input type="date" value={searchFrom} onChange={e => setSearchFrom(e.target.value)}
+              min={dayjs().format("YYYY-MM-DD")}
+              style={{ width: "100%", border: "none", outline: "none", fontSize: "0.95rem", fontWeight: 600, color: searchFrom ? "#1a1a2e" : "#aaa", background: "transparent", cursor: "pointer" }}/>
+          </Box>
+          <Box sx={{ flex: 1, px: 2.5, py: 1.5, borderRight: { md: "1px solid #e0e0e0" }, borderBottom: { xs: "1px solid #e0e0e0", md: "none" } }}>
+            <Typography sx={{ fontSize: "0.65rem", fontWeight: 700, color: "#666", letterSpacing: 0.8, textTransform: "uppercase", mb: 0.5 }}>Until</Typography>
+            <input type="date" value={searchTo} onChange={e => setSearchTo(e.target.value)}
+              min={searchFrom || dayjs().format("YYYY-MM-DD")}
+              style={{ width: "100%", border: "none", outline: "none", fontSize: "0.95rem", fontWeight: 600, color: searchTo ? "#1a1a2e" : "#aaa", background: "transparent", cursor: "pointer" }}/>
+          </Box>
+          <Box sx={{ display: "flex", alignItems: "center", p: 1 }}>
+            <Button variant="contained" size="large" startIcon={<SearchIcon/>}
+              onClick={() => {
+                const params = new URLSearchParams();
+                if (searchLocation) params.set("location", searchLocation);
+                if (searchFrom) params.set("from", searchFrom);
+                if (searchTo) params.set("to", searchTo);
+                navigate(`/vehicles?${params.toString()}`);
+                setTimeout(() => document.getElementById("fleet-section")?.scrollIntoView({ behavior: "smooth" }), 300);
+              }}
+              sx={{ borderRadius: 2, fontWeight: 700, textTransform: "none",
+                px: { xs: 4, md: 2.5 }, py: 1.5, minWidth: { xs: "100%", md: "auto" },
+                backgroundColor: "#1976d2", "&:hover": { backgroundColor: "#1565C0" } }}>
+              Search
+            </Button>
+          </Box>
+        </Box>
+
+        <Stack direction="row" spacing={2} mt={1.5}>
+          <Button variant="text" size="small"
             onClick={() => document.getElementById("fleet-section")?.scrollIntoView({ behavior: "smooth" })}
-            sx={{ borderRadius: 2, fontWeight: 700, textTransform: "none", px: 4, py: 1.4,
-              fontSize: "1rem", backgroundColor: "#1976d2",
-              "&:hover": { backgroundColor: "#1565C0", transform: "translateY(-1px)" },
-              boxShadow: "0 4px 16px rgba(25,118,210,0.4)", transition: "all 0.2s" }}>
-            Browse Our Fleet
+            sx={{ color: "rgba(255,255,255,0.8)", textTransform: "none", fontWeight: 600, fontSize: "0.85rem" }}>
+            Browse Fleet ↓
           </Button>
           {!accessToken && (
-            <Button variant="outlined" size="large" onClick={() => navigate("/register")}
-              sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", px: 4, py: 1.4,
-                fontSize: "1rem", borderColor: "rgba(255,255,255,0.6)", color: "white",
-                "&:hover": { borderColor: "white", backgroundColor: "rgba(255,255,255,0.1)" } }}>
-              Create Account
+            <Button variant="text" size="small" onClick={() => navigate("/register")}
+              sx={{ color: "rgba(255,255,255,0.8)", textTransform: "none", fontWeight: 600, fontSize: "0.85rem" }}>
+              Create Account →
             </Button>
           )}
         </Stack>
