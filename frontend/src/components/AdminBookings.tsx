@@ -692,7 +692,6 @@ const AdminBookings: React.FC = () => {
         </DialogActions>
       </Dialog>
     </Box>
-  <>
       {/* DL Rejection Modal */}
       {rejectDlId && (
         <Dialog open onClose={() => setRejectDlId(null)} maxWidth="sm" fullWidth>
@@ -724,7 +723,6 @@ const AdminBookings: React.FC = () => {
           </DialogActions>
         </Dialog>
       )}
-    </>
   );
 };
 
