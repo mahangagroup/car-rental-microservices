@@ -32,7 +32,7 @@ type VehicleForm = {
   rideshareUnlimitedMiles: boolean; features: VehicleFeatures;
   noSmoking: boolean; petFriendly: boolean; noOffRoading: boolean;
   customRules: string[]; pickupLocationIds: string[];
-  deliveryAvailable: boolean; deliveryRadiusMiles: number | "";
+  deliveryAvailable: boolean; deliveryRadiusMiles: number | ""; deliveryFee: number | "";
 };
 
 type PickupLocation = {
@@ -140,6 +140,7 @@ const AdminVehicleEditor: React.FC<Props> = ({ vehicle, onSaved, mode = "create"
         milesPerDay:     vehicle.milesPerDay     ?? "",
         extraMileRate:   vehicle.extraMileRate   ?? "",
         deliveryRadiusMiles: vehicle.deliveryRadiusMiles ?? 15,
+        deliveryFee: vehicle.deliveryFee ?? "",
         customRules:     vehicle.customRules     ?? [],
         pickupLocationIds: vehicle.pickupLocationIds ?? [],
       });
@@ -215,6 +216,7 @@ const AdminVehicleEditor: React.FC<Props> = ({ vehicle, onSaved, mode = "create"
         milesPerDay:   form.milesPerDay   ? Number(form.milesPerDay)   : null,
         extraMileRate: form.extraMileRate ? Number(form.extraMileRate) : null,
         deliveryRadiusMiles: Number(form.deliveryRadiusMiles),
+        deliveryFee: form.deliveryFee !== "" ? Number(form.deliveryFee) : null,
       };
 
       const fd = new FormData();
@@ -421,6 +423,11 @@ const AdminVehicleEditor: React.FC<Props> = ({ vehicle, onSaved, mode = "create"
                 <TextField label="Monthly Rate ($)" type="number" value={form.monthlyRate}
                   onChange={e => setField("monthlyRate", e.target.value ? Number(e.target.value) : "")} fullWidth
                   helperText="Leave blank to disable monthly pricing" />
+              </Grid>
+              <Grid item xs={12} sm={4}>
+                <TextField label="Delivery Fee ($)" type="number" value={form.deliveryFee}
+                  onChange={e => setField("deliveryFee", e.target.value ? Number(e.target.value) : "")} fullWidth
+                  helperText="Fee for delivery to non-home locations (e.g. 75)" />
               </Grid>
             </Grid>
 
