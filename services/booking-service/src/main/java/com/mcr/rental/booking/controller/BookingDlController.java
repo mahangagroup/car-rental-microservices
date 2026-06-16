@@ -199,6 +199,9 @@ public class BookingDlController {
 
         String reason = body != null ? body.getOrDefault("reason", "Driver license not accepted") : "Driver license not accepted";
         booking.setStatus("REJECTED");
+        booking.setDlRejectionReason(reason);
+        booking.setDlRejectedBy(adminId);
+        booking.setDlRejectedAt(Instant.now());
         repo.save(booking);
 
         // Notify customer

@@ -87,6 +87,8 @@ const AdminBookings: React.FC = () => {
   const [cancelId, setCancelId]           = useState<string | null>(null);
   const [extendBooking, setExtendBooking] = useState<Booking | null>(null);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [rejectDlId,    setRejectDlId]    = useState<string | null>(null);
+  const [rejectNotes,   setRejectNotes]   = useState("");
   const [manualOpen,    setManualOpen]    = useState(false);
   const [manualLoading, setManualLoading] = useState(false);
   const [manualError,   setManualError]   = useState<string | null>(null);
@@ -171,10 +173,22 @@ const AdminBookings: React.FC = () => {
   const reject = async (id: string) => {
     setActionLoading(id + "_reject");
     try {
-      await api.post(`/api/bookings/${id}/reject`);
+      await api.post(`/api/bookings/${id}/cancel`, { reason: "Rejected by admin" });
       setSuccessMsg("Booking rejected."); fetchAll();
     } catch (err: any) {
       setError(err?.response?.data?.error || "Failed to reject.");
+    } finally { setActionLoading(null); }
+  };
+
+  const rejectDl = async (id: string, reason: string) => {
+    setActionLoading(id + "_dl_reject");
+    try {
+      await api.post(`/api/bookings/${id}/dl-reject`, { reason });
+      setSuccessMsg("Driver license rejected. Customer notified.");
+      setRejectDlId(null); setRejectNotes("");
+      fetchAll();
+    } catch (err: any) {
+      setError(err?.response?.data?.error || "Failed to reject driver license.");
     } finally { setActionLoading(null); }
   };
 
@@ -419,7 +433,7 @@ const AdminBookings: React.FC = () => {
                                 </Button>
                                 <Button size="small" variant="outlined" color="error"
                                   disabled={!!actionLoading}
-                                  onClick={() => rejectDl(b.id)}
+                                  onClick={() => { setRejectDlId(b.id); setRejectNotes(""); }}
                                   sx={{ textTransform: "none", fontSize: "0.7rem", minWidth: 70 }}>
                                   {actionLoading === b.id + "_dl_reject" ? "..." : "❌ Reject"}
                                 </Button>
@@ -678,6 +692,39 @@ const AdminBookings: React.FC = () => {
         </DialogActions>
       </Dialog>
     </Box>
+  <>
+      {/* DL Rejection Modal */}
+      {rejectDlId && (
+        <Dialog open onClose={() => setRejectDlId(null)} maxWidth="sm" fullWidth>
+          <DialogTitle>Reject Driver License</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} mt={1}>
+              <Typography variant="body2" color="text.secondary">
+                Provide a reason for rejection. This will be sent to the customer and saved for admin records.
+              </Typography>
+              <TextField
+                fullWidth multiline rows={3}
+                label="Rejection reason / notes"
+                value={rejectNotes}
+                onChange={e => setRejectNotes(e.target.value)}
+                placeholder="e.g. Unauthorized use of vehicle charge on record. Background check failed MCR policy."
+              />
+              <Alert severity="warning" sx={{ fontSize: "0.82rem" }}>
+                This note will be visible to all admins for consistency.
+              </Alert>
+            </Stack>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setRejectDlId(null)} sx={{ textTransform: "none" }}>Cancel</Button>
+            <Button variant="contained" color="error" disabled={!rejectNotes.trim() || !!actionLoading}
+              onClick={() => rejectDl(rejectDlId, rejectNotes)}
+              sx={{ textTransform: "none", fontWeight: 700 }}>
+              {actionLoading ? "Rejecting..." : "Reject & Notify Customer"}
+            </Button>
+          </DialogActions>
+        </Dialog>
+      )}
+    </>
   );
 };
 

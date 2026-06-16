@@ -39,6 +39,9 @@ public class Booking {
 
     private boolean rideshareBooking;
     private String  depositPaymentIntentId;
+    private String  dlRejectionReason;
+    private String  dlRejectedBy;
+    private java.time.Instant dlRejectedAt;
     private String  stripeCustomerId;
     private String  stripePaymentMethodId;
     private boolean tripEndingNotificationSent;
@@ -131,6 +134,12 @@ public class Booking {
 
     public boolean isRideshareBooking() { return rideshareBooking; }
     public String  getDepositPaymentIntentId() { return depositPaymentIntentId; }
+    public String  getDlRejectionReason() { return dlRejectionReason; }
+    public void    setDlRejectionReason(String v) { this.dlRejectionReason = v; }
+    public String  getDlRejectedBy() { return dlRejectedBy; }
+    public void    setDlRejectedBy(String v) { this.dlRejectedBy = v; }
+    public java.time.Instant getDlRejectedAt() { return dlRejectedAt; }
+    public void    setDlRejectedAt(java.time.Instant v) { this.dlRejectedAt = v; }
     public String  getStripeCustomerId() { return stripeCustomerId; }
     public void    setStripeCustomerId(String v) { this.stripeCustomerId = v; }
     public String  getStripePaymentMethodId() { return stripePaymentMethodId; }
