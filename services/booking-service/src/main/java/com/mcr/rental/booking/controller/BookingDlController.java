@@ -199,7 +199,7 @@ public class BookingDlController {
 
         String reason = body != null ? body.getOrDefault("reason", "Driver license not accepted") : "Driver license not accepted";
         booking.setStatus("REJECTED");
-        booking.setDlRejectionReason(reason);
+        booking.setDlRejectionReason(reason);  // internal notes — not shown to customer
         booking.setDlRejectedBy(adminId);
         booking.setDlRejectedAt(Instant.now());
         repo.save(booking);
@@ -208,7 +208,7 @@ public class BookingDlController {
         try {
             String userEmail = userClient.getUserEmail(booking.getUserId());
             String userName  = userClient.getUserName(booking.getUserId());
-            emailService.sendDlRejected(userEmail, userName, bookingId, reason);
+            emailService.sendDlRejected(userEmail, userName, bookingId, "Your application did not meet our rental requirements. Please contact us at support@drivemcr.com if you have questions.");
         } catch (Exception e) {
             System.err.println("Failed to send DL rejected email: " + e.getMessage());
         }
