@@ -37,6 +37,7 @@ public class VehicleDto {
     private List<String>    pickupLocationIds;
     private boolean         deliveryAvailable;
     private int             deliveryRadiusMiles;
+    private Double          deliveryFee;
     private Double          averageRating;
 
     public String getId() { return id; }
