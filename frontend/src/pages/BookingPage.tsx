@@ -49,6 +49,7 @@ const BookingPage: React.FC = () => {
   const [promoCode,    setPromoCode]    = useState("");
   const [promoResult,  setPromoResult]  = useState<any>(null);
   const [specialReqs,  setSpecialReqs]  = useState("");
+  const [pickupLocation, setPickupLocation] = useState("Prosper, TX (Home Location)");
 
   // Estimate
   const [estimate,  setEstimate]  = useState<any>(null);
@@ -909,6 +910,34 @@ const BookingPage: React.FC = () => {
                   />
                 </Paper>
               )}
+
+              {/* Pickup Location */}
+              <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+                <Typography variant="subtitle2" fontWeight={700} mb={1.5}>📍 Pickup Location</Typography>
+                <TextField select fullWidth size="small" value={pickupLocation}
+                  onChange={e => setPickupLocation(e.target.value)}
+                  SelectProps={{ native: true }}>
+                  <option value="Prosper, TX (Home Location)">Prosper, TX (Home Location)</option>
+                  <option value="DFW Airport">DFW Airport</option>
+                  <option value="Dallas Love Field (DAL)">Dallas Love Field (DAL)</option>
+                  <option value="Downtown Dallas">Downtown Dallas</option>
+                  <option value="Frisco, TX">Frisco, TX</option>
+                  <option value="McKinney, TX">McKinney, TX</option>
+                  <option value="Plano, TX">Plano, TX</option>
+                  <option value="Allen, TX">Allen, TX</option>
+                  <option value="The Colony, TX">The Colony, TX</option>
+                </TextField>
+                {pickupLocation === "Prosper, TX (Home Location)" ? (
+                  <Alert severity="success" icon={false} sx={{ mt: 1.5, py: 0.5, borderRadius: 1.5, fontSize: "0.82rem" }}>
+                    ✅ <strong>No extra charge</strong> — free pickup & dropoff at our Prosper, TX location.
+                  </Alert>
+                ) : (
+                  <Alert severity="info" icon={false} sx={{ mt: 1.5, py: 0.5, borderRadius: 1.5, fontSize: "0.82rem" }}>
+                    🚗 <strong>Delivery available</strong> — our team will coordinate delivery to your location.
+                    Delivery fee confirmed via WhatsApp at <strong>+1 (469) 215-5413</strong> after booking.
+                  </Alert>
+                )}
+              </Paper>
 
               {/* Special requests */}
               <TextField multiline rows={2} fullWidth label="Special requests (optional)"
