@@ -933,8 +933,11 @@ const BookingPage: React.FC = () => {
                   </Alert>
                 ) : (
                   <Alert severity="info" icon={false} sx={{ mt: 1.5, py: 0.5, borderRadius: 1.5, fontSize: "0.82rem" }}>
-                    🚗 <strong>Delivery available</strong> — our team will coordinate delivery to your location.
-                    Delivery fee confirmed via WhatsApp at <strong>+1 (469) 215-5413</strong> after booking.
+                    🚗 <strong>Delivery available</strong> — our team will deliver to your selected location.
+                    {vehicle?.deliveryFee
+                      ? <> Delivery fee: <strong>${vehicle.deliveryFee.toFixed(2)}</strong>.</>
+                      : <> Fee will be confirmed at <strong>+1 (469) 215-5413</strong> after booking.</>
+                    }
                   </Alert>
                 )}
               </Paper>

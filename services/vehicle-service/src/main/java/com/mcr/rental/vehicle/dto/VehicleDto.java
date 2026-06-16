@@ -97,6 +97,8 @@ public class VehicleDto {
     public void setCustomRules(List<String> v) { this.customRules = v; }
     public List<String> getPickupLocationIds() { return pickupLocationIds; }
     public void setPickupLocationIds(List<String> v) { this.pickupLocationIds = v; }
+    public Double getDeliveryFee() { return deliveryFee; }
+    public void setDeliveryFee(Double v) { this.deliveryFee = v; }
     public boolean isDeliveryAvailable() { return deliveryAvailable; }
     public void setDeliveryAvailable(boolean v) { this.deliveryAvailable = v; }
     public int getDeliveryRadiusMiles() { return deliveryRadiusMiles; }

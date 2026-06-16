@@ -57,6 +57,7 @@ public class Vehicle {
     private List<String> pickupLocationIds;
     private boolean      deliveryAvailable;
     private int          deliveryRadiusMiles;
+    private java.math.BigDecimal deliveryFee;
 
     public String getId() { return id; }
     public String getMake() { return make; }
@@ -116,6 +117,8 @@ public class Vehicle {
     public List<String> getPickupLocationIds() { return pickupLocationIds; }
     public void setPickupLocationIds(List<String> v) { this.pickupLocationIds = v; }
     public boolean isDeliveryAvailable() { return deliveryAvailable; }
+    public java.math.BigDecimal getDeliveryFee() { return deliveryFee; }
+    public void setDeliveryFee(java.math.BigDecimal v) { this.deliveryFee = v; }
     public void setDeliveryAvailable(boolean v) { this.deliveryAvailable = v; }
     public int getDeliveryRadiusMiles() { return deliveryRadiusMiles; }
     public void setDeliveryRadiusMiles(int v) { this.deliveryRadiusMiles = v; }
