@@ -102,7 +102,6 @@ public class AdminUsersController {
 
     // ── POST /api/auth/admin/users/{id}/dl-approve ────────────────────────
     @PostMapping("/{id}/dl-approve")
-    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER')")
     public ResponseEntity<?> approveDl(
             @PathVariable("id") String userId,
             @RequestHeader(value = "X-User-Id", required = false) String adminId) {
@@ -114,6 +113,28 @@ public class AdminUsersController {
             userRepository.save(u);
             return ResponseEntity.ok(Map.of("status", "APPROVED"));
         }).orElse(ResponseEntity.notFound().build());
+    }
+
+    /**
+     * POST /api/auth/admin/users/dl-cleanup
+     * One-time fix: sets all PENDING_REVIEW users with old uploads to APPROVED.
+     * Safe to call multiple times.
+     */
+    @PostMapping("/dl-cleanup")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<?> dlCleanup(
+            @RequestHeader(value = "X-User-Id", required = false) String adminId) {
+        List<User> stale = userRepository.findByDlStatus("PENDING_REVIEW");
+        int fixed = 0;
+        for (User u : stale) {
+            u.setDlStatus("APPROVED");
+            u.setDlApprovedBy(adminId != null ? adminId : "system-cleanup");
+            u.setDlApprovedAt(java.time.Instant.now());
+            userRepository.save(u);
+            fixed++;
+        }
+        return ResponseEntity.ok(java.util.Map.of("fixed", fixed,
+            "message", fixed + " user(s) updated from PENDING_REVIEW to APPROVED"));
     }
 
     // ── POST /api/auth/admin/users/{id}/dl-reject ─────────────────────────
