@@ -76,6 +76,7 @@ public class VehicleController {
         dto.setCustomRules(v.getCustomRules());
         dto.setPickupLocationIds(v.getPickupLocationIds());
         dto.setDeliveryAvailable(v.isDeliveryAvailable());
+        dto.setDeliveryFee(v.getDeliveryFee() != null ? v.getDeliveryFee().doubleValue() : null);
         dto.setDeliveryRadiusMiles(v.getDeliveryRadiusMiles());
         if (includeRating) {
             dto.setAverageRating(reviewClient.getAverageRatingForVehicle(v.getId()));
@@ -207,6 +208,7 @@ public class VehicleController {
             existing.setPickupLocationIds(updated.getPickupLocationIds());
             existing.setDeliveryAvailable(updated.isDeliveryAvailable());
             existing.setDeliveryRadiusMiles(updated.getDeliveryRadiusMiles());
+            existing.setDeliveryFee(updated.getDeliveryFee());
 
             return ResponseEntity.ok(toDto(repo.save(existing), false));
         } catch (Exception e) {
