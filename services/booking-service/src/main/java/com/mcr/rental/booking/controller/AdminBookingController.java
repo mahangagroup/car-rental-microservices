@@ -913,7 +913,7 @@ public class AdminBookingController {
             String vehicleMake  = vehicle != null ? vehicle.getMake()  : "";
             String vehicleModel = vehicle != null ? vehicle.getModel() : "";
             int    vehicleYear  = vehicle != null ? vehicle.getYear()  : 0;
-            String phone = b.getRenterPhone() != null ? b.getRenterPhone() : "";
+            String phone = "";
 
             emailService.sendBookingConfirmed(
                 userEmail, id, vehicleName,
