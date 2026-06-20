@@ -124,17 +124,20 @@ public class AdminUsersController {
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> dlCleanup(
             @RequestHeader(value = "X-User-Id", required = false) String adminId) {
-        List<User> stale = userRepository.findByDlStatus("PENDING_REVIEW");
+        // Safety: only reset users stuck in PENDING_REVIEW back to NONE
+        // so they are prompted to re-upload. Never auto-approve.
+        List<User> stale = userRepository.findByDlStatus("PENDING_REVIEW").stream()
+            .filter(u -> u.getDlUploadedAt() != null &&
+                u.getDlUploadedAt().isBefore(java.time.Instant.now().minus(72, java.time.temporal.ChronoUnit.HOURS)))
+            .collect(java.util.stream.Collectors.toList());
         int fixed = 0;
         for (User u : stale) {
-            u.setDlStatus("APPROVED");
-            u.setDlApprovedBy(adminId != null ? adminId : "system-cleanup");
-            u.setDlApprovedAt(java.time.Instant.now());
+            u.setDlStatus("NONE");  // reset to NONE — admin must manually approve
             userRepository.save(u);
             fixed++;
         }
         return ResponseEntity.ok(java.util.Map.of("fixed", fixed,
-            "message", fixed + " user(s) updated from PENDING_REVIEW to APPROVED"));
+            "message", fixed + " stale PENDING_REVIEW user(s) reset to NONE (not auto-approved)"));
     }
 
     // ── POST /api/auth/admin/users/{id}/dl-reject ─────────────────────────
