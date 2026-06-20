@@ -514,6 +514,7 @@ const BookingDialog: React.FC<Props> = ({
   // DL state
   const [dlStatus, setDlStatus]         = useState<string>("NONE");
   const [dlApprovedBy, setDlApprovedBy] = useState<string | null>(null);
+  const [dlApprovedAt, setDlApprovedAt] = useState<string | null>(null);
   const [dlChecked, setDlChecked]       = useState(false);
   const [dlFile, setDlFile]             = useState<File | null>(null);
   const [dlUploading, setDlUploading]   = useState(false);
@@ -526,7 +527,10 @@ const BookingDialog: React.FC<Props> = ({
 
   // Steps: 0=Configure, 1=DL Upload, 2=Insurance, 3=Pay Deposit, 4=Confirmed
   // If DL already valid: 0=Configure, 1=Insurance, 2=Pay Deposit, 3=Confirmed
-  const dlValid = dlStatus === "APPROVED" && !!dlApprovedBy;
+  const dlApprovalExpired = dlApprovedAt
+    ? (Date.now() - new Date(dlApprovedAt).getTime()) > 365 * 24 * 60 * 60 * 1000
+    : true;
+  const dlValid = dlStatus === "APPROVED" && !!dlApprovedBy && !dlApprovalExpired;
   const STEPS = dlValid
     ? ["Configure", "Insurance", "Pay Deposit", "Confirmed"]
     : ["Configure", "Driver License", "Insurance & Payment", "Confirmed"];
@@ -555,6 +559,7 @@ const BookingDialog: React.FC<Props> = ({
         .then(r => {
           setDlStatus(r.data?.dlStatus || "NONE");
         setDlApprovedBy(r.data?.dlApprovedBy || null);
+        setDlApprovedAt(r.data?.dlApprovedAt || null);
           setDlChecked(true);
         })
         .catch(() => { setDlStatus("NONE"); setDlChecked(true); });
