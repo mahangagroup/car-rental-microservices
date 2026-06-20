@@ -458,12 +458,16 @@ const AdminBookings: React.FC = () => {
                               </Button>
                             </>
                           )}
-                          {b.status === "CONFIRMED" && (
-                            <Tooltip title="Extend trip">
-                              <IconButton size="small" color="secondary" title="Manage booking"
+                          {(b.status === "CONFIRMED" || b.status === "REQUESTED" || b.status === "LICENSE_REVIEW") && (
+                            <Tooltip title="View booking detail">
+                              <IconButton size="small" color="secondary"
                                 onClick={() => navigate(`/admin/bookings/${b.id}`)}>
                                 <DescriptionIcon fontSize="small"/>
                               </IconButton>
+                            </Tooltip>
+                          )}
+                          {b.status === "CONFIRMED" && (
+                            <Tooltip title="Extend trip">
                               <IconButton size="small" color="primary" onClick={() => setExtendBooking(b)}>
                                 <ExtensionIcon fontSize="small" />
                               </IconButton>
