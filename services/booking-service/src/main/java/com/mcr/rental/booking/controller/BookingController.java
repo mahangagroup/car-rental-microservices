@@ -222,7 +222,7 @@ public class BookingController {
             default        -> { rate = vehicle.getDailyRate(); basePrice = rate*days; }
         }
         if (rideshare) mileageOption = "UNLIMITED";
-        double discountPercent = days >= 30 ? 20.0 : days >= 7 ? 10.0 : 0.0;
+        double discountPercent = 0.0; // No automatic discounts — weekly/monthly rates are set per vehicle
         double totalPrice  = basePrice - (basePrice * discountPercent / 100.0);
         double taxAmount   = totalPrice * (TAX_RATE / 100.0);
         double grandTotal  = totalPrice + taxAmount;
