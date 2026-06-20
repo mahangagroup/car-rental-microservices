@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Base64;
+import com.openhtmltopdf.pdfboxout.PdfRendererBuilder;
+import java.io.ByteArrayOutputStream;
 
 @Service
 public class BookingEmailService {
@@ -64,9 +66,13 @@ public class BookingEmailService {
 
         String contractHtml    = contractService.generateContract(booking, customerName, toEmail,
             customerPhone, vehicleMake, vehicleModel, vehicleYear, null);
-        String contractBase64  = Base64.getEncoder()
-            .encodeToString(contractHtml.getBytes(StandardCharsets.UTF_8));
-        String contractFilename = "MCR_Rental_Contract_" + shortId + ".html";
+        byte[] contractPdfBytes = htmlToPdf(contractHtml);
+        String contractBase64  = contractPdfBytes != null
+            ? Base64.getEncoder().encodeToString(contractPdfBytes)
+            : Base64.getEncoder().encodeToString(contractHtml.getBytes(StandardCharsets.UTF_8));
+        String contractFilename = contractPdfBytes != null
+            ? "MCR_Rental_Contract_" + shortId + ".pdf"
+            : "MCR_Rental_Contract_" + shortId + ".html";
 
         sendEmail(toEmail,     "✅ Booking Confirmed — MCR Car Rental #" + shortId, html, contractBase64, contractFilename);
         sendEmail(supportEmail,"✅ Booking Confirmed #" + shortId + " — " + vehicleName,
@@ -622,6 +628,20 @@ public class BookingEmailService {
 
         sendEmail(toEmail, "How was your " + vehicleName + " rental? Leave a review &#x2B50;",
             html, null, null);
+    }
+
+    private byte[] htmlToPdf(String html) {
+        try {
+            ByteArrayOutputStream os = new ByteArrayOutputStream();
+            PdfRendererBuilder builder = new PdfRendererBuilder();
+            builder.withHtmlContent(html, null);
+            builder.toStream(os);
+            builder.run();
+            return os.toByteArray();
+        } catch (Exception e) {
+            System.err.println("PDF conversion failed: " + e.getMessage());
+            return null;
+        }
     }
 
     private void sendEmail(String toEmail, String subject, String htmlContent,
