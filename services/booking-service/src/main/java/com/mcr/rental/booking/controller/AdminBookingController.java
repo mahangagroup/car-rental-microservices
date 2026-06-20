@@ -887,4 +887,45 @@ public class AdminBookingController {
         }
     }
 
+
+    /**
+     * POST /api/admin/bookings/{id}/resend-confirmation
+     * Resends the booking confirmation email with PDF contract attached.
+     */
+    @PostMapping("/api/admin/bookings/{id}/resend-confirmation")
+    public ResponseEntity<?> resendConfirmation(
+            @PathVariable("id") String id,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String userEmail   = userClient.getUserEmail(b.getUserId());
+            String userName    = userClient.getUserName(b.getUserId());
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null
+                ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                : "your vehicle";
+            String vehicleMake  = vehicle != null ? vehicle.getMake()  : "";
+            String vehicleModel = vehicle != null ? vehicle.getModel() : "";
+            int    vehicleYear  = vehicle != null ? vehicle.getYear()  : 0;
+            String phone = b.getRenterPhone() != null ? b.getRenterPhone() : "";
+
+            emailService.sendBookingConfirmed(
+                userEmail, id, vehicleName,
+                b.getStartDate(), b.getEndDate(),
+                b.getGrandTotal(), b.getDepositAmount(),
+                userName, phone, vehicleMake, vehicleModel, vehicleYear, b
+            );
+
+            return ResponseEntity.ok(Map.of("status", "sent", "email", userEmail));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
 }

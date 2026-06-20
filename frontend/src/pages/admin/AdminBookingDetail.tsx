@@ -42,6 +42,7 @@ const AdminBookingDetail: React.FC = () => {
   const [editDepositOpen,  setEditDepositOpen]  = useState(false);
   const [newDepositAmount, setNewDepositAmount] = useState("100");
   const [depositSaving,    setDepositSaving]    = useState(false);
+  const [resending,        setResending]        = useState(false);
   const [charges,        setCharges]        = useState<any[]>([]);
   const [chargesLoading, setChargesLoading] = useState(false);
   const [chargeType,     setChargeType]     = useState("TOLL");
