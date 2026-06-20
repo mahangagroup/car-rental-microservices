@@ -39,6 +39,9 @@ const AdminBookingDetail: React.FC = () => {
   const [success,   setSuccess]   = useState<string | null>(null);
   const [depositLoading, setDepositLoading] = useState(false);
   const [depositDone,    setDepositDone]    = useState(false);
+  const [editDepositOpen,  setEditDepositOpen]  = useState(false);
+  const [newDepositAmount, setNewDepositAmount] = useState("100");
+  const [depositSaving,    setDepositSaving]    = useState(false);
   const [charges,        setCharges]        = useState<any[]>([]);
   const [chargesLoading, setChargesLoading] = useState(false);
   const [chargeType,     setChargeType]     = useState("TOLL");
@@ -300,6 +303,55 @@ const AdminBookingDetail: React.FC = () => {
             >
               {depositLoading ? "Releasing..." : depositDone ? "✅ Deposit Released" : "Release Deposit"}
             </Button>
+            <Button
+              size="small"
+              variant="outlined"
+              color="warning"
+              sx={{ mt: 1, ml: 1, textTransform: "none", fontSize: "0.75rem" }}
+              onClick={() => { setNewDepositAmount(booking.depositAmount?.toFixed(2) || "100"); setEditDepositOpen(true); }}
+            >
+              ✏️ Edit Deposit
+            </Button>
+
+            {/* Edit Deposit Dialog */}
+            <Dialog open={editDepositOpen} onClose={() => setEditDepositOpen(false)} maxWidth="xs" fullWidth>
+              <DialogTitle>Update Deposit Amount</DialogTitle>
+              <DialogContent>
+                <Stack spacing={2} mt={1}>
+                  <Typography variant="body2" color="text.secondary">
+                    Current deposit: <strong>${booking.depositAmount?.toFixed(2)}</strong>
+                  </Typography>
+                  <TextField
+                    fullWidth type="number" label="New Deposit Amount ($)"
+                    value={newDepositAmount}
+                    onChange={e => setNewDepositAmount(e.target.value)}
+                    helperText="Standard deposit is $100"
+                  />
+                </Stack>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setEditDepositOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+                <Button variant="contained" disabled={depositSaving || !newDepositAmount}
+                  sx={{ textTransform: "none", fontWeight: 700 }}
+                  onClick={async () => {
+                    setDepositSaving(true);
+                    try {
+                      await api.patch(`/api/admin/bookings/${booking.id}/deposit`, {
+                        depositAmount: parseFloat(newDepositAmount)
+                      });
+                      setSuccess(`Deposit updated to $${parseFloat(newDepositAmount).toFixed(2)}`);
+                      setEditDepositOpen(false);
+                      // Refresh booking
+                      const r = await api.get(`/api/admin/bookings/${booking.id}`);
+                      setBooking(r.data);
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Failed to update deposit.");
+                    } finally { setDepositSaving(false); }
+                  }}>
+                  {depositSaving ? "Saving..." : "Update Deposit"}
+                </Button>
+              </DialogActions>
+            </Dialog>
           </Grid>
         </Grid>
       </Paper>
