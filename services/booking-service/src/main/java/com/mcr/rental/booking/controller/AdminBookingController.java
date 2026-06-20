@@ -856,4 +856,35 @@ public class AdminBookingController {
         return ResponseEntity.ok(additionalChargeRepo.findByBookingId(id));
     }
 
+
+    /**
+     * PATCH /api/admin/bookings/{id}/deposit
+     * Updates the deposit amount on a booking.
+     */
+    @PatchMapping("/api/admin/bookings/{id}/deposit")
+    public ResponseEntity<?> updateDeposit(
+            @PathVariable("id") String id,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+
+        Booking b = opt.get();
+        try {
+            double newDeposit = Double.parseDouble(body.getOrDefault("depositAmount", "100").toString());
+            b.setDepositAmount(newDeposit);
+            bookingRepo.save(b);
+            return ResponseEntity.ok(Map.of(
+                "status", "updated",
+                "bookingId", id,
+                "depositAmount", newDeposit
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid deposit amount"));
+        }
+    }
+
 }
