@@ -345,18 +345,8 @@ public class BackgroundCheckService {
 
     // ── Mock fallback (when Checkr not configured) ────────────────────────────
     private BackgroundCheckResult mockResult(BackgroundCheckRequest req) {
-        int score = 1;
-        if (req.isHasCriminalHistory()) return buildResult(6,
-            "Criminal history detected. Admin review required.");
-        if (req.isHasDUI()) score = Math.min(score + 3, 6);
-        else if (req.isHasMinorOffenses()) score += 1;
-        if (!req.isHasDrivingRecord()) score += 1;
-        if (req.getAge() > 0 && req.getAge() < 25) score = Math.min(score + 1, 6);
-
-        String notes = score >= 6 ? "Critical risk flags detected." :
-                       score == 5 ? "Driving history flagged. High deposit required." :
-                       score >= 3 ? "Minor risk factors. Elevated deposit applies." :
-                       "No significant risk factors found.";
-        return buildResult(score, notes);
+        // When Checkr is not configured, always return LOW risk / $100 deposit.
+        // Admin will manually review DL photos and background checks.
+        return buildResult(1, "Background check not configured. Default LOW risk assigned. Admin reviews DL manually.");
     }
 }
