@@ -732,4 +732,34 @@ public class BookingController {
             default       -> 0.5;
         };
     }
+
+    /**
+     * GET /api/bookings/host/{hostId}
+     * Returns all bookings for vehicles owned by a host.
+     */
+    @GetMapping("/host/{hostId}")
+    public ResponseEntity<?> getBookingsByHost(@PathVariable("hostId") String hostId) {
+        // Get all vehicle IDs for this host from vehicle service
+        try {
+            List<com.mcr.rental.booking.client.VehicleDto> hostVehicles =
+                vehicleClient.getVehiclesByHost(hostId);
+            if (hostVehicles == null || hostVehicles.isEmpty())
+                return ResponseEntity.ok(java.util.List.of());
+
+            java.util.Set<String> vehicleIds = hostVehicles.stream()
+                .map(com.mcr.rental.booking.client.VehicleDto::getId)
+                .collect(java.util.stream.Collectors.toSet());
+
+            List<Booking> bookings = repo.findAll().stream()
+                .filter(b -> vehicleIds.contains(b.getVehicleId()))
+                .sorted((a, b2) -> b2.getCreatedAt() != null && a.getCreatedAt() != null
+                    ? b2.getCreatedAt().compareTo(a.getCreatedAt()) : 0)
+                .collect(Collectors.toList());
+
+            return ResponseEntity.ok(bookings);
+        } catch (Exception e) {
+            return ResponseEntity.ok(java.util.List.of());
+        }
+    }
+
 }
