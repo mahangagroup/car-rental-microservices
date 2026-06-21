@@ -3,7 +3,7 @@ import {
   Box, Button, TextField, Typography, Paper, Stack, Divider,
   Alert, Chip, CircularProgress, FormControlLabel, Checkbox
 } from "@mui/material";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
 import api from "../api/client";
 
 type RiskResult = {
