@@ -483,6 +483,10 @@ const BookingDialog: React.FC<Props> = ({
   const [end, setEnd]                     = useState<Dayjs | null>(dayjs().add(1, "day"));
   const [rentalType, setRentalType]       = useState("DAILY");
   const [mileageOption, setMileageOption] = useState(mileageType === "UNLIMITED" ? "UNLIMITED" : "LIMITED");
+  const [renterAddress, setRenterAddress] = useState("");
+  const [renterCity,    setRenterCity]    = useState("");
+  const [renterState,   setRenterState]   = useState("");
+  const [renterZip,     setRenterZip]     = useState("");
   const [rideshare, setRideshare]         = useState(false);
   const [estimate, setEstimate]           = useState<Estimate | null>(null);
   const [loading, setLoading]             = useState(false);
@@ -686,6 +690,10 @@ const BookingDialog: React.FC<Props> = ({
   const proceedToInsurance = async () => {
     if (!estimate) { setError("Please calculate the price first."); return; }
     if (!start || !end) { setError("Please select your start and end dates."); return; }
+    if (!renterAddress.trim()) { setError("Please enter your street address."); return; }
+    if (!renterCity.trim())    { setError("Please enter your city."); return; }
+    if (!renterState.trim())   { setError("Please enter your state."); return; }
+    if (!renterZip.trim())     { setError("Please enter your ZIP code."); return; }
     if (!pickupTime) { setError("Please select a pickup time."); return; }
     setLoading(true); setError(null);
     try {
@@ -698,6 +706,7 @@ const BookingDialog: React.FC<Props> = ({
         rideshareBooking: rideshare,
         referralCode: referralCode || undefined,
         promoCode: promoResult ? promoCode.trim().toUpperCase() : undefined,
+        renterAddress, renterCity, renterState, renterZip,
       });
       setBookingId(res.data.id || "");
       // If DL is valid go to insurance (step 1), otherwise go to DL upload (step 1 too, but DL step renders)

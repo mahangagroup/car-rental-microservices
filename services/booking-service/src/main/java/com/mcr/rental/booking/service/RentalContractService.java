@@ -150,6 +150,7 @@ public class RentalContractService {
                     <tr><td>Full Name</td><td>%s</td></tr>
                     <tr><td>Email</td><td>%s</td></tr>
                     <tr><td>Phone</td><td>%s</td></tr>
+                    <tr><td>Address</td><td>%s</td></tr>
                     <tr><td>Driver License</td><td>%s (%s)</td></tr>
                 </table>
 
@@ -202,6 +203,7 @@ public class RentalContractService {
                 "SIGNED_OFFLINE".equals(c.getStatus()) ? "INFORMATIONAL COPY — SIGNED OFFLINE" : c.getStatus(),
                 // Renter
                 nvl(c.getRenterName()), nvl(c.getRenterEmail()), nvl(c.getRenterPhone()),
+                nvl(c.getRenterAddress()),
                 nvl(c.getRenterLicenseNumber()), nvl(c.getRenterLicenseState()),
                 // Vehicle
                 nvl(c.getVehicleName()),
@@ -243,6 +245,14 @@ public class RentalContractService {
         c.setRenterName(customerName);
         c.setRenterEmail(customerEmail);
         c.setRenterPhone(customerPhone != null ? customerPhone : "");
+        String addr = booking.getRenterAddress() != null ? booking.getRenterAddress() : "";
+        if (booking.getRenterCity() != null && !booking.getRenterCity().isBlank())
+            addr += ", " + booking.getRenterCity();
+        if (booking.getRenterState() != null && !booking.getRenterState().isBlank())
+            addr += ", " + booking.getRenterState();
+        if (booking.getRenterZip() != null && !booking.getRenterZip().isBlank())
+            addr += " " + booking.getRenterZip();
+        c.setRenterAddress(addr);
         c.setStartDate(booking.getStartDate() != null ? booking.getStartDate().toString() : "");
         c.setEndDate(booking.getEndDate() != null ? booking.getEndDate().toString() : "");
         c.setPickupTime(booking.getPickupTime());

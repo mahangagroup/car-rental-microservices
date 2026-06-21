@@ -257,6 +257,10 @@ public class BookingController {
         b.setTotalPrice(totalPrice);  b.setTaxRate(TAX_RATE);
         b.setTaxAmount(taxAmount);    b.setGrandTotal(grandTotal);
         b.setDepositAmount(deposit);  b.setMileageOption(mileageOption);
+        b.setRenterAddress(body.getOrDefault("renterAddress", "").toString());
+        b.setRenterCity(body.getOrDefault("renterCity", "").toString());
+        b.setRenterState(body.getOrDefault("renterState", "").toString());
+        b.setRenterZip(body.getOrDefault("renterZip", "").toString());
         b.setMilesPerDay(vehicle.getMilesPerDay());
         b.setExtraMileRate(vehicle.getExtraMileRate());
         b.setPickupTime(pickupTime);

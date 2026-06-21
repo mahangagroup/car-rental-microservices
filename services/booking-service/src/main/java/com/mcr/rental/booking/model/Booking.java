@@ -39,6 +39,10 @@ public class Booking {
 
     private boolean rideshareBooking;
     private String  depositPaymentIntentId;
+    private String  renterAddress;
+    private String  renterCity;
+    private String  renterState;
+    private String  renterZip;
     private double  depositCashPaid     = 0.0;
     private double  depositCardPaid     = 0.0;
     private double  rentalCashPaid      = 0.0;
@@ -140,6 +144,14 @@ public class Booking {
 
     public boolean isRideshareBooking() { return rideshareBooking; }
     public String  getDepositPaymentIntentId() { return depositPaymentIntentId; }
+    public String  getRenterAddress() { return renterAddress; }
+    public void    setRenterAddress(String v) { this.renterAddress = v; }
+    public String  getRenterCity() { return renterCity; }
+    public void    setRenterCity(String v) { this.renterCity = v; }
+    public String  getRenterState() { return renterState; }
+    public void    setRenterState(String v) { this.renterState = v; }
+    public String  getRenterZip() { return renterZip; }
+    public void    setRenterZip(String v) { this.renterZip = v; }
     public double  getDepositCashPaid()    { return depositCashPaid; }
     public void    setDepositCashPaid(double v) { this.depositCashPaid = v; }
     public double  getDepositCardPaid()    { return depositCardPaid; }
