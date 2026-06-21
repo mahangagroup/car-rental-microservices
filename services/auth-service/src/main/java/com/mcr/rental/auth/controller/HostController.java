@@ -3,6 +3,9 @@ package com.mcr.rental.auth.controller;
 import com.mcr.rental.auth.model.Host;
 import com.mcr.rental.auth.repository.HostRepository;
 import org.springframework.http.ResponseEntity;
+import com.sendgrid.*;
+import com.sendgrid.helpers.mail.*;
+import com.sendgrid.helpers.mail.objects.*;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
 
@@ -77,6 +80,36 @@ public class HostController {
             if (body.containsKey("notes"))
                 h.setNotes(body.get("notes").toString());
             hostRepo.save(h);
+            // Send approval/rejection email
+            if (body.containsKey("status")) {
+                String newStatus = body.get("status").toString();
+                String name = h.getContactName() != null ? h.getContactName() : "there";
+                String biz  = h.getBusinessName() != null ? h.getBusinessName() : "your business";
+                if ("APPROVED".equals(newStatus)) {
+                    String html = "<div style='font-family:sans-serif;max-width:600px;margin:auto'>"
+                        + "<h2 style='color:#2e7d32'>🎉 You're Approved as an MCR Host!</h2>"
+                        + "<p>Hi " + name + ",</p>"
+                        + "<p>Great news! Your host application for <strong>" + biz + "</strong> has been approved.</p>"
+                        + "<p>You can now access your <strong>Host Dashboard</strong> to view your vehicles, bookings, and earnings.</p>"
+                        + "<p style='margin:24px 0'><a href='https://drivemcr.com/host/dashboard' "
+                        + "style='background:#1976d2;color:white;padding:12px 24px;border-radius:6px;text-decoration:none;font-weight:bold'>"
+                        + "Go to Host Dashboard →</a></p>"
+                        + "<p>Your commission rate is set at <strong>" + h.getCommissionRate() + "%</strong>. "
+                        + "You keep <strong>" + (100 - h.getCommissionRate()) + "%</strong> of each booking.</p>"
+                        + "<p>Questions? Reply to this email or contact support@drivemcr.com</p>"
+                        + "<p>Welcome to the MCR family!<br/>— The MCR Team</p></div>";
+                    sendHostEmail(h.getEmail(), name, "🎉 You're Approved as an MCR Host!", html);
+                } else if ("SUSPENDED".equals(newStatus)) {
+                    String html = "<div style='font-family:sans-serif;max-width:600px;margin:auto'>"
+                        + "<h2 style='color:#c62828'>MCR Host Application Update</h2>"
+                        + "<p>Hi " + name + ",</p>"
+                        + "<p>Thank you for your interest in becoming an MCR host.</p>"
+                        + "<p>Unfortunately, we are unable to approve your application for <strong>" + biz + "</strong> at this time.</p>"
+                        + "<p>If you have questions or believe this was an error, please contact us at support@drivemcr.com.</p>"
+                        + "<p>— The MCR Team</p></div>";
+                    sendHostEmail(h.getEmail(), name, "MCR Host Application Update", html);
+                }
+            }
             return ResponseEntity.ok(h);
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -92,4 +125,24 @@ public class HostController {
             "active", h.isActive()
         ))).orElse(ResponseEntity.notFound().build());
     }
+
+    private void sendHostEmail(String toEmail, String toName, String subject, String html) {
+        try {
+            String apiKey = System.getenv("SENDGRID_API_KEY");
+            if (apiKey == null || apiKey.isBlank()) return;
+            Email from    = new Email("support@drivemcr.com", "MCR Car Rental");
+            Email to      = new Email(toEmail, toName);
+            Content content = new Content("text/html", html);
+            Mail mail     = new Mail(from, subject, to, content);
+            SendGrid sg   = new SendGrid(apiKey);
+            Request req   = new Request();
+            req.setMethod(Method.POST);
+            req.setEndpoint("mail/send");
+            req.setBody(mail.build());
+            sg.api(req);
+        } catch (Exception e) {
+            System.err.println("[HostEmail] Failed to send: " + e.getMessage());
+        }
+    }
+
 }
