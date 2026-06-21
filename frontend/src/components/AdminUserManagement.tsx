@@ -21,6 +21,7 @@ type User = {
   riskBucket: string;
   depositAmount: number;
   bookingRestricted: boolean;
+  flagged: boolean;
   emailVerified: boolean;
   createdAt: string;
 };
@@ -129,6 +130,14 @@ const AdminUserManagement: React.FC = () => {
     } catch { setError("Failed to update restriction."); }
   };
 
+  const toggleFlag = async (u: any) => {
+    try {
+      await api.patch(`/api/auth/admin/users/${u.id}/flag`, { flagged: !u.flagged, bookingRestricted: !u.flagged });
+      setUsers(prev => prev.map(x => x.id === u.id ? { ...x, flagged: !x.flagged, bookingRestricted: !x.flagged } : x));
+      setSuccess(`User ${u.email} ${u.flagged ? "unflagged" : "flagged and restricted"}`);
+    } catch { setError("Failed to update flag."); }
+  };
+
   return (
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
@@ -233,13 +242,25 @@ const AdminUserManagement: React.FC = () => {
                       ) : "—"}
                     </TableCell>
                     <TableCell>
-                      <Chip
-                        label={u.bookingRestricted ? "Restricted" : "Active"}
-                        size="small"
-                        color={u.bookingRestricted ? "error" : "success"}
-                        sx={{ fontSize: "0.65rem", fontWeight: 600, cursor: "pointer" }}
-                        onClick={() => toggleRestriction(u)}
-                      />
+                      <Stack spacing={0.5}>
+                        <Chip
+                          label={u.bookingRestricted ? "Restricted" : "Active"}
+                          size="small"
+                          color={u.bookingRestricted ? "error" : "success"}
+                          sx={{ fontSize: "0.65rem", fontWeight: 600, cursor: "pointer" }}
+                          onClick={() => toggleRestriction(u)}
+                        />
+                        {u.flagged && (
+                          <Chip label="🚩 Flagged" size="small" color="warning"
+                            sx={{ fontSize: "0.65rem", fontWeight: 600, cursor: "pointer" }}
+                            onClick={() => toggleFlag(u)} />
+                        )}
+                        {!u.flagged && (
+                          <Chip label="Flag" size="small" variant="outlined"
+                            sx={{ fontSize: "0.65rem", cursor: "pointer", color: "text.secondary" }}
+                            onClick={() => toggleFlag(u)} />
+                        )}
+                      </Stack>
                     </TableCell>
                     <TableCell>
                       <Typography variant="caption" color="text.secondary">
