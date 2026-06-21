@@ -16,6 +16,20 @@ public class VehicleClient {
         .build();
   }
 
+  public java.util.List<VehicleDto> getVehiclesByHost(String hostId) {
+    try {
+      VehicleDto[] vehicles = webClient.get()
+          .uri("/api/vehicles?hostId=" + hostId)
+          .retrieve()
+          .bodyToMono(VehicleDto[].class)
+          .block();
+      return vehicles != null ? java.util.Arrays.asList(vehicles) : java.util.List.of();
+    } catch (Exception e) {
+      System.err.println("Failed to fetch host vehicles: " + e.getMessage());
+      return java.util.List.of();
+    }
+  }
+
   public VehicleDto getVehicleById(String id) {
     return webClient.get()
         .uri("/api/vehicles/{id}", id)
