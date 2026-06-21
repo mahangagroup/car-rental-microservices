@@ -44,6 +44,7 @@ public class RentalSettingsController {
         if (incoming.getDropoffBufferHours() >= 0)
             current.setDropoffBufferHours(incoming.getDropoffBufferHours());
         current.setSameDayBookingAllowed(incoming.isSameDayBookingAllowed());
+        current.setDefaultHostCommission(incoming.getDefaultHostCommission());
         current.setUpdatedBy(adminId);
         current.setUpdatedAt(Instant.now());
 

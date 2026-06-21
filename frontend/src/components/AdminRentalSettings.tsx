@@ -17,6 +17,7 @@ type RentalSettings = {
   dayCalculationMethod: string;
   dropoffBufferHours: number;
   sameDayBookingAllowed: boolean;
+  defaultHostCommission: number;
   whatsappNumber: string;
   supportEmail: string;
   businessHours: string;
@@ -168,6 +169,27 @@ const AdminRentalSettings: React.FC = () => {
                   </MenuItem>
                 </Select>
               </FormControl>
+
+              {/* Host Commission */}
+              <Box>
+                <Typography variant="body2" fontWeight={600} mb={0.5}>
+                  Default Host Commission (%)
+                </Typography>
+                <Typography variant="caption" color="text.secondary" display="block" mb={1}>
+                  MCR takes this % from each booking on host vehicles. Hosts keep the rest.
+                  Currently: hosts keep <strong>{100 - (draft.defaultHostCommission || 15)}%</strong>
+                </Typography>
+                <Stack direction="row" spacing={2} alignItems="center">
+                  <TextField type="number" size="small" sx={{ width: 120 }}
+                    value={draft.defaultHostCommission ?? 15}
+                    onChange={e => setDraft({ ...draft, defaultHostCommission: Number(e.target.value) })}
+                    inputProps={{ min: 0, max: 50, step: 0.5 }}/>
+                  <Chip label={`Host keeps ${100 - (draft.defaultHostCommission || 15)}%`}
+                    color="success" size="small" sx={{ fontWeight: 700 }}/>
+                  <Chip label={`MCR takes ${draft.defaultHostCommission || 15}%`}
+                    color="primary" size="small" sx={{ fontWeight: 700 }}/>
+                </Stack>
+              </Box>
 
               <FormControlLabel
                 control={

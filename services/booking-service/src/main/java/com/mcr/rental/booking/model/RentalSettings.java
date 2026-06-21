@@ -15,7 +15,8 @@ public class RentalSettings {
     private int    minLeadTimeHours     = 2;
     private String dayCalculationMethod = "ROLLING";
     private int    dropoffBufferHours   = 1;
-    private boolean sameDayBookingAllowed = true;
+    private boolean sameDayBookingAllowed  = true;
+    private double  defaultHostCommission  = 15.0; // % MCR takes from host bookings
 
     private List<String> allowedPickupTimes = List.of(
         "07:00","08:00","09:00","10:00","11:00","12:00",
@@ -41,6 +42,8 @@ public class RentalSettings {
     public int getDropoffBufferHours()             { return dropoffBufferHours; }
     public void setDropoffBufferHours(int v)       { this.dropoffBufferHours = v; }
     public boolean isSameDayBookingAllowed()       { return sameDayBookingAllowed; }
+    public double  getDefaultHostCommission()        { return defaultHostCommission; }
+    public void    setDefaultHostCommission(double v){ this.defaultHostCommission = v; }
     public void setSameDayBookingAllowed(boolean v){ this.sameDayBookingAllowed = v; }
     public List<String> getAllowedPickupTimes()    { return allowedPickupTimes; }
     public void setAllowedPickupTimes(List<String> v) { this.allowedPickupTimes = v; }
