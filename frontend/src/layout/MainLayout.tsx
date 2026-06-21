@@ -16,6 +16,14 @@ type Props = {
 const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, centered = false }) => {
   const { roles } = useAuth();
   const isAdmin = roles?.includes("ADMIN");
+  const [hostStatus, setHostStatus] = useState<string|null>(null);
+
+  useEffect(() => {
+    if (!isAuthenticated) { setHostStatus(null); return; }
+    api.get("/api/auth/hosts/me")
+      .then(r => setHostStatus(r.data?.status || null))
+      .catch(() => setHostStatus(null));
+  }, [isAuthenticated]);
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
