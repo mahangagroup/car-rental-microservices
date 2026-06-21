@@ -41,6 +41,19 @@ public class UserClient {
         }
     }
 
+    public UserDto getUser(String userId) {
+        try {
+            return webClient.get()
+                .uri("/api/auth/admin/users/" + userId)
+                .retrieve()
+                .bodyToMono(UserDto.class)
+                .block();
+        } catch (Exception e) {
+            System.err.println("Failed to fetch user: " + e.getMessage());
+            return null;
+        }
+    }
+
     public String getUserPhone(String userId) {
         try {
             UserDto user = webClient.get()
@@ -57,19 +70,28 @@ public class UserClient {
 
     // ── DTO ────────────────────────────────────────────────────────────────
     public static class UserDto {
-        private String id;
-        private String email;
-        private String name;
-        private String phone;
+        private String  id;
+        private String  email;
+        private String  name;
+        private String  phone;
+        private boolean emailVerified;
+        private boolean bookingRestricted;
+        private boolean flagged;
 
-        public String getId()    { return id; }
-        public String getEmail() { return email; }
-        public String getName()  { return name; }
-        public String getPhone() { return phone; }
+        public String  getId()               { return id; }
+        public String  getEmail()            { return email; }
+        public String  getName()             { return name; }
+        public String  getPhone()            { return phone; }
+        public boolean isEmailVerified()     { return emailVerified; }
+        public boolean isBookingRestricted() { return bookingRestricted; }
+        public boolean isFlagged()           { return flagged; }
 
-        public void setId(String id)       { this.id = id; }
-        public void setEmail(String email) { this.email = email; }
-        public void setName(String name)   { this.name = name; }
-        public void setPhone(String phone) { this.phone = phone; }
+        public void setId(String id)                       { this.id = id; }
+        public void setEmail(String email)                 { this.email = email; }
+        public void setName(String name)                   { this.name = name; }
+        public void setPhone(String phone)                 { this.phone = phone; }
+        public void setEmailVerified(boolean v)            { this.emailVerified = v; }
+        public void setBookingRestricted(boolean v)        { this.bookingRestricted = v; }
+        public void setFlagged(boolean v)                  { this.flagged = v; }
     }
 }

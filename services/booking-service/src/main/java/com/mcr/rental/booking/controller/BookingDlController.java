@@ -202,6 +202,18 @@ public class BookingDlController {
         booking.setDlRejectionReason(reason);  // internal notes — not shown to customer
         booking.setDlRejectedBy(adminId);
         booking.setDlRejectedAt(Instant.now());
+
+        // Auto-flag user account when DL is rejected
+        try {
+            webClient.patch()
+                .uri(authServiceUrl + "/api/auth/admin/users/" + booking.getUserId() + "/flag")
+                .bodyValue(java.util.Map.of("flagged", true, "bookingRestricted", true,
+                    "flagReason", "DL rejected: " + reason))
+                .retrieve().toBodilessEntity().block();
+            System.out.println("[DL Reject] Flagged user: " + booking.getUserId());
+        } catch (Exception e) {
+            System.err.println("[DL Reject] Failed to flag user: " + e.getMessage());
+        }
         repo.save(booking);
 
         // Notify customer

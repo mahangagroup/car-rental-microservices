@@ -158,4 +158,22 @@ public class AdminUsersController {
             return ResponseEntity.ok(Map.of("status", "REJECTED", "reason", reason));
         }).orElse(ResponseEntity.notFound().build());
     }
+
+    @PatchMapping("/{id}/flag")
+    public ResponseEntity<?> flagUser(@PathVariable("id") String id,
+            @RequestBody java.util.Map<String, Object> body) {
+        return userRepository.findById(id).map(u -> {
+            if (body.containsKey("flagged"))
+                u.setFlagged(Boolean.parseBoolean(body.get("flagged").toString()));
+            if (body.containsKey("bookingRestricted"))
+                u.setBookingRestricted(Boolean.parseBoolean(body.get("bookingRestricted").toString()));
+            if (body.containsKey("flagReason") && u instanceof Object) {
+                System.out.println("[Flag] User " + id + " flagged: " + body.get("flagReason"));
+            }
+            userRepository.save(u);
+            return ResponseEntity.ok(java.util.Map.of("flagged", u.isFlagged(),
+                "bookingRestricted", u.isBookingRestricted()));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
 }

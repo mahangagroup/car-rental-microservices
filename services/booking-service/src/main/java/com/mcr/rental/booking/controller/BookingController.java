@@ -194,6 +194,23 @@ public class BookingController {
             }
         }
 
+        // ── User restriction checks ──────────────────────────────────────
+        com.mcr.rental.booking.client.UserClient.UserDto userInfo = userClient.getUser(userId);
+        if (userInfo != null) {
+            if (!userInfo.isEmailVerified()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Please verify your email address before booking. Check your inbox for a verification link."));
+            }
+            if (userInfo.isBookingRestricted()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Your account has been restricted from making bookings. Please contact support@drivemcr.com."));
+            }
+            if (userInfo.isFlagged()) {
+                return ResponseEntity.badRequest().body(Map.of(
+                    "error", "Your account requires review before booking. Please contact support@drivemcr.com."));
+            }
+        }
+
         VehicleDto vehicle = vehicleClient.getVehicleById(vehicleId);
         if (vehicle == null) return ResponseEntity.badRequest().body(Map.of("error", "vehicle not found"));
 
