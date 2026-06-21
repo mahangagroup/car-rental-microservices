@@ -87,24 +87,6 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
       <Footer />
     </Box>
 
-    {/* Footer */}
-    <Box component="footer" sx={{ mt: "auto", py: 1.5, px: 2,
-      backgroundColor: "grey.100", borderTop: "1px solid", borderColor: "grey.200",
-      textAlign: "center" }}>
-      <Typography variant="caption" color="text.secondary">
-        © {new Date().getFullYear()} MCR Car Rental · {" "}
-        <RouterLink to="/become-a-host"
-          style={{ color: "inherit", fontSize: "0.7rem", opacity: 0.6 }}>
-          List your car with MCR
-        </RouterLink>
-        {hostStatus === "APPROVED" && (
-          <> · <RouterLink to="/host/dashboard"
-            style={{ color: "inherit", fontSize: "0.7rem", opacity: 0.6 }}>
-            Host Dashboard
-          </RouterLink></>
-        )}
-      </Typography>
-    </Box>
   );
 };
 

@@ -65,6 +65,15 @@ const Footer: React.FC = () => {
             <SmartToyIcon sx={{ fontSize: 13 }} />
             Ask MCR
           </Link>
+          <Link
+            component={RouterLink}
+            to="/become-a-host"
+            color="rgba(255,255,255,0.4)"
+            underline="hover"
+            variant="caption"
+          >
+            List your car with MCR
+          </Link>
         </Stack>
       </Stack>
 
