@@ -35,21 +35,7 @@ public class HostController {
         h.setAddress(body.getOrDefault("address", "").toString());
         h.setStatus("PENDING");
         h.setActive(false);
-        // Fetch default commission from booking-service settings
-        try {
-            org.springframework.web.reactive.function.client.WebClient wc =
-                org.springframework.web.reactive.function.client.WebClient.create(
-                    System.getenv().getOrDefault("BOOKING_SERVICE_URL",
-                    "http://booking-service.railway.internal:80"));
-            java.util.Map settings = wc.get().uri("/api/admin/settings")
-                .retrieve().bodyToMono(java.util.Map.class).block();
-            if (settings != null && settings.containsKey("defaultHostCommission")) {
-                double rate = Double.parseDouble(settings.get("defaultHostCommission").toString());
-                h.setCommissionRate(rate);
-            }
-        } catch (Exception e) {
-            System.err.println("[Host] Could not fetch default commission: " + e.getMessage());
-        }
+        h.setCommissionRate(15.0); // Default 15% — admin can adjust per host after approval
         hostRepo.save(h);
         return ResponseEntity.ok(Map.of("status", "PENDING",
             "message", "Application received! We'll review and contact you within 24 hours."));
