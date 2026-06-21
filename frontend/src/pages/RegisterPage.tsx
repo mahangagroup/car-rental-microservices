@@ -46,6 +46,8 @@ const minDob = (): string => {
 
 const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isHostRef = new URLSearchParams(location.search).get("ref") === "host";
 
   // Basic fields
   const [email, setEmail]       = useState("");
@@ -172,9 +174,13 @@ const RegisterPage: React.FC = () => {
   // ── Registration form ──
   return (
     <Paper sx={{ p: 4, maxWidth: 480, mx: "auto", mt: 4, borderRadius: 3 }}>
-      <Typography variant="h5" fontWeight={700} mb={0.5}>Create Account</Typography>
+      <Typography variant="h5" fontWeight={700} mb={0.5}>
+        {isHostRef ? "Create Your Host Account" : "Create Account"}
+      </Typography>
       <Typography variant="body2" color="text.secondary" mb={3}>
-        Join MCR Car Rental — premium vehicles for every journey.
+        {isHostRef
+          ? "Set up your account to start listing your vehicle on MCR and earning income."
+          : "Join MCR Car Rental — premium vehicles for every journey."}
       </Typography>
 
       <Box component="form" onSubmit={handleSubmit}>
