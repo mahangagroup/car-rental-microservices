@@ -46,7 +46,7 @@ const AppRoutes: React.FC = () => {
     <MainLayout isAuthenticated={isAuth} onLogout={logout} centered={isCentered}>
       <Routes>
         <Route path="/"                              element={isAuth ? <DashboardPage /> : <VehiclesPage />} />
-        <Route path="/dashboard"                      element={isAuth ? <DashboardPage /> : <Navigate to="/login" />} />
+        <Route path="/dashboard"                      element={isAuth ? <DashboardPage /> : <Navigate to="/register?ref=host" />} />
         <Route path="/vehicles"                      element={<VehiclesPage />} />
         <Route path="/vehicles/:id"                  element={<VehicleDetailPage />} />
         <Route path="/book/:vehicleId"                element={isAuth ? <BookingPage /> : <Navigate to="/login" />} />
