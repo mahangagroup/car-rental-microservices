@@ -181,11 +181,18 @@ const DashboardPage: React.FC = () => {
                   </Typography>
                 </Box>
                 <Stack direction="row" spacing={1}>
-                  {["LICENSE_REVIEW","REQUESTED"].includes(b.status) && (
-                    <Button size="small" variant="contained" color="success"
+                  {b.status === "LICENSE_REVIEW" && (
+                    <Button size="small" variant="contained" color="warning"
                       onClick={() => navigate(`/book/${b.vehicleId}?resume=${b.id}`)}
                       sx={{ textTransform: "none", fontWeight: 700, fontSize: "0.75rem", borderRadius: 2 }}>
-                      {b.status === "LICENSE_REVIEW" ? "🕐 Check Status" : "✅ Continue →"}
+                      🕐 Check Status
+                    </Button>
+                  )}
+                  {b.status === "REQUESTED" && (
+                    <Button size="small" variant="contained" color="success"
+                      onClick={() => navigate(`/pay/${b.id}`)}
+                      sx={{ textTransform: "none", fontWeight: 700, fontSize: "0.75rem", borderRadius: 2 }}>
+                      💳 Pay Now
                     </Button>
                   )}
                   {["CONFIRMED","REQUESTED"].includes(b.status) && (
