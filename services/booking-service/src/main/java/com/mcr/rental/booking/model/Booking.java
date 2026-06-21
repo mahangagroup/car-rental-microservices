@@ -39,6 +39,12 @@ public class Booking {
 
     private boolean rideshareBooking;
     private String  depositPaymentIntentId;
+    private double  depositCashPaid     = 0.0;
+    private double  depositCardPaid     = 0.0;
+    private double  rentalCashPaid      = 0.0;
+    private double  rentalCardPaid      = 0.0;
+    private boolean depositCollected    = false;
+    private boolean rentalFeeCollected  = false;
     private String  dlRejectionReason;
     private String  dlRejectedBy;
     private java.time.Instant dlRejectedAt;
@@ -134,6 +140,18 @@ public class Booking {
 
     public boolean isRideshareBooking() { return rideshareBooking; }
     public String  getDepositPaymentIntentId() { return depositPaymentIntentId; }
+    public double  getDepositCashPaid()    { return depositCashPaid; }
+    public void    setDepositCashPaid(double v) { this.depositCashPaid = v; }
+    public double  getDepositCardPaid()    { return depositCardPaid; }
+    public void    setDepositCardPaid(double v) { this.depositCardPaid = v; }
+    public double  getRentalCashPaid()     { return rentalCashPaid; }
+    public void    setRentalCashPaid(double v) { this.rentalCashPaid = v; }
+    public double  getRentalCardPaid()     { return rentalCardPaid; }
+    public void    setRentalCardPaid(double v) { this.rentalCardPaid = v; }
+    public boolean isDepositCollected()    { return depositCollected; }
+    public void    setDepositCollected(boolean v) { this.depositCollected = v; }
+    public boolean isRentalFeeCollected()  { return rentalFeeCollected; }
+    public void    setRentalFeeCollected(boolean v) { this.rentalFeeCollected = v; }
     public String  getDlRejectionReason() { return dlRejectionReason; }
     public void    setDlRejectionReason(String v) { this.dlRejectionReason = v; }
     public String  getDlRejectedBy() { return dlRejectedBy; }

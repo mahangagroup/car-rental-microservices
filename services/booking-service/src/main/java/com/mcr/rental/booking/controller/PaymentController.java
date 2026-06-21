@@ -327,4 +327,45 @@ public class PaymentController {
         }
     }
 
+
+    /**
+     * POST /api/payments/record-cash
+     * Records a cash payment for deposit or rental fee.
+     * If both are collected, booking is auto-confirmed.
+     */
+    @PostMapping("/record-cash")
+    public ResponseEntity<?> recordCash(@RequestBody Map<String, Object> body) {
+        try {
+            String bookingId = body.get("bookingId").toString();
+            String type      = body.get("type").toString(); // "deposit" or "rental"
+            double amount    = Double.parseDouble(body.get("amount").toString());
+
+            Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+            if (opt.isEmpty()) return ResponseEntity.notFound().build();
+            com.mcr.rental.booking.model.Booking b = opt.get();
+
+            if ("deposit".equals(type)) {
+                b.setDepositCashPaid(amount);
+                b.setDepositCollected(true);
+            } else if ("rental".equals(type)) {
+                b.setRentalCashPaid(amount);
+                b.setRentalFeeCollected(true);
+            }
+
+            // Auto-confirm if both deposit and rental are collected
+            if (b.isDepositCollected() && b.isRentalFeeCollected()) {
+                b.setStatus("CONFIRMED");
+            }
+
+            bookingRepo.save(b);
+            return ResponseEntity.ok(Map.of(
+                "status", b.getStatus(),
+                "depositCollected", b.isDepositCollected(),
+                "rentalFeeCollected", b.isRentalFeeCollected()
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
 }
