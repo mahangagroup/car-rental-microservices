@@ -205,11 +205,7 @@ public class BookingDlController {
 
         // Auto-flag user account when DL is rejected
         try {
-            webClient.patch()
-                .uri(authServiceUrl + "/api/auth/admin/users/" + booking.getUserId() + "/flag")
-                .bodyValue(java.util.Map.of("flagged", true, "bookingRestricted", true,
-                    "flagReason", "DL rejected: " + reason))
-                .retrieve().toBodilessEntity().block();
+            userClient.flagUser(booking.getUserId(), reason);
             System.out.println("[DL Reject] Flagged user: " + booking.getUserId());
         } catch (Exception e) {
             System.err.println("[DL Reject] Failed to flag user: " + e.getMessage());

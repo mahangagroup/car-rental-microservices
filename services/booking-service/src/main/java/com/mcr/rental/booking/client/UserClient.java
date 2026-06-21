@@ -41,6 +41,17 @@ public class UserClient {
         }
     }
 
+    public void flagUser(String userId, String reason) {
+        try {
+            webClient.patch()
+                .uri("/api/auth/admin/users/" + userId + "/flag")
+                .bodyValue(java.util.Map.of("flagged", true, "bookingRestricted", true))
+                .retrieve().toBodilessEntity().block();
+        } catch (Exception e) {
+            System.err.println("Failed to flag user: " + e.getMessage());
+        }
+    }
+
     public UserDto getUser(String userId) {
         try {
             return webClient.get()
