@@ -55,6 +55,7 @@ public class Vehicle {
 
     // Pickup Locations
     private List<String> pickupLocationIds;
+    private String       hostId = "MCR_OWNER";  // MCR_OWNER = platform's own vehicle
     private boolean      deliveryAvailable;
     private int          deliveryRadiusMiles;
     private java.math.BigDecimal deliveryFee;
@@ -116,6 +117,8 @@ public class Vehicle {
     public void setCustomRules(List<String> v) { this.customRules = v; }
     public List<String> getPickupLocationIds() { return pickupLocationIds; }
     public void setPickupLocationIds(List<String> v) { this.pickupLocationIds = v; }
+    public String  getHostId() { return hostId != null ? hostId : "MCR_OWNER"; }
+    public void    setHostId(String v) { this.hostId = v; }
     public boolean isDeliveryAvailable() { return deliveryAvailable; }
     public java.math.BigDecimal getDeliveryFee() { return deliveryFee; }
     public void setDeliveryFee(java.math.BigDecimal v) { this.deliveryFee = v; }

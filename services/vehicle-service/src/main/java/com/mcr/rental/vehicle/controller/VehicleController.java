@@ -75,6 +75,7 @@ public class VehicleController {
         dto.setNoOffRoading(v.isNoOffRoading());
         dto.setCustomRules(v.getCustomRules());
         dto.setPickupLocationIds(v.getPickupLocationIds());
+        dto.setHostId(v.getHostId());
         dto.setDeliveryAvailable(v.isDeliveryAvailable());
         dto.setDeliveryFee(v.getDeliveryFee() != null ? v.getDeliveryFee().doubleValue() : null);
         dto.setDeliveryRadiusMiles(v.getDeliveryRadiusMiles());

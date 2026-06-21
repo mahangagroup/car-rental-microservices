@@ -35,6 +35,7 @@ public class VehicleDto {
     private boolean         noOffRoading;
     private List<String>    customRules;
     private List<String>    pickupLocationIds;
+    private String          hostId;
     private boolean         deliveryAvailable;
     private int             deliveryRadiusMiles;
     private Double          deliveryFee;
@@ -100,6 +101,8 @@ public class VehicleDto {
     public void setPickupLocationIds(List<String> v) { this.pickupLocationIds = v; }
     public Double getDeliveryFee() { return deliveryFee; }
     public void setDeliveryFee(Double v) { this.deliveryFee = v; }
+    public String  getHostId() { return hostId; }
+    public void    setHostId(String v) { this.hostId = v; }
     public boolean isDeliveryAvailable() { return deliveryAvailable; }
     public void setDeliveryAvailable(boolean v) { this.deliveryAvailable = v; }
     public int getDeliveryRadiusMiles() { return deliveryRadiusMiles; }
