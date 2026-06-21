@@ -35,30 +35,8 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
           <Button color="inherit" component={RouterLink} to="/">
             Home
           </Button>
-          <Button color="inherit" component={RouterLink} to="/contact">
-            Contact
-          </Button>
-          {hostStatus === "APPROVED" ? (
-            <Button color="inherit" component={RouterLink} to="/host/dashboard"
-              sx={{ fontWeight: 700, border: "1px solid rgba(255,255,255,0.5)",
-                borderRadius: 2, px: 1.5, ml: 1,
-                "&:hover": { backgroundColor: "rgba(255,255,255,0.15)" } }}>
-              🏠 Host Dashboard
-            </Button>
-          ) : hostStatus === "PENDING" ? (
-            <Button color="inherit" disabled
-              sx={{ fontWeight: 600, borderRadius: 2, px: 1.5, ml: 1,
-                opacity: 0.7, border: "1px solid rgba(255,255,255,0.3)" }}>
-              ⏳ Application Pending
-            </Button>
-          ) : (
-            <Button color="inherit" component={RouterLink} to="/become-a-host"
-              sx={{ fontWeight: 700, border: "1px solid rgba(255,255,255,0.5)",
-                borderRadius: 2, px: 1.5, ml: 1,
-                "&:hover": { backgroundColor: "rgba(255,255,255,0.15)" } }}>
-              🚗 Become a Host
-            </Button>
-          )}
+
+
           {isAdmin && (
             <Button color="inherit" component={RouterLink} to="/admin">
               Admin
@@ -107,6 +85,25 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
       </Box>
 
       <Footer />
+    </Box>
+
+    {/* Footer */}
+    <Box component="footer" sx={{ mt: "auto", py: 1.5, px: 2,
+      backgroundColor: "grey.100", borderTop: "1px solid", borderColor: "grey.200",
+      textAlign: "center" }}>
+      <Typography variant="caption" color="text.secondary">
+        © {new Date().getFullYear()} MCR Car Rental · {" "}
+        <RouterLink to="/become-a-host"
+          style={{ color: "inherit", fontSize: "0.7rem", opacity: 0.6 }}>
+          List your car with MCR
+        </RouterLink>
+        {hostStatus === "APPROVED" && (
+          <> · <RouterLink to="/host/dashboard"
+            style={{ color: "inherit", fontSize: "0.7rem", opacity: 0.6 }}>
+            Host Dashboard
+          </RouterLink></>
+        )}
+      </Typography>
     </Box>
   );
 };
