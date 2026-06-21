@@ -58,7 +58,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/bookings/:bookingId/audit"     element={isAuth ? <TripAuditPage /> : <Navigate to="/login" />} />
         <Route path="/contact"                       element={<ContactPage />} />
         <Route path="/pay/:bookingId"                 element={isAuth ? <PaymentPage /> : <Navigate to="/login" />} />
-        <Route path="/become-a-host"                  element={isAuth ? <HostApplyPage /> : <Navigate to="/login" />} />
+        <Route path="/become-a-host"                  element={isAuth ? <HostApplyPage /> : <Navigate to="/register?ref=host" />} />
         <Route path="/host/dashboard"                 element={isAuth ? <HostDashboardPage /> : <Navigate to="/login" />} />
         <Route path="/accept-invite"                 element={<AcceptInvitePage />} />
         <Route path="/verify-email"                  element={<VerifyEmailPage />} />
