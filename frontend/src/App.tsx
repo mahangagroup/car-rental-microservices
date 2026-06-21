@@ -17,6 +17,8 @@ import TermsPage from "./pages/TermsPage";
 import ContactPage from "./pages/ContactPage";
 import TripAuditPage from "./pages/TripAuditPage";
 import { AdminRoute } from "./auth/AdminRoute";
+import HostApplyPage from "./pages/HostApplyPage";
+import AdminHosts    from "./pages/admin/AdminHosts";
 import PaymentPage from "./pages/PaymentPage";
 import DashboardPage from "./pages/DashboardPage";
 import BookingPage from "./pages/BookingPage";
@@ -55,6 +57,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/bookings/:bookingId/audit"     element={isAuth ? <TripAuditPage /> : <Navigate to="/login" />} />
         <Route path="/contact"                       element={<ContactPage />} />
         <Route path="/pay/:bookingId"                 element={isAuth ? <PaymentPage /> : <Navigate to="/login" />} />
+        <Route path="/become-a-host"                  element={isAuth ? <HostApplyPage /> : <Navigate to="/login" />} />
         <Route path="/accept-invite"                 element={<AcceptInvitePage />} />
         <Route path="/verify-email"                  element={<VerifyEmailPage />} />
         <Route path="/privacy-policy"                element={<PrivacyPolicyPage />} />

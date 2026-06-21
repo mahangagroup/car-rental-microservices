@@ -13,6 +13,7 @@ import LocalOfferIcon        from "@mui/icons-material/LocalOffer";
 import BarChartIcon          from "@mui/icons-material/BarChart";
 import TuneIcon              from "@mui/icons-material/Tune";
 import FlagIcon              from "@mui/icons-material/Flag";
+import AdminHosts    from "./admin/AdminHosts";
 import AdminBookings         from "../components/AdminBookings";
 import AdminVehicleCalendar  from "../components/AdminVehicleCalendar";
 import AdminVehicleManagement from "../components/AdminVehicleManagement";
