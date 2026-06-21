@@ -2,6 +2,8 @@ import React from "react";
 import { AppBar, Toolbar, Typography, Button, Container, Box } from "@mui/material";
 import { useAuth } from "../auth/AuthContext";
 import { Link as RouterLink } from "react-router-dom";
+import { useState, useEffect } from "react";
+import api from "../api/client";
 import Footer from "../components/Footer";
 
 type Props = {
@@ -28,12 +30,27 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
           <Button color="inherit" component={RouterLink} to="/contact">
             Contact
           </Button>
-          <Button color="inherit" component={RouterLink} to="/become-a-host"
-            sx={{ fontWeight: 700, border: "1px solid rgba(255,255,255,0.5)",
-              borderRadius: 2, px: 1.5, ml: 1,
-              "&:hover": { backgroundColor: "rgba(255,255,255,0.15)" } }}>
-            🚗 Become a Host
-          </Button>
+          {hostStatus === "APPROVED" ? (
+            <Button color="inherit" component={RouterLink} to="/host/dashboard"
+              sx={{ fontWeight: 700, border: "1px solid rgba(255,255,255,0.5)",
+                borderRadius: 2, px: 1.5, ml: 1,
+                "&:hover": { backgroundColor: "rgba(255,255,255,0.15)" } }}>
+              🏠 Host Dashboard
+            </Button>
+          ) : hostStatus === "PENDING" ? (
+            <Button color="inherit" disabled
+              sx={{ fontWeight: 600, borderRadius: 2, px: 1.5, ml: 1,
+                opacity: 0.7, border: "1px solid rgba(255,255,255,0.3)" }}>
+              ⏳ Application Pending
+            </Button>
+          ) : (
+            <Button color="inherit" component={RouterLink} to="/become-a-host"
+              sx={{ fontWeight: 700, border: "1px solid rgba(255,255,255,0.5)",
+                borderRadius: 2, px: 1.5, ml: 1,
+                "&:hover": { backgroundColor: "rgba(255,255,255,0.15)" } }}>
+              🚗 Become a Host
+            </Button>
+          )}
           {isAdmin && (
             <Button color="inherit" component={RouterLink} to="/admin">
               Admin
