@@ -68,7 +68,7 @@ const RegisterPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!dob) {
+    if (!isHostRef && !dob) {
       setError("Date of birth is required.");
       return;
     }
@@ -76,11 +76,11 @@ const RegisterPage: React.FC = () => {
       setError("Driver's license number is required.");
       return;
     }
-    if (!licenseState.trim()) {
+    if (!isHostRef && !licenseState.trim()) {
       setError("License issuing state is required.");
       return;
     }
-    if (!privacyConsent) {
+    if (!isHostRef && !privacyConsent) {
       setError("You must consent to the background check and privacy policy to register.");
       return;
     }
@@ -217,6 +217,7 @@ const RegisterPage: React.FC = () => {
             fullWidth
           />
 
+          {!isHostRef && <>
           <Divider />
 
           {/* Driver info */}
@@ -296,6 +297,7 @@ const RegisterPage: React.FC = () => {
               }
             />
           </Box>
+          </>}
 
           {error && <Alert severity="error">{error}</Alert>}
 
