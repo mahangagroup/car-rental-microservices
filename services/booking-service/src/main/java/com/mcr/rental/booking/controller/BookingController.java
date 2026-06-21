@@ -752,8 +752,11 @@ public class BookingController {
 
             List<Booking> bookings = repo.findAll().stream()
                 .filter(b -> vehicleIds.contains(b.getVehicleId()))
-                .sorted((a, b2) -> b2.getCreatedAt() != null && a.getCreatedAt() != null
-                    ? b2.getCreatedAt().compareTo(a.getCreatedAt()) : 0)
+                .sorted((a, b2) -> {
+                    if (b2.getStartDate() != null && a.getStartDate() != null)
+                        return b2.getStartDate().compareTo(a.getStartDate());
+                    return 0;
+                })
                 .collect(Collectors.toList());
 
             return ResponseEntity.ok(bookings);
