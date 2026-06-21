@@ -25,6 +25,15 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
           <Button color="inherit" component={RouterLink} to="/">
             Home
           </Button>
+          <Button color="inherit" component={RouterLink} to="/contact">
+            Contact
+          </Button>
+          <Button color="inherit" component={RouterLink} to="/become-a-host"
+            sx={{ fontWeight: 700, border: "1px solid rgba(255,255,255,0.5)",
+              borderRadius: 2, px: 1.5, ml: 1,
+              "&:hover": { backgroundColor: "rgba(255,255,255,0.15)" } }}>
+            🚗 Become a Host
+          </Button>
           {isAdmin && (
             <Button color="inherit" component={RouterLink} to="/admin">
               Admin
