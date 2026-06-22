@@ -113,7 +113,7 @@ const RegisterPage: React.FC = () => {
       });
 
       setRiskResult(res.data);
-      setTimeout(() => navigate("/login"), 5000);
+      setTimeout(() => navigate(isHostRef ? "/become-a-host" : "/login"), 5000);
     } catch (err: any) {
       setError(err?.response?.data?.error || "Registration failed. Please try again.");
     } finally {
