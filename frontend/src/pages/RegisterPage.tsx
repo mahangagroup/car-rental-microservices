@@ -123,6 +123,28 @@ const RegisterPage: React.FC = () => {
 
   // ── Risk result screen ──
   if (riskResult) {
+    if (isHostRef) {
+      return (
+        <Paper sx={{ p: 4, maxWidth: 480, mx: "auto", mt: 8, borderRadius: 3, textAlign: "center" }}>
+          <Typography fontSize="2.5rem">🎉</Typography>
+          <Typography variant="h5" fontWeight={700} mb={1}>Account Created!</Typography>
+          <Typography color="text.secondary" mb={3}>
+            Your MCR account is ready. Now let's set up your host profile and submit your vehicle.
+          </Typography>
+          <Typography variant="body2" color="text.secondary" mb={2}>
+            A verification email has been sent to your inbox. You can complete your host application now.
+          </Typography>
+          <Button fullWidth variant="contained" onClick={() => navigate("/become-a-host")}
+            sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2, mb: 1 }}>
+            Continue to Host Application →
+          </Button>
+          <Button fullWidth variant="outlined" onClick={() => navigate("/login")}
+            sx={{ textTransform: "none", borderRadius: 2 }}>
+            Go to Login
+          </Button>
+        </Paper>
+      );
+    }
     return (
       <Paper sx={{ p: 4, maxWidth: 480, mx: "auto", mt: 8, borderRadius: 3 }}>
         <Typography variant="h5" fontWeight={700} mb={2}>Registration Complete</Typography>
