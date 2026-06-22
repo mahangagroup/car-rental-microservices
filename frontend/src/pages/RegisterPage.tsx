@@ -72,7 +72,7 @@ const RegisterPage: React.FC = () => {
       setError("Date of birth is required.");
       return;
     }
-    if (!licenseNumber.trim()) {
+    if (!isHostRef && !licenseNumber.trim()) {
       setError("Driver's license number is required.");
       return;
     }
@@ -85,8 +85,8 @@ const RegisterPage: React.FC = () => {
       return;
     }
 
-    const age = calcAge(dob);
-    if (age < 18) {
+    const age = isHostRef ? 18 : calcAge(dob);
+    if (!isHostRef && age < 18) {
       setError("You must be at least 18 years old to register.");
       return;
     }
@@ -305,7 +305,7 @@ const RegisterPage: React.FC = () => {
             type="submit"
             variant="contained"
             size="large"
-            disabled={loading || !privacyConsent}
+            disabled={loading || (!isHostRef && !privacyConsent)}
             sx={{ fontWeight: 600, textTransform: "none", borderRadius: 2 }}
           >
             {loading ? <CircularProgress size={24} color="inherit" /> : "Create Account"}
