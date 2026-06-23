@@ -605,6 +605,8 @@ public class BookingController {
         b.setPendingExtensionTax(0);
         b.setPendingExtensionTotal(0);
         b.setExtensionAmountDue(0);
+        b.setExtensionReminder1Sent(false);
+        b.setExtensionReminder2Sent(false);
 
         // Save extension as pending payment — customer must pay before dates update
         b.setExtensionPaymentStatus("PENDING_PAYMENT");
