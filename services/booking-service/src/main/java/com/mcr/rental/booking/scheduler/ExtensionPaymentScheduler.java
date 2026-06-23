@@ -69,7 +69,7 @@ public class ExtensionPaymentScheduler {
 
         if (hoursOverdue >= 24 && !"ESCALATED".equals(b.getExtensionPaymentStatus())) {
             // 24hr — admin escalation + auto-apply deposit or mark balance due
-            handleEscalation(b, now, userEmail, userName, vehicleName, total);
+            handleEscalation(b, now, userEmail, userName, vehicleName, total, vehicle);
 
         } else if (hoursOverdue >= 6 && !Boolean.TRUE.equals(b.getExtensionReminder2Sent())) {
             // 6hr — second reminder: deposit will be applied in 2 hours
@@ -137,7 +137,8 @@ public class ExtensionPaymentScheduler {
     }
 
     private void handleEscalation(Booking b, Instant now, String userEmail,
-                                   String userName, String vehicleName, double total) {
+                                   String userName, String vehicleName, double total,
+                                   com.mcr.rental.booking.client.VehicleDto vehicle) {
         String shortId = b.getId().substring(Math.max(0, b.getId().length() - 8)).toUpperCase();
 
         // Try to auto-apply deposit
