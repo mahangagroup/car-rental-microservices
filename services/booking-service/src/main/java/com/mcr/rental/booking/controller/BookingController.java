@@ -612,8 +612,10 @@ public class BookingController {
             String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             int        vehicleYear = vehicle != null ? vehicle.getYear() : 0;
 
-            emailService.sendBookingExtended(
+            // Send payment request email with updated contract preview
+            emailService.sendExtensionPaymentRequest(
                 userEmail, b.getId(), vehicleName, newEndDate, totalCost,
+                extensionCost, taxAmount,
                 userName, userPhone,
                 vehicle != null ? vehicle.getMake()  : "",
                 vehicle != null ? vehicle.getModel() : "",

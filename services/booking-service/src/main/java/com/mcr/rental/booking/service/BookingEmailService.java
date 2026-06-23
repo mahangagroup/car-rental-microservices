@@ -803,4 +803,71 @@ public class BookingEmailService {
         sendEmail(recipient, subject, htmlBody, null, null);
     }
 
+
+    public void sendExtensionPaymentRequest(String toEmail, String bookingId,
+                                             String vehicleName, java.time.Instant newEndDate,
+                                             double totalCost, double extensionCost, double taxAmount,
+                                             String customerName, String customerPhone,
+                                             String vehicleMake, String vehicleModel, int vehicleYear,
+                                             com.mcr.rental.booking.model.Booking booking) {
+        String shortId    = shortId(bookingId);
+        String paymentUrl = "https://drivemcr.com/pay-extension/" + bookingId;
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1976d2;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:32px;background:#f9f9f9;">
+                <h2 style="color:#1976d2;">📅 Trip Extension Available</h2>
+                <p style="color:#555;">Good news! Your trip extension has been approved.
+                Please review the details below and choose your payment method to confirm.</p>
+
+                <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
+                  <table style="width:100%%;border-collapse:collapse;">
+                    <tr><td style="padding:8px;color:#888;">Booking ID</td>
+                        <td style="padding:8px;font-weight:bold;">#%s</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Vehicle</td>
+                        <td style="padding:8px;">%s</td></tr>
+                    <tr><td style="padding:8px;color:#888;">New Return Date</td>
+                        <td style="padding:8px;font-weight:bold;color:#1976d2;">%s</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Extension Cost</td>
+                        <td style="padding:8px;">$%.2f</td></tr>
+                    <tr><td style="padding:8px;color:#888;">Tax (8.25%%)</td>
+                        <td style="padding:8px;">$%.2f</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;"><strong>Total Due</strong></td>
+                        <td style="padding:8px;font-weight:bold;color:#2e7d32;font-size:16px;">$%.2f</td></tr>
+                  </table>
+                </div>
+
+                <div style="background:#fff3cd;border-radius:8px;padding:16px;margin:16px 0;border-left:4px solid #ffc107;">
+                  <strong>⚠️ Action Required</strong><br/>
+                  <span style="color:#555;">Please complete payment within 24 hours to confirm your extension.
+                  Your return date will be updated once payment is received.</span>
+                </div>
+
+                <div style="text-align:center;margin:28px 0;">
+                  <a href="%s" style="background:#1976d2;color:white;padding:16px 40px;
+                    border-radius:8px;text-decoration:none;font-weight:bold;font-size:16px;display:inline-block;">
+                    Choose Payment Method →
+                  </a>
+                </div>
+
+                <p style="color:#888;font-size:13px;text-align:center;">
+                  Pay by credit card, use your security deposit, or pay cash to MCR agent.<br/>
+                  An updated rental contract will be sent upon payment confirmation.
+                </p>
+              </div>
+              <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">
+                © 2026 MCR Car Rental · support@drivemcr.com
+              </div>
+            </div>""".formatted(shortId, vehicleName, FMT.format(newEndDate),
+                extensionCost, taxAmount, totalCost, paymentUrl);
+
+        sendEmail(toEmail, "📅 Trip Extension Payment Required — MCR #" + shortId, html, null, null);
+        sendEmail(supportEmail, "📅 Extension Payment Requested #" + shortId + " — " + vehicleName,
+            simpleAdminHtml("📅 Extension Payment Sent", toEmail, bookingId, vehicleName,
+                "New return: " + FMT.format(newEndDate) + " | Due: $" + String.format("%.2f", totalCost)),
+            null, null);
+    }
+
 }
