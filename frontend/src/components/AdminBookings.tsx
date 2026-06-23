@@ -284,13 +284,11 @@ const AdminBookings: React.FC = () => {
             <Table size="small">
               <TableHead sx={{ backgroundColor: "grey.50" }}>
                 <TableRow>
-                  <TableCell><strong>ID</strong></TableCell>
+                  <TableCell><strong>Booking</strong></TableCell>
                   <TableCell><strong>Customer</strong></TableCell>
                   <TableCell><strong>Vehicle</strong></TableCell>
                   <TableCell><strong>Period</strong></TableCell>
-                  <TableCell><strong>Total</strong></TableCell>
-                  <TableCell><strong>Risk</strong></TableCell>
-                  <TableCell><strong>Status</strong></TableCell>
+                  <TableCell><strong>Amount</strong></TableCell>
                   <TableCell align="right"><strong>Actions</strong></TableCell>
                 </TableRow>
               </TableHead>
@@ -303,72 +301,66 @@ const AdminBookings: React.FC = () => {
 
                   return (
                     <TableRow key={b.id} hover>
-                      {/* Booking ID */}
-                      <TableCell>
-                        <Typography variant="caption" sx={{ fontFamily: "monospace", fontWeight: 600 }}>
+                      {/* Booking ID + Status + Risk */}
+                      <TableCell sx={{ minWidth: 120 }}>
+                        <Typography variant="caption" sx={{ fontFamily: "monospace", fontWeight: 700, display: "block" }}>
                           #{b.id.slice(-8).toUpperCase()}
                         </Typography>
-                        {b.extensions && b.extensions.length > 0 && (
-                          <Chip label={`+${b.extensions.length} ext`} size="small" color="info"
-                            sx={{ ml: 0.5, fontSize: "0.6rem", height: 16 }} />
-                        )}
-                        {b.rideshareBooking && (
-                          <Chip label="RS" size="small" color="primary"
-                            sx={{ ml: 0.5, fontSize: "0.6rem", height: 16 }} />
-                        )}
+                        <Stack direction="row" spacing={0.5} mt={0.5} flexWrap="wrap" useFlexGap>
+                          <Chip label={b.status} color={statusColor(b.status)}
+                            size="small" sx={{ fontWeight: 600, fontSize: "0.6rem", height: 18 }} />
+                          {b.riskBucket && (
+                            <Chip label={b.riskBucket} color={riskColor(b.riskBucket)}
+                              size="small" sx={{ fontSize: "0.6rem", height: 18 }} />
+                          )}
+                          {b.extensions && b.extensions.length > 0 && (
+                            <Chip label={`+${b.extensions.length}ext`} size="small" color="info"
+                              sx={{ fontSize: "0.6rem", height: 18 }} />
+                          )}
+                          {b.rideshareBooking && (
+                            <Chip label="RS" size="small" color="primary"
+                              sx={{ fontSize: "0.6rem", height: 18 }} />
+                          )}
+                        </Stack>
                       </TableCell>
 
                       {/* Customer */}
-                      <TableCell>
+                      <TableCell sx={{ minWidth: 140, maxWidth: 180 }}>
                         {user ? (
-                          <Stack direction="row" alignItems="center" spacing={1}>
-                            <Avatar sx={{ width: 28, height: 28, fontSize: "0.7rem",
-                              backgroundColor: "primary.100", color: "primary.main" }}>
-                              {user.name?.charAt(0)?.toUpperCase() || "?"}
-                            </Avatar>
-                            <Box>
-                              <Typography variant="body2" fontWeight={600} sx={{ lineHeight: 1.2 }}>
-                                {user.name}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary" sx={{ lineHeight: 1.2 }}>
-                                {user.email}
-                              </Typography>
-                              {user.phone && (
-                                <Typography variant="caption" color="text.secondary" display="block" sx={{ lineHeight: 1.2 }}>
-                                  {user.phone}
+                          <Tooltip title={`${user.email}${user.phone ? " · " + user.phone : ""}`}>
+                            <Stack direction="row" alignItems="center" spacing={0.8}>
+                              <Avatar sx={{ width: 26, height: 26, fontSize: "0.65rem",
+                                backgroundColor: "primary.100", color: "primary.main", flexShrink: 0 }}>
+                                {user.name?.charAt(0)?.toUpperCase() || "?"}
+                              </Avatar>
+                              <Box sx={{ overflow: "hidden" }}>
+                                <Typography variant="body2" fontWeight={600} sx={{ lineHeight: 1.2 }} noWrap>
+                                  {user.name}
                                 </Typography>
-                              )}
-                            </Box>
-                          </Stack>
-                        ) : (
-                          <Tooltip title={`User ID: ${b.userId}`}>
-                            <Stack direction="row" alignItems="center" spacing={0.5}>
-                              <PersonIcon sx={{ fontSize: 14, color: "text.secondary" }} />
-                              <Typography variant="caption" color="text.secondary">
-                                {b.userId.slice(-8)}
-                              </Typography>
+                                <Typography variant="caption" color="text.secondary" noWrap display="block">
+                                  {user.email}
+                                </Typography>
+                              </Box>
                             </Stack>
                           </Tooltip>
+                        ) : (
+                          <Typography variant="caption" color="text.secondary">
+                            {b.userId.slice(-8)}
+                          </Typography>
                         )}
                       </TableCell>
 
                       {/* Vehicle */}
-                      <TableCell>
+                      <TableCell sx={{ minWidth: 120 }}>
                         {vehicle ? (
-                          <Stack direction="row" alignItems="center" spacing={1}>
-                            <Avatar variant="rounded" src={vehicle.imageUrl}
-                              sx={{ width: 32, height: 26, borderRadius: 0.5 }}>
-                              <DirectionsCarIcon sx={{ fontSize: 14 }} />
-                            </Avatar>
-                            <Box>
-                              <Typography variant="body2" fontWeight={600} sx={{ lineHeight: 1.2 }}>
-                                {vehicle.make} {vehicle.model}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                {vehicle.year}
-                              </Typography>
-                            </Box>
-                          </Stack>
+                          <Box>
+                            <Typography variant="body2" fontWeight={600} sx={{ lineHeight: 1.2 }} noWrap>
+                              {vehicle.make} {vehicle.model}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              {vehicle.year}
+                            </Typography>
+                          </Box>
                         ) : (
                           <Typography variant="caption" color="text.secondary">
                             {b.vehicleId.slice(-8)}
@@ -388,28 +380,14 @@ const AdminBookings: React.FC = () => {
                         </Typography>
                       </TableCell>
 
-                      {/* Total */}
-                      <TableCell>
+                      {/* Amount */}
+                      <TableCell sx={{ minWidth: 90 }}>
                         <Typography fontWeight={700} color="primary.main" variant="body2">
                           ${b.grandTotal?.toFixed(2) ?? b.totalPrice?.toFixed(2)}
                         </Typography>
                         <Typography variant="caption" color="text.secondary">
                           +${b.depositAmount?.toFixed(2)} dep
                         </Typography>
-                      </TableCell>
-
-                      {/* Risk */}
-                      <TableCell>
-                        {b.riskBucket ? (
-                          <Chip label={b.riskBucket} color={riskColor(b.riskBucket)}
-                            size="small" sx={{ fontSize: "0.65rem" }} />
-                        ) : "—"}
-                      </TableCell>
-
-                      {/* Status */}
-                      <TableCell>
-                        <Chip label={b.status} color={statusColor(b.status)}
-                          size="small" sx={{ fontWeight: 600 }} />
                       </TableCell>
 
                       {/* Actions */}
