@@ -442,6 +442,12 @@ public class PaymentController {
                 b.setDepositAmount(Math.max(0, newDeposit));
             }
 
+            // Save costs before clearing
+            double confirmedCost  = b.getPendingExtensionCost();
+            double confirmedTax   = b.getPendingExtensionTax();
+            double confirmedTotal = b.getPendingExtensionTotal();
+            java.time.Instant confirmedEnd = newEnd;
+
             // Clear pending extension
             b.setExtensionPaymentStatus("PAID_" + method);
             b.setExtensionAmountDue(0);
@@ -451,7 +457,7 @@ public class PaymentController {
             b.setPendingExtensionTotal(0);
             bookingRepo.save(b);
 
-            // Send updated contract email
+            // Send updated contract email with correct values
             try {
                 String userEmail = userClient.getUserEmail(b.getUserId());
                 String userName  = userClient.getUserName(b.getUserId());
@@ -460,7 +466,7 @@ public class PaymentController {
                 String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
                 int    vehicleYear = vehicle != null ? vehicle.getYear() : 0;
                 emailService.sendBookingExtended(
-                    userEmail, b.getId(), vehicleName, b.getEndDate(), b.getPendingExtensionTotal(),
+                    userEmail, b.getId(), vehicleName, confirmedEnd, confirmedTotal,
                     userName, userPhone,
                     vehicle != null ? vehicle.getMake()  : "",
                     vehicle != null ? vehicle.getModel() : "",
