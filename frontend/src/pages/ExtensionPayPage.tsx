@@ -55,6 +55,7 @@ const ExtensionPayPage: React.FC = () => {
   const [method,       setMethod]       = useState<"CARD"|"CASH"|"DEPOSIT"|null>(null);
   const [clientSecret, setClientSecret] = useState<string|null>(null);
   const [success,      setSuccess]      = useState(false);
+  const [cashPending,  setCashPending]  = useState(false);
   const [error,        setError]        = useState<string|null>(null);
   const [processing,   setProcessing]   = useState(false);
 
@@ -78,8 +79,12 @@ const ExtensionPayPage: React.FC = () => {
   const handleCash = async () => {
     setProcessing(true); setError(null);
     try {
-      await api.post("/api/payments/confirm-extension", { bookingId, method: "CASH" });
-      setSuccess(true);
+      const r = await api.post("/api/payments/confirm-extension", { bookingId, method: "CASH" });
+      if (r.data?.status === "pending_cash") {
+        setCashPending(true);
+      } else {
+        setSuccess(true);
+      }
     } catch (e: any) {
       setError(e?.response?.data?.error || "Failed.");
     } finally { setProcessing(false); }
@@ -96,6 +101,21 @@ const ExtensionPayPage: React.FC = () => {
   };
 
   if (loading) return <Box display="flex" justifyContent="center" mt={8}><CircularProgress/></Box>;
+
+  if (cashPending) return (
+    <Box maxWidth={500} mx="auto" px={2} py={8} textAlign="center">
+      <Typography fontSize="3rem" mb={1}>💵</Typography>
+      <Typography variant="h5" fontWeight={700} mb={1}>Cash Payment Registered</Typography>
+      <Typography color="text.secondary" mb={3}>
+        Your cash payment request has been submitted. MCR will confirm your extension
+        once the cash is collected. You'll receive your updated contract by email.
+      </Typography>
+      <Button variant="contained" onClick={() => navigate("/dashboard")}
+        sx={{ textTransform: "none", borderRadius: 2 }}>
+        Go to Dashboard
+      </Button>
+    </Box>
+  );
 
   if (success) return (
     <Box maxWidth={500} mx="auto" px={2} py={8} textAlign="center">

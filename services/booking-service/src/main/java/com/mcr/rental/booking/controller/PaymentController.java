@@ -408,10 +408,19 @@ public class PaymentController {
         Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         com.mcr.rental.booking.model.Booking b = opt.get();
-        if (!"PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()))
+        if (!"PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()) &&
+            !"PENDING_CASH".equals(b.getExtensionPaymentStatus()))
             return ResponseEntity.badRequest().body(Map.of("error","No pending extension"));
 
         try {
+            // Cash requires admin confirmation — just mark as pending cash
+            if ("CASH".equals(method) && !"ADMIN_CONFIRM".equals(body.getOrDefault("source","").toString())) {
+                b.setExtensionPaymentStatus("PENDING_CASH");
+                bookingRepo.save(b);
+                return ResponseEntity.ok(Map.of("status","pending_cash",
+                    "message","Cash payment registered. MCR will confirm once collected."));
+            }
+
             java.time.Instant newEnd = java.time.Instant.parse(b.getPendingExtensionEndDate());
             java.time.Instant currentEnd = b.getEndDate();
             int addDays = (int) java.time.Duration.between(currentEnd, newEnd).toDays();
@@ -479,6 +488,26 @@ public class PaymentController {
         b.setPendingExtensionCost(0); b.setPendingExtensionTax(0); b.setPendingExtensionTotal(0);
         bookingRepo.save(b);
         return ResponseEntity.ok(Map.of("status","cancelled"));
+    }
+
+
+    // ── POST /api/admin/payments/confirm-extension-cash ──────────────────
+    // Admin confirms cash was collected for extension
+    @PostMapping("/admin/confirm-extension-cash")
+    public ResponseEntity<?> adminConfirmExtensionCash(@RequestBody Map<String,Object> body) {
+        String bookingId = body.getOrDefault("bookingId","").toString();
+        Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        com.mcr.rental.booking.model.Booking b = opt.get();
+        if (!"PENDING_CASH".equals(b.getExtensionPaymentStatus()))
+            return ResponseEntity.badRequest().body(Map.of("error","No pending cash extension"));
+
+        // Delegate to confirm-extension with ADMIN_CONFIRM source
+        Map<String,Object> confirmBody = new java.util.HashMap<>();
+        confirmBody.put("bookingId", bookingId);
+        confirmBody.put("method", "CASH");
+        confirmBody.put("source", "ADMIN_CONFIRM");
+        return confirmExtension(confirmBody);
     }
 
 }

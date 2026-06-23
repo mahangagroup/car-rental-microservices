@@ -530,6 +530,60 @@ const AdminBookingDetail: React.FC = () => {
       {/* ── Tab 1: Payments ── */}
       {tab === 1 && (
         <Stack spacing={2.5}>
+
+          {/* Extension Cash Confirmation */}
+          {booking?.extensionPaymentStatus === "PENDING_CASH" && (
+            <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, border: "2px solid", borderColor: "warning.main" }}>
+              <Stack direction="row" alignItems="center" spacing={1} mb={1.5}>
+                <Typography variant="subtitle1" fontWeight={700} color="warning.dark">
+                  💵 Extension Cash Payment Pending
+                </Typography>
+              </Stack>
+              <Typography variant="body2" color="text.secondary" mb={1.5}>
+                Customer has selected cash payment for their trip extension.
+                Collect <strong>${booking.pendingExtensionTotal?.toFixed(2)}</strong> from the customer
+                then confirm below.
+              </Typography>
+              <Stack direction="row" spacing={1} alignItems="center" mb={1}>
+                <Typography variant="body2">New return date:</Typography>
+                <Typography variant="body2" fontWeight={700} color="primary.main">
+                  {booking.pendingExtensionEndDate
+                    ? new Date(booking.pendingExtensionEndDate).toLocaleDateString("en-US",
+                        { month: "short", day: "numeric", year: "numeric" })
+                    : "—"}
+                </Typography>
+              </Stack>
+              <Stack direction="row" spacing={2} mt={2}>
+                <Button variant="contained" color="success"
+                  onClick={async () => {
+                    try {
+                      await api.post("/api/admin/confirm-extension-cash", { bookingId: booking.id });
+                      setSuccess("Extension confirmed! Updated contract sent to customer.");
+                      fetchBooking();
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Failed to confirm.");
+                    }
+                  }}
+                  sx={{ textTransform: "none", fontWeight: 700 }}>
+                  ✅ Confirm Cash Collected
+                </Button>
+                <Button variant="outlined" color="error"
+                  onClick={async () => {
+                    try {
+                      await api.post("/api/payments/cancel-extension", { bookingId: booking.id });
+                      setSuccess("Extension cancelled.");
+                      fetchBooking();
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Failed to cancel.");
+                    }
+                  }}
+                  sx={{ textTransform: "none" }}>
+                  ❌ Cancel Extension
+                </Button>
+              </Stack>
+            </Paper>
+          )}
+
           {contract && (
             <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
               <Typography variant="subtitle2" fontWeight={700} mb={1}>Payment Summary</Typography>
