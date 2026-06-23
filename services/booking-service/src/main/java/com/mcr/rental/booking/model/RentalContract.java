@@ -30,6 +30,7 @@ public class RentalContract {
     private String renterName;
     private String renterEmail;
     private String renterPhone;
+    private java.util.List<com.mcr.rental.booking.model.BookingExtension> extensions;
     private String renterAddress;
     private String renterLicenseNumber;
     private String renterLicenseState;
@@ -105,6 +106,8 @@ public class RentalContract {
     public void   setRenterEmail(String v)                  { this.renterEmail = v; }
     public String getRenterAddress() { return renterAddress; }
     public void setRenterAddress(String v) { this.renterAddress = v; }
+    public java.util.List<com.mcr.rental.booking.model.BookingExtension> getExtensions() { return extensions; }
+    public void setExtensions(java.util.List<com.mcr.rental.booking.model.BookingExtension> v) { this.extensions = v; }
     public String getRenterPhone()                          { return renterPhone; }
     public void   setRenterPhone(String v)                  { this.renterPhone = v; }
     public String getRenterLicenseNumber()                  { return renterLicenseNumber; }

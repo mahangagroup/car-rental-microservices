@@ -12,6 +12,7 @@ public class BookingExtension {
     private String  addedBy;         // userId of admin who extended
     private Instant createdAt;
     private String  note;
+    private String  paymentMethod; // CARD, CASH, DEPOSIT
 
     public BookingExtension() {}
 
@@ -27,6 +28,13 @@ public class BookingExtension {
         this.addedBy         = addedBy;
         this.createdAt       = Instant.now();
         this.note            = note;
+    }
+
+    public BookingExtension(Instant originalEndDate, Instant newEndDate, int additionalDays,
+                             double extensionCost, double taxAmount, double totalCost,
+                             String addedBy, String paymentMethod) {
+        this(originalEndDate, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, addedBy, (String)null);
+        this.paymentMethod = paymentMethod;
     }
 
     public Instant getOriginalEndDate() { return originalEndDate; }
@@ -54,5 +62,7 @@ public class BookingExtension {
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 
     public String getNote() { return note; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String v) { this.paymentMethod = v; }
     public void setNote(String note) { this.note = note; }
 }

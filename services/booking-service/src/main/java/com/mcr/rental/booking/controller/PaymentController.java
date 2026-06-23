@@ -441,6 +441,25 @@ public class PaymentController {
             b.setPendingExtensionTax(0);
             b.setPendingExtensionTotal(0);
             bookingRepo.save(b);
+
+            // Send updated contract email
+            try {
+                String userEmail = userClient.getUserEmail(b.getUserId());
+                String userName  = userClient.getUserName(b.getUserId());
+                String userPhone = userClient.getUserPhone(b.getUserId());
+                com.mcr.rental.booking.client.VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+                String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
+                int    vehicleYear = vehicle != null ? vehicle.getYear() : 0;
+                emailService.sendBookingExtended(
+                    userEmail, b.getId(), vehicleName, b.getEndDate(), b.getPendingExtensionTotal(),
+                    userName, userPhone,
+                    vehicle != null ? vehicle.getMake()  : "",
+                    vehicle != null ? vehicle.getModel() : "",
+                    vehicleYear, b);
+            } catch (Exception e) {
+                System.err.println("[ExtensionConfirm] Email error: " + e.getMessage());
+            }
+
             return ResponseEntity.ok(Map.of("status","confirmed","method",method));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));

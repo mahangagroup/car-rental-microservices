@@ -174,6 +174,8 @@ public class RentalContractService {
                     <tr><td>Balance Due</td><td class="amount">$%.2f</td></tr>
                 </table>
 
+                %s
+
                 <h2>Terms & Conditions</h2>
                 <div class="terms">
                     <p><strong>1. VEHICLE USE:</strong> The renter agrees to use the vehicle only for lawful purposes and in a careful and prudent manner. The vehicle shall not be used for racing, off-road driving, or any illegal activity.</p>
@@ -223,6 +225,8 @@ public class RentalContractService {
                 mileageText,
                 // Signature
                 signatureSection,
+                // Extension addendum
+                buildExtensionAddendum(c),
                 // Footer
                 businessName,
                 dtf.format(Instant.now())
@@ -253,6 +257,7 @@ public class RentalContractService {
         if (booking.getRenterZip() != null && !booking.getRenterZip().isBlank())
             addr += " " + booking.getRenterZip();
         c.setRenterAddress(addr);
+        c.setExtensions(booking.getExtensions() != null ? booking.getExtensions() : new java.util.ArrayList<>());
         c.setStartDate(booking.getStartDate() != null ? booking.getStartDate().toString() : "");
         c.setEndDate(booking.getEndDate() != null ? booking.getEndDate().toString() : "");
         c.setPickupTime(booking.getPickupTime());
@@ -266,6 +271,54 @@ public class RentalContractService {
         c.setRideshareAllowed(booking.isRideshareBooking());
         c.setStatus("PENDING_SIGNATURE");
         return generateContractHtml(c);
+    }
+
+
+    private String buildExtensionAddendum(RentalContract c) {
+        if (c.getExtensions() == null || c.getExtensions().isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        sb.append("""
+            <div style="margin-top:30px;border:2px solid #1976d2;border-radius:8px;padding:20px;">
+              <h2 style="color:#1976d2;margin-top:0;">📋 Extension Addendum</h2>
+              <p style="color:#555;font-size:13px;">This addendum reflects approved extensions to the original rental agreement.
+              All original terms and conditions remain in effect. No re-signing required.</p>
+        """);
+        int i = 1;
+        for (com.mcr.rental.booking.model.BookingExtension ext : c.getExtensions()) {
+            sb.append(String.format("""
+              <div style="background:#f5f8ff;border-radius:6px;padding:14px;margin-bottom:12px;border-left:4px solid #1976d2;">
+                <strong>Extension #%d</strong>
+                <table style="width:100%%;border-collapse:collapse;margin-top:8px;">
+                  <tr><td style="padding:4px 8px;color:#888;width:45%%;">Original Return Date</td>
+                      <td style="padding:4px 8px;font-weight:bold;">%s</td></tr>
+                  <tr style="background:#fff;"><td style="padding:4px 8px;color:#888;">New Return Date</td>
+                      <td style="padding:4px 8px;font-weight:bold;color:#1976d2;">%s</td></tr>
+                  <tr><td style="padding:4px 8px;color:#888;">Additional Days</td>
+                      <td style="padding:4px 8px;">%d day%s</td></tr>
+                  <tr style="background:#fff;"><td style="padding:4px 8px;color:#888;">Extension Cost</td>
+                      <td style="padding:4px 8px;">$%.2f</td></tr>
+                  <tr><td style="padding:4px 8px;color:#888;">Tax</td>
+                      <td style="padding:4px 8px;">$%.2f</td></tr>
+                  <tr style="background:#fff;"><td style="padding:4px 8px;color:#888;">Extension Total</td>
+                      <td style="padding:4px 8px;font-weight:bold;color:#2e7d32;">$%.2f</td></tr>
+                  <tr><td style="padding:4px 8px;color:#888;">Payment Method</td>
+                      <td style="padding:4px 8px;"><span style="background:#e3f2fd;padding:2px 8px;border-radius:4px;font-size:12px;">%s</span></td></tr>
+                </table>
+              </div>
+            """,
+                i++,
+                ext.getOriginalEndDate() != null ? dtf.format(ext.getOriginalEndDate()) : "—",
+                ext.getNewEndDate()      != null ? dtf.format(ext.getNewEndDate())      : "—",
+                ext.getAdditionalDays(),
+                ext.getAdditionalDays() != 1 ? "s" : "",
+                ext.getExtensionCost(),
+                ext.getTaxAmount(),
+                ext.getTotalCost(),
+                ext.getPaymentMethod() != null ? ext.getPaymentMethod() : "—"
+            ));
+        }
+        sb.append("</div>");
+        return sb.toString();
     }
 
 }
