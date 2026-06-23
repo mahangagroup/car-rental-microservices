@@ -171,22 +171,15 @@ public class ExtensionPaymentScheduler {
                 b.setPendingExtensionTotal(0);
                 repo.save(b);
 
-                // Notify customer
-                String html = String.format("""
-                    <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-                      <div style="background:#2e7d32;padding:24px;text-align:center;">
-                        <h1 style="color:white;margin:0;">MCR Car Rental</h1>
-                      </div>
-                      <div style="padding:32px;background:#f9f9f9;">
-                        <h2 style="color:#2e7d32;">✅ Trip Extension Confirmed</h2>
-                        <p>Hi %s,</p>
-                        <p>Your trip extension for booking <strong>#%s</strong> (%s) has been confirmed.
-                        <strong>$%.2f</strong> has been applied from your security deposit.</p>
-                        <p>Your updated rental contract is attached.</p>
-                      </div>
-                    </div>""",
-                    userName != null ? userName : "there", shortId, vehicleName, total);
-                emailService.sendRawEmail(userEmail, "✅ Extension Confirmed — Deposit Applied #" + shortId, html);
+                // Send updated contract email via sendBookingExtended
+                String userPhone = userClient.getUserPhone(b.getUserId());
+                emailService.sendBookingExtended(
+                    userEmail, b.getId(), vehicleName, b.getEndDate(), total,
+                    userName, userPhone,
+                    vehicle != null ? vehicle.getMake() : "",
+                    vehicle != null ? vehicle.getModel() : "",
+                    vehicle != null ? vehicle.getYear() : 0,
+                    b);
                 System.out.println("[ExtensionScheduler] Auto-applied deposit for " + b.getId());
 
             } catch (Exception e) {
