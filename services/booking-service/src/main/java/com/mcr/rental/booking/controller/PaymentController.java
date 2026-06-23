@@ -426,10 +426,13 @@ public class PaymentController {
             int addDays = (int) java.time.Duration.between(currentEnd, newEnd).toDays();
 
             // Update booking dates and financials
-            b.getExtensions().add(new com.mcr.rental.booking.model.BookingExtension(
-                currentEnd, newEnd, addDays,
-                b.getPendingExtensionCost(), b.getPendingExtensionTax(),
-                b.getPendingExtensionTotal(), "CUSTOMER", method));
+            com.mcr.rental.booking.model.BookingExtension ext =
+                new com.mcr.rental.booking.model.BookingExtension(
+                    currentEnd, newEnd, addDays,
+                    b.getPendingExtensionCost(), b.getPendingExtensionTax(),
+                    b.getPendingExtensionTotal(), "CUSTOMER", (String)null);
+            ext.setPaymentMethod(method);
+            b.getExtensions().add(ext);
             b.setEndDate(newEnd);
             b.setRentalDays(b.getRentalDays() + addDays);
             b.setTotalPrice(b.getTotalPrice() + b.getPendingExtensionCost());

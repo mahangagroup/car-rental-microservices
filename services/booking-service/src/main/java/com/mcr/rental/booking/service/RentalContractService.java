@@ -276,6 +276,9 @@ public class RentalContractService {
 
     private String buildExtensionAddendum(RentalContract c) {
         if (c.getExtensions() == null || c.getExtensions().isEmpty()) return "";
+        java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter
+            .ofPattern("MMM d, yyyy h:mm a")
+            .withZone(java.time.ZoneId.of("America/Chicago"));
         StringBuilder sb = new StringBuilder();
         sb.append("""
             <div style="margin-top:30px;border:2px solid #1976d2;border-radius:8px;padding:20px;">

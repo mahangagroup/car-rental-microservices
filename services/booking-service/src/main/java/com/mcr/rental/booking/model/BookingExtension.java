@@ -30,12 +30,6 @@ public class BookingExtension {
         this.note            = note;
     }
 
-    public BookingExtension(Instant originalEndDate, Instant newEndDate, int additionalDays,
-                             double extensionCost, double taxAmount, double totalCost,
-                             String addedBy, String paymentMethod) {
-        this(originalEndDate, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, addedBy, (String)null);
-        this.paymentMethod = paymentMethod;
-    }
 
     public Instant getOriginalEndDate() { return originalEndDate; }
     public void setOriginalEndDate(Instant originalEndDate) { this.originalEndDate = originalEndDate; }
