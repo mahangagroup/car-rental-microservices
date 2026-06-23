@@ -595,13 +595,13 @@ public class BookingController {
             b.getInsurance().setTotalCost(Math.round(newInsuranceCost * 100.0) / 100.0);
         }
 
-        b.getExtensions().add(new BookingExtension(
-            currentEnd, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, adminId, note));
-        b.setEndDate(newEndDate);
-        b.setRentalDays(b.getRentalDays() + additionalDays);
-        b.setTotalPrice(b.getTotalPrice() + extensionCost);
-        b.setTaxAmount(b.getTaxAmount() + taxAmount);
-        b.setGrandTotal(b.getGrandTotal() + totalCost);
+        // Save extension as pending payment — customer must pay before dates update
+        b.setExtensionPaymentStatus("PENDING_PAYMENT");
+        b.setPendingExtensionEndDate(newEndDate.toString());
+        b.setPendingExtensionCost(extensionCost);
+        b.setPendingExtensionTax(taxAmount);
+        b.setPendingExtensionTotal(totalCost);
+        b.setExtensionAmountDue(totalCost);
         repo.save(b);
 
         try {

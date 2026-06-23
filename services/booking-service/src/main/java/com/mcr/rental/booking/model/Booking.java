@@ -40,6 +40,12 @@ public class Booking {
     private boolean rideshareBooking;
     private String  depositPaymentIntentId;
     private String  renterAddress;
+    private String  extensionPaymentStatus; // null, PENDING_PAYMENT, PAID_CARD, PAID_CASH, PAID_DEPOSIT
+    private double  extensionAmountDue;
+    private String  pendingExtensionEndDate;  // ISO string of proposed new end date
+    private double  pendingExtensionCost;
+    private double  pendingExtensionTax;
+    private double  pendingExtensionTotal;
     private String  renterCity;
     private String  renterState;
     private String  renterZip;
@@ -144,6 +150,18 @@ public class Booking {
 
     public boolean isRideshareBooking() { return rideshareBooking; }
     public String  getDepositPaymentIntentId() { return depositPaymentIntentId; }
+    public String  getExtensionPaymentStatus() { return extensionPaymentStatus; }
+    public void    setExtensionPaymentStatus(String v) { this.extensionPaymentStatus = v; }
+    public double  getExtensionAmountDue() { return extensionAmountDue; }
+    public void    setExtensionAmountDue(double v) { this.extensionAmountDue = v; }
+    public String  getPendingExtensionEndDate() { return pendingExtensionEndDate; }
+    public void    setPendingExtensionEndDate(String v) { this.pendingExtensionEndDate = v; }
+    public double  getPendingExtensionCost() { return pendingExtensionCost; }
+    public void    setPendingExtensionCost(double v) { this.pendingExtensionCost = v; }
+    public double  getPendingExtensionTax() { return pendingExtensionTax; }
+    public void    setPendingExtensionTax(double v) { this.pendingExtensionTax = v; }
+    public double  getPendingExtensionTotal() { return pendingExtensionTotal; }
+    public void    setPendingExtensionTotal(double v) { this.pendingExtensionTotal = v; }
     public String  getRenterAddress() { return renterAddress; }
     public void    setRenterAddress(String v) { this.renterAddress = v; }
     public String  getRenterCity() { return renterCity; }

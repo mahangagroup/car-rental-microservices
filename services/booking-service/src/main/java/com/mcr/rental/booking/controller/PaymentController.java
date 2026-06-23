@@ -368,4 +368,98 @@ public class PaymentController {
         }
     }
 
+
+    // ── POST /api/payments/create-extension-intent ───────────────────────
+    @PostMapping("/create-extension-intent")
+    public ResponseEntity<?> createExtensionIntent(@RequestBody Map<String,Object> body) {
+        String bookingId = body.getOrDefault("bookingId","").toString();
+        Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        com.mcr.rental.booking.model.Booking b = opt.get();
+        if (!"PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()))
+            return ResponseEntity.badRequest().body(Map.of("error","No pending extension for this booking"));
+        try {
+            long amountCents = Math.round(b.getPendingExtensionTotal() * 100);
+            PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
+                .setAmount(amountCents)
+                .setCurrency("usd")
+                .putMetadata("bookingId", bookingId)
+                .putMetadata("type", "extension")
+                .setAutomaticPaymentMethods(
+                    PaymentIntentCreateParams.AutomaticPaymentMethods.builder()
+                        .setEnabled(true).build())
+                .build();
+            PaymentIntent intent = PaymentIntent.create(params);
+            return ResponseEntity.ok(Map.of(
+                "clientSecret", intent.getClientSecret(),
+                "amount", b.getPendingExtensionTotal(),
+                "bookingId", bookingId));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // ── POST /api/payments/confirm-extension ─────────────────────────────
+    // Called after successful Stripe payment OR cash/deposit payment
+    @PostMapping("/confirm-extension")
+    public ResponseEntity<?> confirmExtension(@RequestBody Map<String,Object> body) {
+        String bookingId  = body.getOrDefault("bookingId","").toString();
+        String method     = body.getOrDefault("method","CARD").toString(); // CARD, CASH, DEPOSIT
+        Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        com.mcr.rental.booking.model.Booking b = opt.get();
+        if (!"PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()))
+            return ResponseEntity.badRequest().body(Map.of("error","No pending extension"));
+
+        try {
+            java.time.Instant newEnd = java.time.Instant.parse(b.getPendingExtensionEndDate());
+            java.time.Instant currentEnd = b.getEndDate();
+            int addDays = (int) java.time.Duration.between(currentEnd, newEnd).toDays();
+
+            // Update booking dates and financials
+            b.getExtensions().add(new com.mcr.rental.booking.model.BookingExtension(
+                currentEnd, newEnd, addDays,
+                b.getPendingExtensionCost(), b.getPendingExtensionTax(),
+                b.getPendingExtensionTotal(), "CUSTOMER", method));
+            b.setEndDate(newEnd);
+            b.setRentalDays(b.getRentalDays() + addDays);
+            b.setTotalPrice(b.getTotalPrice() + b.getPendingExtensionCost());
+            b.setTaxAmount(b.getTaxAmount() + b.getPendingExtensionTax());
+            b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
+
+            // Handle deposit deduction
+            if ("DEPOSIT".equals(method)) {
+                double newDeposit = b.getDepositAmount() - b.getPendingExtensionTotal();
+                b.setDepositAmount(Math.max(0, newDeposit));
+            }
+
+            // Clear pending extension
+            b.setExtensionPaymentStatus("PAID_" + method);
+            b.setExtensionAmountDue(0);
+            b.setPendingExtensionEndDate(null);
+            b.setPendingExtensionCost(0);
+            b.setPendingExtensionTax(0);
+            b.setPendingExtensionTotal(0);
+            bookingRepo.save(b);
+            return ResponseEntity.ok(Map.of("status","confirmed","method",method));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    // ── POST /api/payments/cancel-extension ──────────────────────────────
+    @PostMapping("/cancel-extension")
+    public ResponseEntity<?> cancelExtension(@RequestBody Map<String,Object> body) {
+        String bookingId = body.getOrDefault("bookingId","").toString();
+        Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        com.mcr.rental.booking.model.Booking b = opt.get();
+        b.setExtensionPaymentStatus(null);
+        b.setExtensionAmountDue(0);
+        b.setPendingExtensionEndDate(null);
+        b.setPendingExtensionCost(0); b.setPendingExtensionTax(0); b.setPendingExtensionTotal(0);
+        bookingRepo.save(b);
+        return ResponseEntity.ok(Map.of("status","cancelled"));
+    }
+
 }
