@@ -595,6 +595,14 @@ public class BookingController {
             b.getInsurance().setTotalCost(Math.round(newInsuranceCost * 100.0) / 100.0);
         }
 
+        // Clear any existing pending extension first
+        b.setExtensionPaymentStatus(null);
+        b.setPendingExtensionEndDate(null);
+        b.setPendingExtensionCost(0);
+        b.setPendingExtensionTax(0);
+        b.setPendingExtensionTotal(0);
+        b.setExtensionAmountDue(0);
+
         // Save extension as pending payment — customer must pay before dates update
         b.setExtensionPaymentStatus("PENDING_PAYMENT");
         b.setPendingExtensionEndDate(newEndDate.toString());
@@ -621,7 +629,7 @@ public class BookingController {
                 vehicle != null ? vehicle.getModel() : "",
                 vehicleYear, b);
         } catch (Exception e) {
-            System.err.println("Email error on extend: " + e.getMessage());
+            System.err.println("Email error on extend: " + e.getMessage()); e.printStackTrace();
         }
 
         return ResponseEntity.ok(b);
