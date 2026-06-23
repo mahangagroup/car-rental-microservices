@@ -585,7 +585,10 @@ public class BookingController {
             ));
         }
 
-        int    additionalDays = (int) Duration.between(currentEnd, newEndDate).toDays();
+        // Compare dates only (ignore time) to avoid timezone issues
+        java.time.LocalDate currentEndDate = currentEnd.atZone(java.time.ZoneId.of("America/Chicago")).toLocalDate();
+        java.time.LocalDate newEndLocalDate = newEndDate.atZone(java.time.ZoneId.of("America/Chicago")).toLocalDate();
+        int    additionalDays = (int) (newEndLocalDate.toEpochDay() - currentEndDate.toEpochDay());
         double extensionCost  = additionalDays * b.getDailyRate();
         double taxAmount      = extensionCost * (TAX_RATE / 100.0);
         double totalCost      = extensionCost + taxAmount;
