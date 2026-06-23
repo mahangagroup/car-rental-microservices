@@ -453,6 +453,10 @@ public class PaymentController {
 
             // Clear pending extension
             b.setExtensionPaymentStatus("PAID_" + method);
+            // Reset trip ending notification flags so reminders fire for new end date
+            b.setTripEndingNotificationSent(false);
+            b.setTripEnding4HrSent(false);
+            b.setTripEnding1HrSent(false);
             b.setExtensionAmountDue(0);
             b.setPendingExtensionEndDate(null);
             b.setPendingExtensionCost(0);

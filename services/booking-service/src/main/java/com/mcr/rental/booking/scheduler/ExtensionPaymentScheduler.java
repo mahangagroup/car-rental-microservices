@@ -165,6 +165,9 @@ public class ExtensionPaymentScheduler {
                 b.setDepositAmount(Math.max(0, deposit - total));
 
                 b.setExtensionPaymentStatus("PAID_DEPOSIT");
+                b.setTripEndingNotificationSent(false);
+                b.setTripEnding4HrSent(false);
+                b.setTripEnding1HrSent(false);
                 b.setExtensionAmountDue(0);
                 b.setPendingExtensionEndDate(null);
                 b.setPendingExtensionCost(0);
