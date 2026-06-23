@@ -37,10 +37,19 @@ const TAX_RATE = 8.25;
 
 const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated }) => {
   const [newEndDate, setNewEndDate] = useState<Dayjs | null>(null);
+  const [newEndTime, setNewEndTime] = useState<string>("");
   const [note, setNote]             = useState("");
   const [saving, setSaving]         = useState(false);
   const [error, setError]           = useState<string | null>(null);
   const [preview, setPreview]       = useState<{ days: number; cost: number; tax: number; total: number } | null>(null);
+
+  // Pre-fill return time from booking's dropoff time
+  React.useEffect(() => {
+    if (booking?.endDate) {
+      const t = booking.endDate ? dayjs(booking.endDate).format("HH:mm") : "18:00";
+      setNewEndTime(t);
+    }
+  }, [booking]);
 
   const handleDateChange = (date: Dayjs | null) => {
     setNewEndDate(date);
@@ -60,8 +69,11 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
     if (!booking || !newEndDate) return;
     setSaving(true); setError(null);
     try {
+      // Combine date + time into ISO string
+      const [hours, mins] = newEndTime.split(":").map(Number);
+      const combinedEnd = newEndDate.hour(hours || 18).minute(mins || 0).second(0);
       await api.post(`/api/bookings/${booking.id}/extend`, {
-        newEndDate: newEndDate.toISOString(),
+        newEndDate: combinedEnd.toISOString(),
         note,
       });
       onUpdated();
@@ -74,7 +86,7 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
   };
 
   const handleClose = () => {
-    setNewEndDate(null); setNote(""); setPreview(null); setError(null);
+    setNewEndDate(null); setNewEndTime(""); setNote(""); setPreview(null); setError(null);
     onClose();
   };
 
@@ -109,13 +121,26 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
               </Stack>
             </Box>
 
-            <DatePicker
-              label="New End Date"
-              value={newEndDate}
-              onChange={handleDateChange}
-              minDate={dayjs(booking.endDate).add(1, "day")}
-              slotProps={{ textField: { fullWidth: true } }}
-            />
+            <Stack direction="row" spacing={2}>
+              <DatePicker
+                label="New End Date"
+                value={newEndDate}
+                onChange={handleDateChange}
+                minDate={dayjs(booking.endDate).add(1, "day")}
+                slotProps={{ textField: { fullWidth: true } }}
+                sx={{ flex: 1 }}
+              />
+              <TextField
+                label="Return Time"
+                type="time"
+                value={newEndTime}
+                onChange={e => setNewEndTime(e.target.value)}
+                InputLabelProps={{ shrink: true }}
+                inputProps={{ step: 900 }}
+                sx={{ width: 130 }}
+                helperText="CST"
+              />
+            </Stack>
 
             {/* Extension cost preview */}
             {preview && (
