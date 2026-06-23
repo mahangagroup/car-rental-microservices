@@ -621,6 +621,11 @@ public class BookingController {
             int        vehicleYear = vehicle != null ? vehicle.getYear() : 0;
 
             // Send payment request email with updated contract preview
+            System.out.println("[EXTENSION DEBUG] additionalDays=" + additionalDays
+                + " dailyRate=" + b.getDailyRate()
+                + " extensionCost=" + extensionCost
+                + " taxAmount=" + taxAmount
+                + " totalCost=" + totalCost);
             emailService.sendExtensionPaymentRequest(
                 userEmail, b.getId(), vehicleName, newEndDate, totalCost,
                 extensionCost, taxAmount,
