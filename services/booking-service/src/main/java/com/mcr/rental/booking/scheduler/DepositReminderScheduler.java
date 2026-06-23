@@ -66,7 +66,11 @@ public class DepositReminderScheduler {
     }
 
     private void processPendingBooking(Booking b, Instant now) {
-        long hoursUntilTrip = now.until(b.getStartDate(), ChronoUnit.HOURS);
+        // Use CST for accurate local time calculation
+        java.time.ZoneId cst = java.time.ZoneId.of("America/Chicago");
+        java.time.LocalDateTime nowCst   = java.time.LocalDateTime.ofInstant(now, cst);
+        java.time.LocalDateTime startCst = java.time.LocalDateTime.ofInstant(b.getStartDate(), cst);
+        long hoursUntilTrip = ChronoUnit.HOURS.between(nowCst, startCst);
         String userEmail    = userClient.getUserEmail(b.getUserId());
         String userName     = userClient.getUserName(b.getUserId());
         if (userEmail == null || userEmail.isBlank()) return;
