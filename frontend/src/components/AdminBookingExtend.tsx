@@ -46,9 +46,10 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
     setNewEndDate(date);
     setError(null);
     if (!date || !booking) { setPreview(null); return; }
-    const currentEnd = dayjs(booking.endDate);
-    if (!date.isAfter(currentEnd)) { setPreview(null); return; }
-    const additionalDays = date.diff(currentEnd, "day");
+    const currentEnd = dayjs(booking.endDate).startOf("day");
+    const newDate = date.startOf("day");
+    if (!newDate.isAfter(currentEnd)) { setPreview(null); return; }
+    const additionalDays = newDate.diff(currentEnd, "day");
     const cost  = additionalDays * booking.dailyRate;
     const tax   = cost * (TAX_RATE / 100);
     const total = cost + tax;
