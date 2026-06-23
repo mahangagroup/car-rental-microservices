@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
 import {
   Box, Typography, Paper, Stack, Button, Divider,
   Alert, CircularProgress, Chip
@@ -50,6 +51,7 @@ const CardForm: React.FC<{ clientSecret: string; bookingId: string; onSuccess: (
 const ExtensionPayPage: React.FC = () => {
   const { bookingId } = useParams<{ bookingId: string }>();
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth() as any;
   const [booking,      setBooking]      = useState<any>(null);
   const [loading,      setLoading]      = useState(true);
   const [method,       setMethod]       = useState<"CARD"|"CASH"|"DEPOSIT"|null>(null);
@@ -60,6 +62,10 @@ const ExtensionPayPage: React.FC = () => {
   const [processing,   setProcessing]   = useState(false);
 
   useEffect(() => {
+    if (!isAuthenticated) {
+      navigate(`/login?redirect=/pay-extension/${bookingId}`);
+      return;
+    }
     api.get(`/api/bookings/${bookingId}`)
       .then(r => setBooking(r.data))
       .catch(() => setError("Booking not found."))
@@ -134,8 +140,8 @@ const ExtensionPayPage: React.FC = () => {
   if (!booking || booking.extensionPaymentStatus !== "PENDING_PAYMENT") return (
     <Box maxWidth={500} mx="auto" px={2} py={8} textAlign="center">
       <Alert severity="info">No pending extension found for this booking.</Alert>
-      <Button sx={{ mt: 2, textTransform: "none" }} onClick={() => navigate("/dashboard")}>
-        Go to Dashboard
+      <Button sx={{ mt: 2, textTransform: "none" }} onClick={() => navigate("/login")}>
+        Go to Login
       </Button>
     </Box>
   );
