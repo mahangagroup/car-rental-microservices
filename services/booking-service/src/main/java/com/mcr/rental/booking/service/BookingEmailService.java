@@ -99,6 +99,12 @@ public class BookingEmailService {
                     <tr><td style="padding:8px;color:#888;">Was Scheduled</td><td style="padding:8px;">%s → %s</td></tr>
                   </table>
                 </div>
+                <div style="text-align:center;margin:24px 0;">
+                  <a href="https://drivemcr.com/pay-extension/%s" style="background:#1976d2;color:white;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:16px;">
+                    Choose Payment Method →
+                  </a>
+                </div>
+                <p style="color:#888;font-size:13px;text-align:center;">Pay by card, use your deposit, or pay cash to confirm your extension.</p>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
             </div>""".formatted(shortId, vehicleName, FMT.format(start), FMT.format(end));
@@ -239,8 +245,8 @@ public class BookingEmailService {
                 <h1 style="color:white;margin:0;">MCR Car Rental</h1>
               </div>
               <div style="padding:32px;background:#f9f9f9;">
-                <h2 style="color:#1976d2;">📅 Booking Extended</h2>
-                <p style="color:#555;">Your booking has been extended. An updated rental contract is attached.</p>
+                <h2 style="color:#1976d2;">📅 Trip Extension Request</h2>
+                <p style="color:#555;">Your trip has been approved for extension. Please select your payment method to confirm.</p>
                 <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
                   <table style="width:100%%;border-collapse:collapse;">
                     <tr><td style="padding:8px;color:#888;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
@@ -251,7 +257,7 @@ public class BookingEmailService {
                 </div>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
-            </div>""".formatted(shortId, vehicleName, FMT.format(newEndDate), additionalCost);
+            </div>""".formatted(shortId, vehicleName, FMT.format(newEndDate), additionalCost, bookingId);
 
         String contractHtml    = contractService.generateContract(booking, customerName, toEmail,
             customerPhone, vehicleMake, vehicleModel, vehicleYear, null);

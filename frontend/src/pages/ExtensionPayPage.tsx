@@ -1,0 +1,241 @@
+import React, { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  Box, Typography, Paper, Stack, Button, Divider,
+  Alert, CircularProgress, Chip
+} from "@mui/material";
+import CreditCardIcon  from "@mui/icons-material/CreditCard";
+import LocalAtmIcon    from "@mui/icons-material/LocalAtm";
+import AccountBalanceIcon from "@mui/icons-material/AccountBalance";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import { loadStripe } from "@stripe/stripe-js";
+import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-stripe-js";
+import api from "../api/client";
+import dayjs from "dayjs";
+
+const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
+
+const CardForm: React.FC<{ clientSecret: string; bookingId: string; onSuccess: () => void }> = ({ clientSecret, bookingId, onSuccess }) => {
+  const stripe   = useStripe();
+  const elements = useElements();
+  const [paying, setPaying] = useState(false);
+  const [error,  setError]  = useState<string|null>(null);
+
+  const handlePay = async () => {
+    if (!stripe || !elements) return;
+    setPaying(true); setError(null);
+    const { error: stripeErr } = await stripe.confirmPayment({
+      elements,
+      redirect: "if_required",
+    });
+    if (stripeErr) { setError(stripeErr.message || "Payment failed"); setPaying(false); return; }
+    await api.post("/api/payments/confirm-extension", { bookingId, method: "CARD" });
+    onSuccess();
+    setPaying(false);
+  };
+
+  return (
+    <Stack spacing={2}>
+      <PaymentElement/>
+      {error && <Alert severity="error">{error}</Alert>}
+      <Button fullWidth variant="contained" size="large" disabled={paying}
+        onClick={handlePay}
+        sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2, py: 1.5 }}>
+        {paying ? <CircularProgress size={22} color="inherit"/> : "Pay Now →"}
+      </Button>
+    </Stack>
+  );
+};
+
+const ExtensionPayPage: React.FC = () => {
+  const { bookingId } = useParams<{ bookingId: string }>();
+  const navigate = useNavigate();
+  const [booking,      setBooking]      = useState<any>(null);
+  const [loading,      setLoading]      = useState(true);
+  const [method,       setMethod]       = useState<"CARD"|"CASH"|"DEPOSIT"|null>(null);
+  const [clientSecret, setClientSecret] = useState<string|null>(null);
+  const [success,      setSuccess]      = useState(false);
+  const [error,        setError]        = useState<string|null>(null);
+  const [processing,   setProcessing]   = useState(false);
+
+  useEffect(() => {
+    api.get(`/api/bookings/${bookingId}`)
+      .then(r => setBooking(r.data))
+      .catch(() => setError("Booking not found."))
+      .finally(() => setLoading(false));
+  }, [bookingId]);
+
+  const handleSelectCard = async () => {
+    setMethod("CARD"); setError(null);
+    try {
+      const r = await api.post("/api/payments/create-extension-intent", { bookingId });
+      setClientSecret(r.data.clientSecret);
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed to create payment.");
+    }
+  };
+
+  const handleCash = async () => {
+    setProcessing(true); setError(null);
+    try {
+      await api.post("/api/payments/confirm-extension", { bookingId, method: "CASH" });
+      setSuccess(true);
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed.");
+    } finally { setProcessing(false); }
+  };
+
+  const handleDeposit = async () => {
+    setProcessing(true); setError(null);
+    try {
+      await api.post("/api/payments/confirm-extension", { bookingId, method: "DEPOSIT" });
+      setSuccess(true);
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed.");
+    } finally { setProcessing(false); }
+  };
+
+  if (loading) return <Box display="flex" justifyContent="center" mt={8}><CircularProgress/></Box>;
+
+  if (success) return (
+    <Box maxWidth={500} mx="auto" px={2} py={8} textAlign="center">
+      <CheckCircleIcon sx={{ fontSize: 64, color: "success.main", mb: 2 }}/>
+      <Typography variant="h5" fontWeight={700} mb={1}>Trip Extended!</Typography>
+      <Typography color="text.secondary" mb={3}>
+        Your trip has been successfully extended. Your updated contract will be emailed to you.
+      </Typography>
+      <Button variant="contained" onClick={() => navigate("/dashboard")}
+        sx={{ textTransform: "none", borderRadius: 2 }}>
+        Go to Dashboard
+      </Button>
+    </Box>
+  );
+
+  if (!booking || booking.extensionPaymentStatus !== "PENDING_PAYMENT") return (
+    <Box maxWidth={500} mx="auto" px={2} py={8} textAlign="center">
+      <Alert severity="info">No pending extension found for this booking.</Alert>
+      <Button sx={{ mt: 2, textTransform: "none" }} onClick={() => navigate("/dashboard")}>
+        Go to Dashboard
+      </Button>
+    </Box>
+  );
+
+  const newEnd   = booking.pendingExtensionEndDate ? dayjs(booking.pendingExtensionEndDate) : null;
+  const currEnd  = booking.endDate ? dayjs(booking.endDate) : null;
+  const addDays  = newEnd && currEnd ? newEnd.diff(currEnd, "day") : 0;
+  const total    = booking.pendingExtensionTotal || 0;
+  const cost     = booking.pendingExtensionCost  || 0;
+  const tax      = booking.pendingExtensionTax   || 0;
+  const deposit  = booking.depositAmount         || 0;
+  const canUseDeposit = deposit >= total;
+
+  return (
+    <Box maxWidth={540} mx="auto" px={2} py={4}>
+      <Typography variant="h5" fontWeight={800} mb={0.5}>Trip Extension Payment</Typography>
+      <Typography color="text.secondary" mb={3}>
+        Choose how you'd like to pay for your trip extension.
+      </Typography>
+
+      {error && <Alert severity="error" onClose={() => setError(null)} sx={{ mb: 2 }}>{error}</Alert>}
+
+      {/* Summary */}
+      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, mb: 3 }}>
+        <Typography variant="subtitle2" fontWeight={700} mb={1.5}>Extension Summary</Typography>
+        <Stack spacing={0.8}>
+          <Stack direction="row" justifyContent="space-between">
+            <Typography variant="body2" color="text.secondary">Booking</Typography>
+            <Typography variant="body2" fontWeight={600}>#{bookingId?.slice(-8).toUpperCase()}</Typography>
+          </Stack>
+          <Stack direction="row" justifyContent="space-between">
+            <Typography variant="body2" color="text.secondary">Current End Date</Typography>
+            <Typography variant="body2">{currEnd?.format("MMM D, YYYY")}</Typography>
+          </Stack>
+          <Stack direction="row" justifyContent="space-between">
+            <Typography variant="body2" color="text.secondary">New End Date</Typography>
+            <Typography variant="body2" fontWeight={600} color="primary.main">
+              {newEnd?.format("MMM D, YYYY")}
+            </Typography>
+          </Stack>
+          <Stack direction="row" justifyContent="space-between">
+            <Typography variant="body2" color="text.secondary">Additional Days</Typography>
+            <Typography variant="body2">{addDays} day{addDays !== 1 ? "s" : ""}</Typography>
+          </Stack>
+          <Divider sx={{ my: 0.5 }}/>
+          <Stack direction="row" justifyContent="space-between">
+            <Typography variant="body2" color="text.secondary">Extension Cost</Typography>
+            <Typography variant="body2">${cost.toFixed(2)}</Typography>
+          </Stack>
+          <Stack direction="row" justifyContent="space-between">
+            <Typography variant="body2" color="text.secondary">Tax (8.25%)</Typography>
+            <Typography variant="body2">${tax.toFixed(2)}</Typography>
+          </Stack>
+          <Divider sx={{ my: 0.5 }}/>
+          <Stack direction="row" justifyContent="space-between">
+            <Typography fontWeight={700}>Total Due</Typography>
+            <Typography fontWeight={700} color="primary.main">${total.toFixed(2)}</Typography>
+          </Stack>
+        </Stack>
+      </Paper>
+
+      {/* Payment Options */}
+      {!method && (
+        <Stack spacing={2}>
+          <Typography variant="subtitle2" fontWeight={700}>Select Payment Method</Typography>
+
+          <Button fullWidth variant="outlined" size="large" startIcon={<CreditCardIcon/>}
+            onClick={handleSelectCard}
+            sx={{ textTransform: "none", borderRadius: 2, py: 1.5, justifyContent: "flex-start", px: 3 }}>
+            <Box textAlign="left">
+              <Typography fontWeight={700}>Pay by Card</Typography>
+              <Typography variant="caption" color="text.secondary">Visa, Mastercard, Amex — secure payment</Typography>
+            </Box>
+          </Button>
+
+          <Button fullWidth variant="outlined" size="large" startIcon={<AccountBalanceIcon/>}
+            disabled={!canUseDeposit} onClick={handleDeposit}
+            sx={{ textTransform: "none", borderRadius: 2, py: 1.5, justifyContent: "flex-start", px: 3 }}>
+            <Box textAlign="left">
+              <Typography fontWeight={700}>Use Security Deposit</Typography>
+              <Typography variant="caption" color="text.secondary">
+                {canUseDeposit
+                  ? `Available deposit: $${deposit.toFixed(2)} — enough to cover $${total.toFixed(2)}`
+                  : `Deposit ($${deposit.toFixed(2)}) is less than amount due ($${total.toFixed(2)})`}
+              </Typography>
+            </Box>
+          </Button>
+
+          <Button fullWidth variant="outlined" size="large" startIcon={<LocalAtmIcon/>}
+            onClick={handleCash}
+            sx={{ textTransform: "none", borderRadius: 2, py: 1.5, justifyContent: "flex-start", px: 3 }}>
+            <Box textAlign="left">
+              <Typography fontWeight={700}>Pay Cash</Typography>
+              <Typography variant="caption" color="text.secondary">
+                Pay ${total.toFixed(2)} in cash to the MCR agent — extension confirmed immediately
+              </Typography>
+            </Box>
+          </Button>
+        </Stack>
+      )}
+
+      {/* Card payment form */}
+      {method === "CARD" && clientSecret && (
+        <Paper variant="outlined" sx={{ p: 3, borderRadius: 2 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2}>
+            <Typography fontWeight={700}>Pay ${total.toFixed(2)} by Card</Typography>
+            <Button size="small" onClick={() => { setMethod(null); setClientSecret(null); }}
+              sx={{ textTransform: "none" }}>Change</Button>
+          </Stack>
+          <Elements stripe={stripePromise} options={{ clientSecret }}>
+            <CardForm clientSecret={clientSecret} bookingId={bookingId!} onSuccess={() => setSuccess(true)}/>
+          </Elements>
+        </Paper>
+      )}
+
+      {method === "CARD" && !clientSecret && (
+        <Box textAlign="center" py={3}><CircularProgress/></Box>
+      )}
+    </Box>
+  );
+};
+
+export default ExtensionPayPage;
