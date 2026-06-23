@@ -79,7 +79,7 @@ public class TripEndingNotificationScheduler {
                 endDate, returnAddr, dropoffTime);
             // Override subject via raw email with urgency
             emailService.sendRawEmail(userEmail,
-                "🚨 1 Hour Left — Return Vehicle Now | MCR #"
+                "⏰ Friendly Reminder: Your rental ends in 1 hour | MCR #"
                     + b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase(),
                 buildUrgentHtml(b, vehicleName, dropoffTime, "1 hour", "#c62828"));
             b.setTripEnding1HrSent(true);
@@ -91,7 +91,7 @@ public class TripEndingNotificationScheduler {
         } else if (hoursUntilEnd <= 4 && hoursUntilEnd >= 3
                 && !Boolean.TRUE.equals(b.getTripEnding4HrSent())) {
             emailService.sendRawEmail(userEmail,
-                "⏰ 4 Hours Until Return — MCR #"
+                "📅 Your rental ends today — MCR #"
                     + b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase(),
                 buildUrgentHtml(b, vehicleName, dropoffTime, "4 hours", "#ed6c02"));
             b.setTripEnding4HrSent(true);
@@ -128,9 +128,10 @@ public class TripEndingNotificationScheduler {
                   <p style="margin:8px 0 0;"><strong>Return Location:</strong>
                   900 S Preston Rd Ste 50-331, Prosper, TX 75078</p>
                 </div>
-                <p style="color:#555;">Please ensure the vehicle is returned on time to avoid
-                late return charges. If you need to extend your trip, please contact us
-                immediately at <a href="tel:+14692155413">(469) 215-5413</a>.</p>
+                <p style="color:#555;">We hope you enjoyed your rental! Please plan to return the
+                vehicle by the time shown above. If you'd like to extend your trip,
+                just give us a call at <a href="tel:+14692155413">(469) 215-5413</a>
+                and we'll do our best to accommodate you.</p>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">
                 © 2026 MCR Car Rental · support@drivemcr.com
