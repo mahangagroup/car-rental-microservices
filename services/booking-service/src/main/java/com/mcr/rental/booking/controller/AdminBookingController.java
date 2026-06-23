@@ -928,4 +928,33 @@ public class AdminBookingController {
         }
     }
 
+
+    // POST /api/admin/bookings/{id}/resend-extension-email
+    @PostMapping("/{id}/resend-extension-email")
+    public ResponseEntity<?> resendExtensionEmail(@PathVariable("id") String id) {
+        return bookingRepo.findById(id).map(b -> {
+            if (!"PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()))
+                return ResponseEntity.badRequest().body(Map.of("error","No pending payment extension"));
+            try {
+                String userEmail   = userClient.getUserEmail(b.getUserId());
+                String userName    = userClient.getUserName(b.getUserId());
+                String userPhone   = userClient.getUserPhone(b.getUserId());
+                VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+                String vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
+                int    vehicleYear = vehicle != null ? vehicle.getYear() : 0;
+                java.time.Instant newEnd = java.time.Instant.parse(b.getPendingExtensionEndDate());
+                emailService.sendExtensionPaymentRequest(
+                    userEmail, b.getId(), vehicleName, newEnd,
+                    b.getPendingExtensionTotal(), b.getPendingExtensionCost(), b.getPendingExtensionTax(),
+                    userName, userPhone,
+                    vehicle != null ? vehicle.getMake()  : "",
+                    vehicle != null ? vehicle.getModel() : "",
+                    vehicleYear, b);
+                return ResponseEntity.ok(Map.of("status","sent"));
+            } catch (Exception e) {
+                return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+            }
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
 }

@@ -531,6 +531,53 @@ const AdminBookingDetail: React.FC = () => {
       {tab === 1 && (
         <Stack spacing={2.5}>
 
+          {/* Extension Pending Payment — resend email */}
+          {booking?.extensionPaymentStatus === "PENDING_PAYMENT" && (
+            <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, border: "2px solid", borderColor: "info.main" }}>
+              <Typography variant="subtitle1" fontWeight={700} color="info.dark" mb={1}>
+                📅 Extension Awaiting Payment
+              </Typography>
+              <Typography variant="body2" color="text.secondary" mb={1.5}>
+                Customer has been sent a payment request for{" "}
+                <strong>${booking.pendingExtensionTotal?.toFixed(2)}</strong>.
+                New return date:{" "}
+                <strong>
+                  {booking.pendingExtensionEndDate
+                    ? new Date(booking.pendingExtensionEndDate).toLocaleDateString("en-US",
+                        { month: "short", day: "numeric", year: "numeric" })
+                    : "—"}
+                </strong>
+              </Typography>
+              <Stack direction="row" spacing={2}>
+                <Button variant="outlined" color="info" startIcon={<span>📧</span>}
+                  onClick={async () => {
+                    try {
+                      await api.post(`/api/admin/bookings/${booking.id}/resend-extension-email`);
+                      setSuccess("Extension payment email resent to customer.");
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Failed to resend.");
+                    }
+                  }}
+                  sx={{ textTransform: "none", fontWeight: 600 }}>
+                  Resend Payment Email
+                </Button>
+                <Button variant="outlined" color="error"
+                  onClick={async () => {
+                    try {
+                      await api.post("/api/payments/cancel-extension", { bookingId: booking.id });
+                      setSuccess("Extension cancelled.");
+                      fetchBooking();
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Failed to cancel.");
+                    }
+                  }}
+                  sx={{ textTransform: "none" }}>
+                  ❌ Cancel Extension
+                </Button>
+              </Stack>
+            </Paper>
+          )}
+
           {/* Extension Cash Confirmation */}
           {booking?.extensionPaymentStatus === "PENDING_CASH" && (
             <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, border: "2px solid", borderColor: "warning.main" }}>
