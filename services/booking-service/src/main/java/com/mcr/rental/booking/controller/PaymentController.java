@@ -523,4 +523,29 @@ public class PaymentController {
         return confirmExtension(confirmBody);
     }
 
+
+    // ── POST /api/payments/pay-balance ────────────────────────────────────
+    @PostMapping("/pay-balance")
+    public ResponseEntity<?> payBalance(@RequestBody java.util.Map<String,Object> body) {
+        String bookingId = body.getOrDefault("bookingId","").toString();
+        Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        com.mcr.rental.booking.model.Booking b = opt.get();
+        double balanceDue = b.getBalanceDue();
+        if (balanceDue <= 0)
+            return ResponseEntity.badRequest().body(java.util.Map.of("error","No balance due"));
+        try {
+            com.stripe.param.PaymentIntentCreateParams params =
+                com.stripe.param.PaymentIntentCreateParams.builder()
+                    .setAmount((long)(balanceDue * 100))
+                    .setCurrency("usd")
+                    .setDescription("Balance payment for booking #" + bookingId.substring(Math.max(0,bookingId.length()-8)).toUpperCase())
+                    .build();
+            com.stripe.model.PaymentIntent pi = com.stripe.model.PaymentIntent.create(params);
+            return ResponseEntity.ok(java.util.Map.of("clientSecret", pi.getClientSecret()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(java.util.Map.of("error", e.getMessage()));
+        }
+    }
+
 }
