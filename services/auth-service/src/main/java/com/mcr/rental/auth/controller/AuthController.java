@@ -231,4 +231,16 @@ public class AuthController {
 
 
 
+
+    // ── POST /api/auth/admin/verify-email ─────────────────────────────────
+    @PostMapping("/admin/verify-email")
+    public ResponseEntity<?> adminVerifyEmail(@RequestBody java.util.Map<String,String> body) {
+        String userId = body.get("userId");
+        return userRepo.findById(userId).map(u -> {
+            u.setEmailVerified(true);
+            userRepo.save(u);
+            return ResponseEntity.ok(java.util.Map.of("status", "verified", "email", u.getEmail()));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
 }
