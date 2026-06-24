@@ -10,6 +10,7 @@ import SearchIcon        from "@mui/icons-material/Search";
 import DeleteIcon        from "@mui/icons-material/Delete";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
 import ShieldIcon        from "@mui/icons-material/Shield";
+import CheckCircleIcon   from "@mui/icons-material/CheckCircle";
 import api from "../api/client";
 
 type User = {
