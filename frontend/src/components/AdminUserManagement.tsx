@@ -269,6 +269,21 @@ const AdminUserManagement: React.FC = () => {
                     </TableCell>
                     <TableCell align="right">
                       <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                        {!u.emailVerified && (
+                          <Tooltip title="Verify email">
+                            <IconButton size="small" color="success"
+                              onClick={async () => {
+                                try {
+                                  await api.post("/api/auth/admin/verify-email", { userId: u.id });
+                                  fetchUsers();
+                                } catch (e) {
+                                  console.error("Verify failed", e);
+                                }
+                              }}>
+                              <CheckCircleIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
                         <Tooltip title="Manage roles">
                           <IconButton size="small" color="primary" onClick={() => openRoles(u)}>
                             <ManageAccountsIcon fontSize="small" />
