@@ -83,11 +83,10 @@ public class DepositReminderScheduler {
         String payUrl       = "https://drivemcr.com/pay/" + b.getId();
         double deposit      = b.getDepositAmount();
 
-        // 12hrs — auto-cancel if still unpaid
-        if (hoursUntilTrip <= 12 && !Boolean.TRUE.equals(b.getDepositFinalNoticeSent())) {
+        // 0hrs — auto-cancel at pickup time
+        if (hoursUntilTrip <= 0 && Boolean.TRUE.equals(b.getDepositFinalNoticeSent()) && "REQUESTED".equals(b.getStatus())) {
             // Cancel the booking
             b.setStatus("CANCELLED");
-            b.setDepositFinalNoticeSent(true);
             repo.save(b);
 
             // Notify customer
@@ -114,7 +113,20 @@ public class DepositReminderScheduler {
             System.out.println("[DepositReminderScheduler] Auto-cancelled booking " + b.getId());
 
         // 24hrs — second reminder + admin alert
-        } else if (hoursUntilTrip <= 24 && hoursUntilTrip > 12
+        } else if (hoursUntilTrip <= 2 && hoursUntilTrip > 0
+                && !Boolean.TRUE.equals(b.getDepositFinalNoticeSent())) {
+            // 2hr final notice
+            emailService.sendRawEmail(userEmail,
+                "\uD83D\uDEA8 Final Notice: Pay Now or Booking Cancelled | MCR #" + shortId,
+                buildReminderHtml(shortId, vehicleName, userName, deposit, payUrl, hoursUntilTrip, true));
+            emailService.sendRawEmail("support@drivemcr.com",
+                "\uD83D\uDEA8 Final Notice Sent #" + shortId + " — " + vehicleName,
+                "<div style=\"font-family:Arial\">Final deposit notice sent for #" + shortId + ". Auto-cancel at pickup if unpaid. Customer: " + userName + " (" + userEmail + ")</div>");
+            b.setDepositFinalNoticeSent(true);
+            repo.save(b);
+            System.out.println("[DepositReminderScheduler] Sent 2hr final notice for " + b.getId());
+
+        } else if (hoursUntilTrip <= 24 && hoursUntilTrip > 2
                 && !Boolean.TRUE.equals(b.getDepositReminder2Sent())) {
             emailService.sendRawEmail(userEmail,
                 "⚠️ Action Required: Pay Deposit to Confirm Your Booking | MCR #" + shortId,
