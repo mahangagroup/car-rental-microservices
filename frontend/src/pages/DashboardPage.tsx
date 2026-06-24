@@ -216,11 +216,11 @@ const DashboardPage: React.FC = () => {
                       💳 Pay Extension
                     </Button>
                   )}
-                  {b.status === "CONFIRMED" && b.balanceDue > 0 && b.extensionPaymentStatus !== "PENDING_PAYMENT" && (
+                  {b.status === "CONFIRMED" && (b.grandTotal - (b.rentalCashPaid || 0) - (b.rentalCardPaid || 0)) > 0.01 && b.extensionPaymentStatus !== "PENDING_PAYMENT" && (
                     <Button size="small" variant="contained" color="error"
                       onClick={() => navigate(`/pay-balance/${b.id}`)}
                       sx={{ textTransform: "none", fontWeight: 700, fontSize: "0.75rem", borderRadius: 2 }}>
-                      💳 Pay Balance ${b.balanceDue?.toFixed(2)}
+                      💳 Pay Balance ${((b.grandTotal || 0) - (b.rentalCashPaid || 0) - (b.rentalCardPaid || 0)).toFixed(2)}
                     </Button>
                   )}
                 </Stack>

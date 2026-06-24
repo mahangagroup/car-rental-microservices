@@ -531,8 +531,9 @@ public class PaymentController {
         Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         com.mcr.rental.booking.model.Booking b = opt.get();
-        double balanceDue = b.getBalanceDue();
-        if (balanceDue <= 0)
+        // Calculate balance due: grandTotal - cashPaid - cardPaid
+        double balanceDue = b.getGrandTotal() - b.getRentalCashPaid() - b.getRentalCardPaid();
+        if (balanceDue <= 0.01)
             return ResponseEntity.badRequest().body(java.util.Map.of("error","No balance due"));
         try {
             com.stripe.param.PaymentIntentCreateParams params =

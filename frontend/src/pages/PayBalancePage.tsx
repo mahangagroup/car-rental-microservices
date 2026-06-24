@@ -41,7 +41,7 @@ const PayBalanceForm: React.FC<{ booking: any; onSuccess: () => void }> = ({ boo
       <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
         <Typography variant="caption" color="text.secondary">Balance Due</Typography>
         <Typography variant="h5" fontWeight={700} color="error.main">
-          ${booking.balanceDue?.toFixed(2)}
+          ${balanceDue.toFixed(2)}
         </Typography>
         <Typography variant="caption" color="text.secondary">
           Booking #{booking.id?.slice(-8).toUpperCase()} · {booking.vehicleName || "Vehicle"}
@@ -59,7 +59,7 @@ const PayBalanceForm: React.FC<{ booking: any; onSuccess: () => void }> = ({ boo
         disabled={processing || !stripe}
         sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2 }}>
         {processing ? <CircularProgress size={20} color="inherit" /> :
-          `Pay $${booking.balanceDue?.toFixed(2)}`}
+          `Pay $${balanceDue.toFixed(2)}`}
       </Button>
     </Stack>
   );
@@ -95,7 +95,8 @@ const PayBalancePage: React.FC = () => {
     </Box>
   );
 
-  if (!booking?.balanceDue || booking.balanceDue <= 0) return (
+  const balanceDue = (booking?.grandTotal || 0) - (booking?.rentalCashPaid || 0) - (booking?.rentalCardPaid || 0);
+  if (!booking || balanceDue <= 0.01) return (
     <Box maxWidth={480} mx="auto" px={2} py={8} textAlign="center">
       <Typography variant="h6">No balance due on this booking.</Typography>
       <Button sx={{ mt: 2, textTransform: "none" }} onClick={() => navigate("/dashboard")}>
