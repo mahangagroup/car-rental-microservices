@@ -121,6 +121,22 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
               </Stack>
             </Box>
 
+            {/* Quick extend buttons */}
+            <Box>
+              <Typography variant="caption" color="text.secondary" fontWeight={600} mb={1} display="block">
+                Quick Extend
+              </Typography>
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {[1, 2, 3, 7, 14].map(days => (
+                  <Button key={days} size="small" variant="outlined"
+                    onClick={() => handleDateChange(dayjs(booking.endDate).add(days, "day"))}
+                    sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.75rem" }}>
+                    +{days === 7 ? "1 week" : days === 14 ? "2 weeks" : `${days} day${days > 1 ? "s" : ""}`}
+                  </Button>
+                ))}
+              </Stack>
+            </Box>
+
             <Stack direction="row" spacing={2}>
               <DatePicker
                 label="New End Date"
