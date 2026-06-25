@@ -323,6 +323,14 @@ public class AdminBookingController {
             ? Double.parseDouble(body.get("customTotal").toString())
             : b.getGrandTotal();
         c.setTotalAmount(customTotal);
+
+        // Sync booking grandTotal with contract custom total
+        if (body.containsKey("customTotal") && Double.parseDouble(body.get("customTotal").toString()) > 0) {
+            b.setGrandTotal(customTotal);
+            b.setRentalCashPaid(cashPaid);
+            b.setRentalCardPaid(cardPaid);
+            bookingRepo.save(b);
+        }
         c.setDepositAmount(b.getDepositAmount());
         c.setMileageOption(b.getMileageOption());
         c.setMilesPerDay(b.getMilesPerDay());
