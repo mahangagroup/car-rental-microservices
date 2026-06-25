@@ -1,0 +1,97 @@
+package com.mcr.rental.booking.controller;
+
+import com.mcr.rental.booking.model.AdditionalCharge;
+import com.mcr.rental.booking.repo.AdditionalChargeRepository;
+import com.mcr.rental.booking.repo.BookingRepository;
+import com.mcr.rental.booking.service.BookingEmailService;
+import com.stripe.exception.SignatureVerificationException;
+import com.stripe.model.*;
+import com.stripe.net.Webhook;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/stripe")
+public class StripeWebhookController {
+
+    private final AdditionalChargeRepository chargeRepo;
+    private final BookingRepository bookingRepo;
+    private final BookingEmailService emailService;
+
+    @Value("${stripe.webhook.secret:}")
+    private String webhookSecret;
+
+    public StripeWebhookController(AdditionalChargeRepository chargeRepo,
+                                    BookingRepository bookingRepo,
+                                    BookingEmailService emailService) {
+        this.chargeRepo  = chargeRepo;
+        this.bookingRepo = bookingRepo;
+        this.emailService = emailService;
+    }
+
+    @PostMapping("/webhook")
+    public ResponseEntity<?> handleWebhook(
+            @RequestBody String payload,
+            @RequestHeader(value = "Stripe-Signature", required = false) String sigHeader) {
+
+        Event event;
+        try {
+            if (webhookSecret != null && !webhookSecret.isBlank() && sigHeader != null) {
+                event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
+            } else {
+                event = Event.GSON.fromJson(payload, Event.class);
+            }
+        } catch (SignatureVerificationException e) {
+            return ResponseEntity.badRequest().body("Invalid signature");
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body("Invalid payload");
+        }
+
+        // Handle checkout.session.completed (Payment Link payment)
+        if ("checkout.session.completed".equals(event.getType())) {
+            try {
+                EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+                if (deserializer.getObject().isPresent()) {
+                    Session session = (Session) deserializer.getObject().get();
+                    String bookingId  = session.getMetadata().get("bookingId");
+                    String chargeType = session.getMetadata().get("chargeType");
+                    double amount     = session.getAmountTotal() / 100.0;
+
+                    if (bookingId != null) {
+                        // Mark charge as paid
+                        List<AdditionalCharge> charges = chargeRepo.findByBookingId(bookingId);
+                        charges.stream()
+                            .filter(c -> "PENDING".equals(c.getStatus()))
+                            .forEach(c -> {
+                                c.setStatus("PAID");
+                                c.setPaidAt(java.time.Instant.now());
+                                chargeRepo.save(c);
+                            });
+
+                        // Notify admin
+                        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                        emailService.sendRawEmail("support@drivemcr.com",
+                            "✅ Charge Paid — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
+                            "<div style='font-family:Arial;padding:20px;'>" +
+                            "<h2 style='color:#2e7d32;'>✅ Additional Charge Paid</h2>" +
+                            "<p>Booking <strong>#" + shortId + "</strong></p>" +
+                            "<p>Amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
+                            "<p>Type: " + (chargeType != null ? chargeType : "N/A") + "</p>" +
+                            "<p>Paid via Stripe Payment Link.</p>" +
+                            "</div>");
+
+                        System.out.println("[StripeWebhook] Charge paid for booking " + bookingId + " amount $" + amount);
+                    }
+                }
+            } catch (Exception e) {
+                System.err.println("[StripeWebhook] Error processing checkout.session.completed: " + e.getMessage());
+            }
+        }
+
+        return ResponseEntity.ok(Map.of("received", true));
+    }
+}
