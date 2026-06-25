@@ -645,6 +645,18 @@ public class BookingController {
                 vehicle != null ? vehicle.getMake()  : "",
                 vehicle != null ? vehicle.getModel() : "",
                 vehicleYear, b);
+
+            // Admin notification
+            emailService.sendRawEmail("support@drivemcr.com",
+                "📅 Trip Extension Requested #" + b.getId().substring(Math.max(0,b.getId().length()-8)).toUpperCase() + " — " + vehicleName,
+                "<div style='font-family:Arial;padding:20px;'>" +
+                "<h2 style='color:#1976d2;'>📅 Customer Requested Extension</h2>" +
+                "<p>Booking <strong>#" + b.getId().substring(Math.max(0,b.getId().length()-8)).toUpperCase() + "</strong> (" + vehicleName + ")</p>" +
+                "<p>Customer: " + userName + " (" + userEmail + ")</p>" +
+                "<p>New return date: <strong>" + newEndDate.toString() + "</strong></p>" +
+                "<p>Extension cost: <strong>$" + String.format("%.2f", totalCost) + "</strong></p>" +
+                "<p>Payment request sent to customer. Awaiting payment.</p>" +
+                "</div>");
         } catch (Exception e) {
             System.err.println("Email error on extend: " + e.getMessage()); e.printStackTrace();
         }
