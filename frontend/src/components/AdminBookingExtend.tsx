@@ -128,10 +128,13 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
               </Typography>
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                 {[1, 2, 3, 7, 14].map(days => (
-                  <Button key={days} size="small" variant="outlined"
+                  <Button key={days} size="small"
+                    variant={days === 7 ? "contained" : "outlined"}
+                    color={days === 7 ? "success" : "primary"}
                     onClick={() => handleDateChange(dayjs(booking.endDate).add(days, "day"))}
-                    sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.75rem" }}>
-                    +{days === 7 ? "1 week" : days === 14 ? "2 weeks" : `${days} day${days > 1 ? "s" : ""}`}
+                    sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.75rem",
+                      fontWeight: days === 7 ? 700 : 400 }}>
+                    {days === 7 ? "⭐ +1 Week (Best Value)" : days === 14 ? "+2 Weeks" : `+${days} day${days > 1 ? "s" : ""}`}
                   </Button>
                 ))}
               </Stack>
@@ -185,6 +188,12 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
                   <Alert severity="info" sx={{ py: 0.25, mt: 0.5 }}>
                     No additional deposit required for extensions.
                   </Alert>
+                  {preview.days < 7 && booking.weeklyRate && (
+                    <Alert severity="success" sx={{ py: 0.25, mt: 0.5 }}>
+                      💡 Extend for a full week for ${(booking.weeklyRate).toFixed(2)} total
+                      — save ${((preview.days < 7 ? (7 - preview.days) * booking.dailyRate * 0.15 : 0)).toFixed(2)} vs daily rate!
+                    </Alert>
+                  )}
                 </Stack>
               </Box>
             )}
