@@ -92,6 +92,60 @@ public class StripeWebhookController {
             }
         }
 
+        // Handle payment_intent.succeeded (extension card payments, pay-balance)
+        if ("payment_intent.succeeded".equals(event.getType())) {
+            try {
+                EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+                if (deserializer.getObject().isPresent()) {
+                    PaymentIntent intent = (PaymentIntent) deserializer.getObject().get();
+                    String bookingId = intent.getMetadata().get("bookingId");
+                    double amount    = intent.getAmountReceived() / 100.0;
+
+                    if (bookingId != null) {
+                        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                        emailService.sendRawEmail("support@drivemcr.com",
+                            "✅ Payment Received — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
+                            "<div style='font-family:Arial;padding:20px;'>" +
+                            "<h2 style='color:#2e7d32;'>✅ Payment Received</h2>" +
+                            "<p>Booking <strong>#" + shortId + "</strong></p>" +
+                            "<p>Amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
+                            "<p>Payment method: Card (Stripe)</p>" +
+                            "</div>");
+                        System.out.println("[StripeWebhook] PaymentIntent succeeded for booking " + bookingId);
+                    }
+                }
+            } catch (Exception e) {
+                System.err.println("[StripeWebhook] Error processing payment_intent.succeeded: " + e.getMessage());
+            }
+        }
+
+        // Handle payment_intent.amount_capturable_updated (deposit authorized)
+        if ("payment_intent.amount_capturable_updated".equals(event.getType())) {
+            try {
+                EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+                if (deserializer.getObject().isPresent()) {
+                    PaymentIntent intent = (PaymentIntent) deserializer.getObject().get();
+                    String bookingId = intent.getMetadata().get("bookingId");
+                    double amount    = intent.getAmount() / 100.0;
+
+                    if (bookingId != null) {
+                        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                        emailService.sendRawEmail("support@drivemcr.com",
+                            "🔒 Deposit Authorized — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
+                            "<div style='font-family:Arial;padding:20px;'>" +
+                            "<h2 style='color:#1976d2;'>🔒 Deposit Hold Authorized</h2>" +
+                            "<p>Booking <strong>#" + shortId + "</strong></p>" +
+                            "<p>Deposit amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
+                            "<p>Funds are on hold — ready to capture or release.</p>" +
+                            "</div>");
+                        System.out.println("[StripeWebhook] Deposit authorized for booking " + bookingId);
+                    }
+                }
+            } catch (Exception e) {
+                System.err.println("[StripeWebhook] Error processing deposit authorized: " + e.getMessage());
+            }
+        }
+
         return ResponseEntity.ok(Map.of("received", true));
     }
 }
