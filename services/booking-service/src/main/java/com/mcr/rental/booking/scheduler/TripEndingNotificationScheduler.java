@@ -59,8 +59,12 @@ public class TripEndingNotificationScheduler {
 
     private void processBooking(Booking b, Instant now) {
         Instant endDate    = b.getEndDate();
-        long hoursUntilEnd = now.until(endDate, ChronoUnit.HOURS);
-        long minsUntilEnd  = now.until(endDate, ChronoUnit.MINUTES);
+        // Use CST for accurate local time calculation
+        java.time.ZoneId cst = java.time.ZoneId.of("America/Chicago");
+        java.time.LocalDateTime nowCst    = java.time.LocalDateTime.ofInstant(now, cst);
+        java.time.LocalDateTime endCst    = java.time.LocalDateTime.ofInstant(endDate, cst);
+        long hoursUntilEnd = ChronoUnit.HOURS.between(nowCst, endCst);
+        long minsUntilEnd  = ChronoUnit.MINUTES.between(nowCst, endCst);
 
         String userEmail   = userClient.getUserEmail(b.getUserId());
         if (userEmail == null || userEmail.isBlank()) return;
