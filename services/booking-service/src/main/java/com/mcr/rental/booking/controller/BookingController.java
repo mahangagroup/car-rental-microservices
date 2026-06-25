@@ -563,6 +563,13 @@ public class BookingController {
         if (!newEndDate.isAfter(b.getEndDate()))
             return ResponseEntity.badRequest().body(Map.of("error", "newEndDate must be after current end date"));
 
+        // Block extension if there's already a pending payment
+        if ("PENDING_PAYMENT".equals(b.getExtensionPaymentStatus())
+                || "PENDING_CASH".equals(b.getExtensionPaymentStatus())) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "error", "Please complete payment for the current pending extension before requesting a new one."));
+        }
+
         Instant currentEnd = b.getEndDate();
         // Apply dropoff buffer from settings
         RentalSettings extSettings = settingsRepo.findById("global").orElse(new RentalSettings());
