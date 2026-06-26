@@ -44,7 +44,8 @@ public class StripeWebhookController {
             if (webhookSecret != null && !webhookSecret.isBlank() && sigHeader != null) {
                 event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
             } else {
-                event = com.stripe.net.ApiResource.GSON.fromJson(payload, Event.class);
+                // No webhook secret configured - parse directly
+                event = Event.GSON.fromJson(payload, Event.class);
             }
         } catch (SignatureVerificationException e) {
             return ResponseEntity.badRequest().body("Invalid signature");
