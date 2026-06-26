@@ -45,6 +45,9 @@ public class AdminUsersController {
             m.put("dlApprovedAt", u.getDlApprovedAt() != null ? u.getDlApprovedAt().toString() : "");
             m.put("dlExpiresAt",  u.getDlExpiresAt()  != null ? u.getDlExpiresAt().toString()  : "");
             m.put("dlValid",      u.isDlValid());
+            m.put("emailVerified", u.isEmailVerified());
+            m.put("bookingRestricted", u.isBookingRestricted());
+            m.put("flagged",      u.isFlagged());
             return ResponseEntity.ok(m);
         }).orElse(ResponseEntity.notFound().build());
     }
