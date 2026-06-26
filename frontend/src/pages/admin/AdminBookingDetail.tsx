@@ -133,6 +133,7 @@ const AdminBookingDetail: React.FC = () => {
         setLicenseState(c.renterLicenseState || "TX");
         setCashPaid(String(c.cashPaid || 0));
         setCardPaid(String(c.cardPaid || 0));
+        if (c.totalAmount) setCustomTotal(String(c.totalAmount));
       }
       setPhotos(pRes.data.photos || []);
     } catch (e) {

@@ -325,7 +325,8 @@ public class AdminBookingController {
         c.setTotalAmount(customTotal);
 
         // Sync booking grandTotal with contract custom total
-        if (body.containsKey("customTotal") && Double.parseDouble(body.get("customTotal").toString()) > 0) {
+        if (body.containsKey("customTotal") && Double.parseDouble(body.get("customTotal").toString()) > 0
+                && cashPaid + cardPaid > 0) {
             b.setGrandTotal(customTotal);
             b.setRentalCashPaid(cashPaid);
             b.setRentalCardPaid(cardPaid);
