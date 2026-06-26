@@ -6,6 +6,7 @@ import com.mcr.rental.booking.repo.BookingRepository;
 import com.mcr.rental.booking.service.BookingEmailService;
 import com.stripe.exception.SignatureVerificationException;
 import com.stripe.model.*;
+import com.stripe.model.checkout.Session;
 import com.stripe.net.Webhook;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -43,7 +44,7 @@ public class StripeWebhookController {
             if (webhookSecret != null && !webhookSecret.isBlank() && sigHeader != null) {
                 event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
             } else {
-                event = Event.GSON.fromJson(payload, Event.class);
+                event = com.stripe.net.ApiResource.GSON.fromJson(payload, Event.class);
             }
         } catch (SignatureVerificationException e) {
             return ResponseEntity.badRequest().body("Invalid signature");

@@ -325,11 +325,12 @@ public class AdminBookingController {
         c.setTotalAmount(customTotal);
 
         // Sync booking grandTotal with contract custom total
-        if (body.containsKey("customTotal") && Double.parseDouble(body.get("customTotal").toString()) > 0
-                && cashPaid + cardPaid > 0) {
+        double syncCash = body.containsKey("cashPaid") ? Double.parseDouble(body.getOrDefault("cashPaid","0").toString()) : 0;
+        double syncCard = body.containsKey("cardPaid") ? Double.parseDouble(body.getOrDefault("cardPaid","0").toString()) : 0;
+        if (body.containsKey("customTotal") && Double.parseDouble(body.get("customTotal").toString()) > 0) {
             b.setGrandTotal(customTotal);
-            b.setRentalCashPaid(cashPaid);
-            b.setRentalCardPaid(cardPaid);
+            b.setRentalCashPaid(syncCash);
+            b.setRentalCardPaid(syncCard);
             bookingRepo.save(b);
         }
         c.setDepositAmount(b.getDepositAmount());
