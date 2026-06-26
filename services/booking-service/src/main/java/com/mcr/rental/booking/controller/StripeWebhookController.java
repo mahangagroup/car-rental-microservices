@@ -39,18 +39,17 @@ public class StripeWebhookController {
             @RequestBody String payload,
             @RequestHeader(value = "Stripe-Signature", required = false) String sigHeader) {
 
+        if (webhookSecret == null || webhookSecret.isBlank()) {
+            System.out.println("[StripeWebhook] No webhook secret — skipping");
+            return ResponseEntity.ok(Map.of("received", true));
+        }
         Event event;
         try {
-            if (webhookSecret != null && !webhookSecret.isBlank() && sigHeader != null) {
-                event = Webhook.constructEvent(payload, sigHeader, webhookSecret);
-            } else {
-                // No webhook secret configured - parse directly
-                event = Event.GSON.fromJson(payload, Event.class);
-            }
+            event = Webhook.constructEvent(payload, sigHeader != null ? sigHeader : "", webhookSecret);
         } catch (SignatureVerificationException e) {
             return ResponseEntity.badRequest().body("Invalid signature");
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Invalid payload");
+            return ResponseEntity.badRequest().body("Invalid payload: " + e.getMessage());
         }
 
         // Handle checkout.session.completed (Payment Link payment)
