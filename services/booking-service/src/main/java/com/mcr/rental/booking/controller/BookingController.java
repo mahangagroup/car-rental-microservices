@@ -246,7 +246,7 @@ public class BookingController {
         String riskFlag    = body.getOrDefault("riskFlag", "NORMAL").toString();
         int    riskScore   = calculateRiskScore((int) days, riskFlag);
         String riskBucket  = bucketForScore(riskScore);
-        double deposit     = basePrice * depositMultiplierForBucket(riskBucket);
+        double deposit     = Math.max(100.0, basePrice * depositMultiplierForBucket(riskBucket));
 
         Booking b = new Booking();
         b.setUserId(userId);          b.setVehicleId(vehicleId);
