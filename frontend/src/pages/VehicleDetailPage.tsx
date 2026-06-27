@@ -425,6 +425,47 @@ const VehicleDetailPage: React.FC = () => {
               </Box>
             </Paper>
 
+            {/* How It Works */}
+            <Paper sx={{ p: 2.5, borderRadius: 3 }}>
+              <Typography variant="subtitle2" fontWeight={700} mb={2}>
+                🗓️ How Booking Works
+              </Typography>
+              <Stack spacing={2}>
+                {[
+                  { step: "1", icon: "📅", title: "Pick Your Dates", desc: "Select your pickup and return dates. Same-day bookings are not available — please book at least 1 day in advance." },
+                  { step: "2", icon: "🪪", title: "Upload Driver License", desc: "A valid driver's license is required. Upload a clear photo — we'll review and approve within 1 hour." },
+                  { step: "3", icon: "🔒", title: "Pay Deposit", desc: "A refundable security deposit is collected at booking. It will be returned after the trip if the vehicle is returned in good condition." },
+                  { step: "4", icon: "✅", title: "Get Confirmed", desc: "Once approved, you'll receive a confirmation email and a rental agreement to sign digitally." },
+                  { step: "5", icon: "🚗", title: "Pick Up & Drive", desc: "Meet us at the pickup location at your scheduled time. Show your confirmation and you're good to go!" },
+                ].map(({ step, icon, title, desc }) => (
+                  <Stack key={step} direction="row" spacing={1.5} alignItems="flex-start">
+                    <Box sx={{
+                      minWidth: 32, height: 32, borderRadius: "50%",
+                      backgroundColor: "primary.main", color: "white",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      fontWeight: 700, fontSize: "0.85rem", flexShrink: 0
+                    }}>
+                      {step}
+                    </Box>
+                    <Box>
+                      <Typography variant="body2" fontWeight={700}>
+                        {icon} {title}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {desc}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                ))}
+              </Stack>
+              <Box sx={{ mt: 2, p: 1.5, backgroundColor: "primary.50", borderRadius: 2,
+                border: "1px solid", borderColor: "primary.100", bgcolor: "#e3f2fd" }}>
+                <Typography variant="caption" color="primary.main" fontWeight={600}>
+                  💬 Questions? Contact us at support@drivemcr.com or call before booking.
+                </Typography>
+              </Box>
+            </Paper>
+
             {/* Pickup locations */}
             {locations.length > 0 && (
               <Paper sx={{ p: 2.5, borderRadius: 3, mt: 2 }}>
