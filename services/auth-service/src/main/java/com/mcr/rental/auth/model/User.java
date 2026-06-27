@@ -32,6 +32,7 @@ public class User {
     private int riskScore;
     private String riskBucket;
     private double depositAmount;
+    private boolean smsConsent;
     private boolean bookingRestricted;
     private String backgroundCheckNotes;
     private Instant backgroundCheckedAt;
@@ -107,6 +108,8 @@ public class User {
     public void setRiskBucket(String v)                { this.riskBucket = v; }
     public double getDepositAmount()                   { return depositAmount; }
     public void setDepositAmount(double v)             { this.depositAmount = v; }
+    public boolean isSmsConsent()                      { return smsConsent; }
+    public void setSmsConsent(boolean v)               { this.smsConsent = v; }
     public boolean isBookingRestricted()               { return bookingRestricted; }
     public void setBookingRestricted(boolean v)        { this.bookingRestricted = v; }
     public String getBackgroundCheckNotes()            { return backgroundCheckNotes; }

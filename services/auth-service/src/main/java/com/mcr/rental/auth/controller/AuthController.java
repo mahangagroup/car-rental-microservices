@@ -83,6 +83,7 @@ public class AuthController {
         user.setBackgroundCheckNotes(checkResult.getNotes());
         user.setBackgroundCheckedAt(Instant.now());
         user.setEmailVerified(false);
+        user.setSmsConsent(Boolean.parseBoolean(body.getOrDefault("smsConsent", "false").toString()));
         userRepository.save(user);
 
         // Generate and send verification email to user

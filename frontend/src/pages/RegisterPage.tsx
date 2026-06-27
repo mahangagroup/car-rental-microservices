@@ -54,6 +54,7 @@ const RegisterPage: React.FC = () => {
   const [password, setPassword] = useState("");
   const [name, setName]         = useState("");
   const [phone, setPhone]       = useState("");
+  const [smsConsent, setSmsConsent] = useState(false);
   const [dob, setDob]           = useState("");
   const [licenseNumber, setLicenseNumber] = useState("");
   const [licenseState, setLicenseState]   = useState("TX");
@@ -101,6 +102,7 @@ const RegisterPage: React.FC = () => {
         password,
         name,
         phone,
+        smsConsent,
         dateOfBirth:        dob,
         age,
         licenseNumber,
@@ -315,6 +317,33 @@ const RegisterPage: React.FC = () => {
                   <RouterLink to="/terms" target="_blank" style={{ color: "#1976d2" }}>
                     Terms & Conditions
                   </RouterLink>.
+                </Typography>
+              }
+            />
+          </Box>
+
+          {/* SMS Consent */}
+          <Box sx={{ p: 2, backgroundColor: "#f0f7ff", borderRadius: 2,
+            border: "1px solid", borderColor: "#bbdefb" }}>
+            <Typography variant="body2" color="text.secondary" mb={1.5}>
+              📱 <strong>SMS Communications</strong> — By providing your phone number,
+              you may receive text messages from MCR Car Rental including booking confirmations,
+              trip reminders, and important account notifications. Message and data rates may apply.
+              Reply STOP at any time to opt out.
+            </Typography>
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={smsConsent}
+                  onChange={e => setSmsConsent(e.target.checked)}
+                  color="primary"
+                />
+              }
+              label={
+                <Typography variant="body2">
+                  I consent to receive SMS/text messages from MCR Car Rental at the phone number
+                  provided. I understand this is optional and I can opt out at any time by
+                  replying STOP.
                 </Typography>
               }
             />
