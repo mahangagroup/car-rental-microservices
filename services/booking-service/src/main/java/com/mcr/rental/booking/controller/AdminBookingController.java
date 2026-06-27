@@ -419,6 +419,52 @@ public class AdminBookingController {
 
                 System.out.println("[Contract] Signed by " + c.getSignedName() + " for booking " + c.getBookingId());
 
+                // Send signed contract emails
+                try {
+                    String shortId = c.getBookingId().substring(Math.max(0, c.getBookingId().length()-8)).toUpperCase();
+                    String signedAt = c.getSignedAt().toString().substring(0, 19).replace("T", " ") + " UTC";
+
+                    // Email admin
+                    emailService.sendRawEmail("support@drivemcr.com",
+                        "✅ Contract Signed — Booking #" + shortId,
+                        "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                        "<h2 style='color:#2e7d32;'>✅ Contract Signed</h2>" +
+                        "<table style='width:100%;border-collapse:collapse;'>" +
+                        "<tr><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                        "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Renter</td><td style='padding:8px;'>" + c.getSignedName() + "</td></tr>" +
+                        "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + c.getVehicleName() + "</td></tr>" +
+                        "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Signed At</td><td style='padding:8px;'>" + signedAt + "</td></tr>" +
+                        "<tr><td style='padding:8px;color:#666;'>Signer IP</td><td style='padding:8px;'>" + c.getSignerIp() + "</td></tr>" +
+                        "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Total</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", c.getTotalAmount()) + "</td></tr>" +
+                        "</table>" +
+                        "<div style='margin-top:20px;'>" +
+                        "<a href='https://drivemcr.com/admin/bookings/" + c.getBookingId() + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Booking</a>" +
+                        "</div></div>");
+
+                    // Email customer confirmation
+                    String customerEmail = userClient.getUserEmail(c.getUserId());
+                    if (customerEmail != null) {
+                        emailService.sendRawEmail(customerEmail,
+                            "Your Signed Rental Agreement — MCR Car Rental",
+                            "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                            "<h2 style='color:#1976d2;'>Your Rental Agreement is Complete</h2>" +
+                            "<p>Dear " + c.getRenterName() + ",</p>" +
+                            "<p>Thank you for signing your rental agreement for <strong>" + c.getVehicleName() + "</strong>.</p>" +
+                            "<table style='width:100%;border-collapse:collapse;margin:16px 0;'>" +
+                            "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                            "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + c.getVehicleName() + "</td></tr>" +
+                            "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Rental Period</td><td style='padding:8px;'>" + c.getStartDate() + " → " + c.getEndDate() + "</td></tr>" +
+                            "<tr><td style='padding:8px;color:#666;'>Total</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", c.getTotalAmount()) + "</td></tr>" +
+                            "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Signed At</td><td style='padding:8px;'>" + signedAt + "</td></tr>" +
+                            "</table>" +
+                            "<p>Please keep this email as confirmation of your signed agreement. If you have any questions, contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> or call us.</p>" +
+                            "<p>Thank you for choosing MCR Car Rental!</p>" +
+                            "</div>");
+                    }
+                } catch (Exception e) {
+                    System.err.println("[Contract] Email error after signing: " + e.getMessage());
+                }
+
                 return ResponseEntity.ok(Map.of(
                     "status",  "signed",
                     "message", "Contract signed successfully. You will receive a copy by email.",
