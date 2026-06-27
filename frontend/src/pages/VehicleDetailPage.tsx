@@ -87,6 +87,21 @@ const VehicleDetailPage: React.FC = () => {
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState<string | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
+  const [isCurrentlyBooked, setIsCurrentlyBooked] = useState(false);
+
+  useEffect(() => {
+    if (!id) return;
+    api.get(`/api/vehicles/${id}/blocked-dates`).then(r => {
+      const today = new Date();
+      const blocked = Array.isArray(r.data) ? r.data : [];
+      const onTrip = blocked.some((range: any) => {
+        const start = new Date(range.start);
+        const end   = new Date(range.end);
+        return today >= start && today <= end;
+      });
+      setIsCurrentlyBooked(onTrip);
+    }).catch(() => {});
+  }, [id]);
   const [lightbox, setLightbox]       = useState<string | null>(null);
   const [shareOpen, setShareOpen]     = useState(false);
   const [copied, setCopied]           = useState(false);
@@ -182,8 +197,8 @@ const VehicleDetailPage: React.FC = () => {
         {/* Status badge */}
         <Box sx={{ position: "absolute", top: 16, left: 16 }}>
           <Chip
-            label={vehicle.status === "AVAILABLE" ? "✅ Available" : vehicle.status}
-            color={vehicle.status === "AVAILABLE" ? "success" : "default"}
+            label={isCurrentlyBooked ? "🚗 On Trip" : vehicle.status === "AVAILABLE" ? "✅ Available" : vehicle.status}
+            color={isCurrentlyBooked ? "warning" : vehicle.status === "AVAILABLE" ? "success" : "default"}
             sx={{ fontWeight: 700, fontSize: "0.85rem", px: 1 }}
           />
         </Box>
