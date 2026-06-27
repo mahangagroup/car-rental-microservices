@@ -133,7 +133,7 @@ const LoginPage: React.FC = () => {
             </Stack>
           </form>
           <Divider sx={{ my: 2 }}>or</Divider>
-          <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || ""}>
+          <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || "202873429506-aau93hal3s9d7ne39pnm4tvlfefcdikf.apps.googleusercontent.com"}>
             <Box sx={{ width: "100%", display: "flex", justifyContent: "center" }}>
               <GoogleLogin
                 onSuccess={async (credentialResponse) => {
