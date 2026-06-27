@@ -21,6 +21,9 @@ sendgrid:
 app:
   base-url: ${APP_BASE_URL:https://drivemcr.com}
 
+google:
+  client-id: ${GOOGLE_CLIENT_ID:}
+
 logging:
   level:
     root: INFO
