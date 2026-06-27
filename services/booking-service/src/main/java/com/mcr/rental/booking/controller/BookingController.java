@@ -165,7 +165,14 @@ public class BookingController {
         String dropoffTime = body.getOrDefault("dropoffTime", pickupTime).toString();
 
         Instant startDate, endDate;
-        try { startDate = Instant.parse(start); endDate = Instant.parse(end); }
+        try {
+            java.time.ZoneId cst = java.time.ZoneId.of("America/Chicago");
+            // Anchor to CST: pickup at 10am, return at 6pm so scheduler reminders fire at correct local times
+            startDate = java.time.LocalDate.parse(start.substring(0, 10))
+                .atTime(10, 0).atZone(cst).toInstant();
+            endDate = java.time.LocalDate.parse(end.substring(0, 10))
+                .atTime(18, 0).atZone(cst).toInstant();
+        }
         catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Dates must be ISO-8601")); }
         if (!endDate.isAfter(startDate))
             return ResponseEntity.badRequest().body(Map.of("error", "endDate must be after startDate"));
