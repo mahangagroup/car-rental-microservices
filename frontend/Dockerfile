@@ -20,7 +20,7 @@ RUN rm -f /etc/nginx/conf.d/default.conf
 
 # Copy built assets — trailing slash on source ensures directory contents
 # are copied rather than the directory itself
-RUN echo "Cache bust: 1781301902"
+RUN echo "Cache bust: 1782624000"
 COPY --from=build /app/dist/ /usr/share/nginx/html/
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
