@@ -43,6 +43,13 @@ const AdminBookingDetail: React.FC = () => {
   const [newDepositAmount, setNewDepositAmount] = useState("100");
   const [depositSaving,    setDepositSaving]    = useState(false);
   const [resending,        setResending]        = useState(false);
+  const [checkoutOpen,     setCheckoutOpen]     = useState(false);
+  const [checkoutLoading,  setCheckoutLoading]  = useState(false);
+  const [depositAction,    setDepositAction]    = useState<"release"|"keep"|"partial">("release");
+  const [partialRefund,    setPartialRefund]    = useState("");
+  const [checkoutCharge,   setCheckoutCharge]   = useState("");
+  const [checkoutChargeDesc, setCheckoutChargeDesc] = useState("");
+  const [checkoutNotes,    setCheckoutNotes]    = useState("");
   const [charges,        setCharges]        = useState<any[]>([]);
   const [chargesLoading, setChargesLoading] = useState(false);
   const [chargeType,     setChargeType]     = useState("TOLL");
@@ -322,24 +329,109 @@ const AdminBookingDetail: React.FC = () => {
                 variant="contained"
                 color="success"
                 sx={{ mt: 1, ml: 1, textTransform: "none", fontSize: "0.75rem", fontWeight: 700 }}
-                onClick={async () => {
-                  if (!window.confirm("Mark this booking as COMPLETED? This confirms the vehicle has been returned.")) return;
-                  try {
-                    await api.put(`/api/bookings/${booking.id}`, { status: "COMPLETED" });
-                    setSuccess("Booking marked as completed. Vehicle checked out.");
-                    setBooking((b: any) => ({ ...b, status: "COMPLETED" }));
-                    // Send review request email
-                    try {
-                      await api.post(`/api/admin/bookings/${booking.id}/send-review-request`);
-                    } catch { /* non-blocking */ }
-                  } catch (e: any) {
-                    setError(e?.response?.data?.error || "Failed to complete booking.");
-                  }
-                }}
+                onClick={() => { setDepositAction("release"); setPartialRefund(""); setCheckoutCharge(""); setCheckoutChargeDesc(""); setCheckoutNotes(""); setCheckoutOpen(true); }}
               >
-                🚗 Check Out — Mark Completed
+                🚗 Check Out
               </Button>
             )}
+
+            {/* Check Out Dialog */}
+            <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} maxWidth="sm" fullWidth>
+              <DialogTitle sx={{ fontWeight: 700 }}>🚗 Check Out — Vehicle Return</DialogTitle>
+              <DialogContent>
+                <Stack spacing={2.5} mt={1}>
+                  <Alert severity="info">
+                    Booking <strong>#{booking?.id?.slice(-8).toUpperCase()}</strong> · Deposit: <strong>${booking?.depositAmount?.toFixed(2)}</strong>
+                  </Alert>
+
+                  {/* Deposit Action */}
+                  <Stack spacing={1}>
+                    <Typography variant="subtitle2" fontWeight={700}>Deposit Action</Typography>
+                    {[
+                      { value: "release", label: "✅ Release Deposit — No issues, return full deposit to customer" },
+                      { value: "keep",    label: "🔒 Keep Deposit — Vehicle damaged, keep full deposit" },
+                      { value: "partial", label: "⚡ Partial Refund — Return part of deposit" },
+                    ].map(opt => (
+                      <Box key={opt.value}
+                        onClick={() => setDepositAction(opt.value as any)}
+                        sx={{ p: 1.5, borderRadius: 2, border: "2px solid",
+                          borderColor: depositAction === opt.value ? "primary.main" : "divider",
+                          cursor: "pointer", backgroundColor: depositAction === opt.value ? "primary.50" : "transparent" }}>
+                        <Typography variant="body2">{opt.label}</Typography>
+                      </Box>
+                    ))}
+                  </Stack>
+
+                  {depositAction === "partial" && (
+                    <TextField label="Refund Amount ($)" type="number" fullWidth size="small"
+                      value={partialRefund} onChange={e => setPartialRefund(e.target.value)}
+                      helperText={`Max: $${booking?.depositAmount?.toFixed(2)}`} />
+                  )}
+
+                  {/* Additional Charge */}
+                  <Stack spacing={1}>
+                    <Typography variant="subtitle2" fontWeight={700}>Additional Charge (optional)</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Charge customer beyond deposit — for damages, fuel, late return, etc.
+                    </Typography>
+                    <Stack direction="row" spacing={1}>
+                      <TextField label="Amount ($)" type="number" size="small" sx={{ flex: 1 }}
+                        value={checkoutCharge} onChange={e => setCheckoutCharge(e.target.value)} />
+                      <TextField label="Description" size="small" sx={{ flex: 2 }}
+                        value={checkoutChargeDesc} onChange={e => setCheckoutChargeDesc(e.target.value)}
+                        placeholder="e.g. Fuel charge, late fee" />
+                    </Stack>
+                  </Stack>
+
+                  {/* Notes */}
+                  <TextField label="Internal Notes (optional)" multiline rows={2} fullWidth size="small"
+                    value={checkoutNotes} onChange={e => setCheckoutNotes(e.target.value)}
+                    placeholder="Vehicle condition, mileage out, anything to note..." />
+                </Stack>
+              </DialogContent>
+              <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button onClick={() => setCheckoutOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+                <Button variant="contained" color="success" disabled={checkoutLoading}
+                  sx={{ textTransform: "none", fontWeight: 700 }}
+                  onClick={async () => {
+                    setCheckoutLoading(true);
+                    try {
+                      // 1. Mark completed
+                      await api.put(`/api/bookings/${booking.id}`, { status: "COMPLETED" });
+
+                      // 2. Handle deposit
+                      if (depositAction === "release") {
+                        try { await api.post(`/api/payments/deposit-refund/${booking.id}`); } catch {}
+                      } else if (depositAction === "partial" && parseFloat(partialRefund) > 0) {
+                        try { await api.post(`/api/payments/deposit-refund/${booking.id}`, { amount: parseFloat(partialRefund) }); } catch {}
+                      }
+                      // "keep" = do nothing, deposit stays
+
+                      // 3. Add additional charge if any
+                      if (parseFloat(checkoutCharge) > 0 && checkoutChargeDesc.trim()) {
+                        try {
+                          await api.post(`/api/admin/bookings/${booking.id}/charges`, {
+                            type: "DAMAGE", amount: parseFloat(checkoutCharge),
+                            description: checkoutChargeDesc, sendPaymentLink: true
+                          });
+                        } catch {}
+                      }
+
+                      // 4. Send review request
+                      try { await api.post(`/api/admin/bookings/${booking.id}/send-review-request`); } catch {}
+
+                      setBooking((b: any) => ({ ...b, status: "COMPLETED" }));
+                      setDepositDone(depositAction === "release" || depositAction === "partial");
+                      setCheckoutOpen(false);
+                      setSuccess(`✅ Check out complete. Deposit: ${depositAction}${parseFloat(checkoutCharge) > 0 ? ` · Additional charge $${checkoutCharge} sent to customer.` : ""}`);
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Checkout failed.");
+                    } finally { setCheckoutLoading(false); }
+                  }}>
+                  {checkoutLoading ? <CircularProgress size={20} color="inherit" /> : "✅ Complete Check Out"}
+                </Button>
+              </DialogActions>
+            </Dialog>
 
             {/* Edit Deposit Dialog */}
             <Dialog open={editDepositOpen} onClose={() => setEditDepositOpen(false)} maxWidth="xs" fullWidth>
