@@ -66,15 +66,8 @@ public class JwtAuthenticationFilter implements GlobalFilter {
             || path.equals("/api/bookings/active-vehicle-ids")
             || path.matches("/api/bookings/vehicle/.*/booked-dates")
             || path.startsWith("/api/webhooks")
-
             || path.startsWith("/api/promo-codes/validate")
-            || path.startsWith("/api/reviews")
-            || path.equals("/api/bookings/active-vehicle-ids")
-            || path.matches("/api/bookings/vehicle/.*/booked-dates")
-            || path.startsWith("/api/webhooks")
-
-            || path.startsWith("/api/promo-codes/validate")
-            || path.startsWith("/api/reviews")
+            || (path.startsWith("/api/reviews") && exchange.getRequest().getMethod() == org.springframework.http.HttpMethod.GET)
             || path.startsWith("/api/contracts/sign/")
             || path.startsWith("/assets/")
             || path.equals("/")
