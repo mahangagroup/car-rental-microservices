@@ -153,22 +153,7 @@ const PaymentPage: React.FC = () => {
         )}
       </Paper>
 
-      {/* Pay Both */}
-      {!depositDone && !rentalDone && (
-        <Paper variant="outlined" sx={{ p: 2.5, mb: 2, borderRadius: 2, backgroundColor: "primary.50" }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.5}>
-            <Typography fontWeight={700}>Pay Everything Now</Typography>
-            <Typography fontWeight={700} color="primary">
-              ${(booking.depositAmount + booking.grandTotal)?.toFixed(2)}
-            </Typography>
-          </Stack>
-          <Button variant="contained" fullWidth size="large"
-            onClick={() => initPayment("both")} disabled={paying}
-            sx={{ textTransform: "none", fontWeight: 700, py: 1.4 }}>
-            {paying ? <CircularProgress size={22} color="inherit"/> : "💳 Pay Deposit + Rental Fee"}
-          </Button>
-        </Paper>
-      )}
+      {/* Pay Both — disabled: deposit and rental must be paid separately so deposit can be released */}
 
       {/* Stripe Payment Form */}
       {clientSecret && (
