@@ -199,7 +199,7 @@ public class BookingEmailService {
                 <div style="text-align:center;margin:24px 0;">
                   <a href="https://drivemcr.com/dashboard" style="background:#1976d2;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;">View My Booking</a>
                 </div>
-                <p style="color:#888;font-size:13px;">Questions? Contact us at support@drivemcr.com or (469) 215-5413.</p>
+                <p style="color:#888;font-size:13px;">Questions? Contact us at support@drivemcr.com.</p>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
             </div>""".formatted(shortId, vehicleName, FMT.format(endDate),
@@ -626,7 +626,7 @@ public class BookingEmailService {
                 </p>
                 <p style="color:#666;font-size:13px;">
                   Questions or concerns about your rental? Reply to this email or
-                  WhatsApp us at +1 (904) 718-6455.
+                  reach us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a>.
                 </p>
               </div>
             </div>
@@ -736,7 +736,7 @@ public class BookingEmailService {
                   Thank you for your support!
                 </p>
                 <p style="color:#666;font-size:13px;">
-                  Questions? Reply to this email or WhatsApp us at +1 (469) 215-5413.
+                  Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a>.
                 </p>
               </div>
             </div>
@@ -779,7 +779,7 @@ public class BookingEmailService {
                 </table>
                 %s
                 <p style="color:#666;font-size:13px;margin-top:20px;">
-                  Questions? Reply to this email or WhatsApp us at +1 (469) 215-5413.
+                  Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a>.
                 </p>
               </div>
             </div>
