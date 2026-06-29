@@ -442,8 +442,8 @@ const BookingPage: React.FC = () => {
                   insurancePayload = { type: "PROVIDER", planId: selectedPlan.planId, provider: selectedPlan.provider };
                 }
                 await api.put(`/api/bookings/${bId}/insurance`, insurancePayload);
-                // Get booking total if estimate not available
-                const insuranceCostAdd = insuranceType === "PROVIDER" && selectedPlan ? selectedPlan.totalCost : 0;
+                // Get booking total — insurance cost NOT included (insurance billing not yet live)
+                const insuranceCostAdd = 0; // TODO: re-enable when Bonzah/Sure integration is live
                 let amount = (estimate?.grandTotal || 0) + insuranceCostAdd;
                 if (!amount) {
                   const bRes = await api.get(`/api/bookings/${bId}`);
