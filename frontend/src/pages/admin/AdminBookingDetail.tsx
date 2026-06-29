@@ -417,7 +417,18 @@ const AdminBookingDetail: React.FC = () => {
                         } catch {}
                       }
 
-                      // 4. Send review request
+                      // 4. Send checkout receipt to customer
+                      try {
+                        await api.post(`/api/admin/bookings/${booking.id}/send-checkout-receipt`, {
+                          depositAction,
+                          partialRefundAmount: parseFloat(partialRefund) || 0,
+                          additionalCharge: parseFloat(checkoutCharge) || 0,
+                          additionalChargeDesc: checkoutChargeDesc,
+                          notes: checkoutNotes
+                        });
+                      } catch {}
+
+                      // 5. Send review request
                       try { await api.post(`/api/admin/bookings/${booking.id}/send-review-request`); } catch {}
 
                       setBooking((b: any) => ({ ...b, status: "COMPLETED" }));

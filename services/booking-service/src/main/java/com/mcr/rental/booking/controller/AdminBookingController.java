@@ -148,6 +148,100 @@ public class AdminBookingController {
      * POST /api/admin/bookings/{id}/send-review-request
      * Admin manually sends a review-request email (MCR vehicle page + Google review link).
      */
+    /**
+     * POST /api/admin/bookings/{id}/send-checkout-receipt
+     * Sends a trip summary receipt to the customer after checkout.
+     */
+    @PostMapping("/api/admin/bookings/{id}/send-checkout-receipt")
+    public ResponseEntity<?> sendCheckoutReceipt(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userName  = userClient.getUserName(b.getUserId());
+            if (userEmail == null || userEmail.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
+
+            String depositAction      = body.getOrDefault("depositAction", "release").toString();
+            double partialRefund      = Double.parseDouble(body.getOrDefault("partialRefundAmount", "0").toString());
+            double additionalCharge   = Double.parseDouble(body.getOrDefault("additionalCharge", "0").toString());
+            String additionalChargeDesc = body.getOrDefault("additionalChargeDesc", "").toString();
+            String notes              = body.getOrDefault("notes", "").toString();
+
+            VehicleDto vehicle   = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName   = vehicle != null
+                ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                : "your vehicle";
+
+            String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+            String displayName = userName != null ? userName.split(" ")[0] : "there";
+
+            // Build deposit summary
+            String depositSummary;
+            String depositColor;
+            if ("release".equals(depositAction)) {
+                depositSummary = "✅ Released — $" + String.format("%.2f", b.getDepositAmount()) + " returned to your payment method";
+                depositColor = "#2e7d32";
+            } else if ("partial".equals(depositAction)) {
+                double kept = b.getDepositAmount() - partialRefund;
+                depositSummary = "⚡ Partial — $" + String.format("%.2f", partialRefund) + " returned · $" + String.format("%.2f", kept) + " retained for damages";
+                depositColor = "#e65100";
+            } else {
+                depositSummary = "🔒 Retained — $" + String.format("%.2f", b.getDepositAmount()) + " retained for damages";
+                depositColor = "#c62828";
+            }
+
+            String additionalSection = additionalCharge > 0
+                ? "<tr><td style='padding:8px;color:#666;'>Additional Charge</td><td style='padding:8px;color:#c62828;font-weight:bold;'>$" +
+                  String.format("%.2f", additionalCharge) + " — " + additionalChargeDesc +
+                  "<br><small>A payment link has been sent separately.</small></td></tr>"
+                : "";
+
+            String html =
+                "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                "<div style='background:#1565C0;padding:24px;text-align:center;'>" +
+                "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                "<div style='padding:32px;background:#f9f9f9;'>" +
+                "<h2 style='color:#1565C0;margin-top:0;'>🚗 Trip Complete — Thank You!</h2>" +
+                "<p>Hi " + displayName + ",</p>" +
+                "<p>Your rental has been successfully checked out. Here's a summary of your trip:</p>" +
+                "<div style='background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #e0e0e0;'>" +
+                "<table style='width:100%;border-collapse:collapse;'>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + vehicleName + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Rental Period</td><td style='padding:8px;'>" + b.getStartDate().toString().substring(0,10) + " → " + b.getEndDate().toString().substring(0,10) + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Rental Days</td><td style='padding:8px;'>" + b.getRentalDays() + " days</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Rental Total</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", b.getGrandTotal()) + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Security Deposit</td><td style='padding:8px;color:" + depositColor + ";'>" + depositSummary + "</td></tr>" +
+                additionalSection +
+                "</table></div>" +
+                (notes.isBlank() ? "" :
+                "<div style='background:#fff8e1;border-radius:8px;padding:16px;margin:16px 0;border:1px solid #ffe082;'>" +
+                "<p style='margin:0;color:#666;font-size:14px;'><strong>Note from MCR:</strong> " + notes + "</p></div>") +
+                "<p>We hope you enjoyed your rental! Please don't hesitate to reach out if you have any questions about your receipt.</p>" +
+                "<p style='color:#666;font-size:14px;'>Questions? <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> · <a href='tel:+14692155413'>(469) 215-5413</a></p>" +
+                "</div>" +
+                "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental · <a href='https://drivemcr.com' style='color:#aaa;'>drivemcr.com</a></div>" +
+                "</div>";
+
+            emailService.sendRawEmail(userEmail,
+                "🚗 Trip Receipt — Booking #" + shortId + " | MCR Car Rental", html);
+
+            return ResponseEntity.ok(Map.of("status", "sent", "to", userEmail));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/send-review-request")
     public ResponseEntity<?> sendReviewRequest(@PathVariable("id") String id,
                                                  @RequestHeader(value = "X-User-Role", required = false) String role) {
