@@ -136,6 +136,58 @@ public class BookingController {
         }
         booking.setInsurance(selection);
         repo.save(booking);
+
+        // Notify admin of insurance selection
+        try {
+            String shortId = booking.getId().substring(Math.max(0, booking.getId().length()-8)).toUpperCase();
+            String customerEmail = userClient.getUserEmail(booking.getUserId());
+            String customerName  = userClient.getUserName(booking.getUserId());
+            String subject, body2;
+            if ("PROVIDER".equals(type)) {
+                subject = "🛡️ Insurance Selected — Booking #" + shortId + " (" + selection.getPlanName() + ")";
+                body2 = "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                    "<h2 style='color:#1976d2;'>🛡️ Customer Selected Insurance Plan</h2>" +
+                    "<p><strong>Note:</strong> Bonzah API integration is pending. Please follow up manually with the customer.</p>" +
+                    "<table style='width:100%;border-collapse:collapse;'>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Customer</td><td style='padding:8px;'>" + (customerName != null ? customerName : "N/A") + " (" + (customerEmail != null ? customerEmail : "N/A") + ")</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Plan Selected</td><td style='padding:8px;font-weight:bold;'>" + selection.getPlanName() + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Provider</td><td style='padding:8px;'>" + selection.getProvider() + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Daily Rate</td><td style='padding:8px;'>$" + String.format("%.2f", selection.getDailyRate()) + "/day</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Total Cost</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$" + String.format("%.2f", selection.getTotalCost()) + "</td></tr>" +
+                    "</table>" +
+                    "<div style='margin-top:16px;padding:12px;background:#fff3e0;border-radius:6px;border:1px solid #ffe0b2;'>" +
+                    "<p style='margin:0;color:#e65100;'><strong>⚠️ Action Required:</strong> Bonzah integration is not yet live. Contact customer to arrange insurance manually or advise them to use their own coverage.</p>" +
+                    "</div>" +
+                    "<div style='margin-top:16px;'><a href='https://drivemcr.com/admin/bookings/" + booking.getId() + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Booking</a></div>" +
+                    "</div>";
+            } else if ("OWN".equals(type)) {
+                subject = "📄 Customer Uploaded Own Insurance — Booking #" + shortId;
+                body2 = "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                    "<h2 style='color:#2e7d32;'>📄 Customer Provided Own Insurance</h2>" +
+                    "<table style='width:100%;border-collapse:collapse;'>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Customer</td><td style='padding:8px;'>" + (customerName != null ? customerName : "N/A") + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Policy Doc</td><td style='padding:8px;'><a href='" + selection.getUploadedPolicyUrl() + "'>View Document</a></td></tr>" +
+                    "</table>" +
+                    "<div style='margin-top:16px;'><a href='https://drivemcr.com/admin/bookings/" + booking.getId() + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>Review Booking</a></div>" +
+                    "</div>";
+            } else {
+                subject = "❌ Customer Declined Insurance — Booking #" + shortId;
+                body2 = "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                    "<h2 style='color:#c62828;'>❌ Customer Declined Insurance</h2>" +
+                    "<table style='width:100%;border-collapse:collapse;'>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Customer</td><td style='padding:8px;'>" + (customerName != null ? customerName : "N/A") + "</td></tr>" +
+                    "</table>" +
+                    "<div style='margin-top:16px;'><a href='https://drivemcr.com/admin/bookings/" + booking.getId() + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Booking</a></div>" +
+                    "</div>";
+            }
+            emailService.sendRawEmail("support@drivemcr.com", subject, body2);
+        } catch (Exception e) {
+            System.err.println("[Insurance] Failed to send admin notification: " + e.getMessage());
+        }
+
         return ResponseEntity.ok(Map.of(
             "status",        "ok",
             "insuranceType", selection.getType(),
