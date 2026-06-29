@@ -50,6 +50,7 @@ const AdminBookingDetail: React.FC = () => {
   const [checkoutCharge,   setCheckoutCharge]   = useState("");
   const [checkoutChargeDesc, setCheckoutChargeDesc] = useState("");
   const [checkoutNotes,    setCheckoutNotes]    = useState("");
+  const [partialRefundNote, setPartialRefundNote] = useState("");
   const [charges,        setCharges]        = useState<any[]>([]);
   const [chargesLoading, setChargesLoading] = useState(false);
   const [chargeType,     setChargeType]     = useState("TOLL");
@@ -363,9 +364,14 @@ const AdminBookingDetail: React.FC = () => {
                   </Stack>
 
                   {depositAction === "partial" && (
-                    <TextField label="Refund Amount ($)" type="number" fullWidth size="small"
-                      value={partialRefund} onChange={e => setPartialRefund(e.target.value)}
-                      helperText={`Max: $${booking?.depositAmount?.toFixed(2)}`} />
+                    <Stack spacing={1.5}>
+                      <TextField label="Refund Amount ($)" type="number" fullWidth size="small"
+                        value={partialRefund} onChange={e => setPartialRefund(e.target.value)}
+                        helperText={`Max: $${booking?.depositAmount?.toFixed(2)} · Remaining $${((booking?.depositAmount || 0) - (parseFloat(partialRefund) || 0)).toFixed(2)} will be retained`} />
+                      <TextField label="Reason for partial refund" fullWidth size="small" multiline rows={2}
+                        value={partialRefundNote} onChange={e => setPartialRefundNote(e.target.value)}
+                        placeholder="e.g. Minor cleaning fee deducted, fuel not refilled, small scratch on bumper..." />
+                    </Stack>
                   )}
 
                   {/* Additional Charge */}
@@ -422,6 +428,7 @@ const AdminBookingDetail: React.FC = () => {
                         await api.post(`/api/admin/bookings/${booking.id}/send-checkout-receipt`, {
                           depositAction,
                           partialRefundAmount: parseFloat(partialRefund) || 0,
+                          partialRefundNote,
                           additionalCharge: parseFloat(checkoutCharge) || 0,
                           additionalChargeDesc: checkoutChargeDesc,
                           notes: checkoutNotes

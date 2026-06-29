@@ -245,7 +245,13 @@ public class PaymentController {
      */
     @PostMapping("/deposit-refund/{id}")
     public ResponseEntity<?> refundDeposit(@PathVariable("id") String id,
-                                            @RequestHeader(value = "X-User-Role", required = false) String role) {
+                                            @RequestHeader(value = "X-User-Role", required = false) String role,
+                                            @RequestBody(required = false) Map<String, Object> body) {
+        double partialAmount = 0;
+        if (body != null && body.containsKey("amount")) {
+            try { partialAmount = Double.parseDouble(body.get("amount").toString()); } catch (Exception ignored) {}
+        }
+        final double refundAmount = partialAmount;
         String r = role != null ? role : "";
         if (!r.equals("ADMIN") && !r.equals("DELEGATE_FINANCIAL"))
             return ResponseEntity.status(403).body(Map.of("error", "Admin or financial delegate required"));
@@ -276,15 +282,28 @@ public class PaymentController {
             String action;
 
             if ("requires_capture".equals(intentStatus)) {
-                depositIntent.cancel();
-                action = "released";
+                if (refundAmount > 0) {
+                    // Capture partial amount then cancel remainder
+                    depositIntent.capture(
+                        com.stripe.param.PaymentIntentCaptureParams.builder()
+                            .setAmountToCapture((long)(refundAmount * 100))
+                            .build()
+                    );
+                    action = "partial_captured";
+                } else {
+                    depositIntent.cancel();
+                    action = "released";
+                }
             } else if ("succeeded".equals(intentStatus)) {
-                com.stripe.model.Refund.create(
+                com.stripe.param.RefundCreateParams.Builder refundBuilder =
                     com.stripe.param.RefundCreateParams.builder()
-                        .setPaymentIntent(depositIntent.getId())
-                        .build()
-                );
-                action = "refunded";
+                        .setPaymentIntent(depositIntent.getId());
+                if (refundAmount > 0) {
+                    // Partial refund — convert to cents
+                    refundBuilder.setAmount((long)(refundAmount * 100));
+                }
+                com.stripe.model.Refund.create(refundBuilder.build());
+                action = refundAmount > 0 ? "partial_refund" : "refunded";
             } else {
                 return ResponseEntity.ok(Map.of(
                     "status", "no_action",
