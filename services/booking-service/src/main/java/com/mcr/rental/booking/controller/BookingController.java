@@ -673,6 +673,10 @@ public class BookingController {
             currentEnd, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, userId, "Customer extension"));
         b.setEndDate(newEndDate);
         b.setRentalDays(b.getRentalDays() + additionalDays);
+        // Reset trip ending notification flags so scheduler fires again for new end date
+        b.setTripEndingNotificationSent(false);
+        b.setTripEnding4HrSent(false);
+        b.setTripEnding1HrSent(false);
         b.setTotalPrice(b.getTotalPrice() + extensionCost);
         b.setTaxAmount(b.getTaxAmount() + taxAmount);
         b.setGrandTotal(b.getGrandTotal() + totalCost);
