@@ -577,7 +577,7 @@ public class BookingEmailService {
                                    String bookingId, String vehicleName,
                                    String vehicleId) {
         String shortId    = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-        String reviewUrl  = "https://drivemcr.com/vehicles/" + vehicleId;
+        String reviewUrl  = "https://drivemcr.com/review/" + vehicleId + "/" + bookingId;
         String googleUrl  = "https://share.google/bjzQzS5yVprDHJA0U";
 
         String html = """
@@ -688,7 +688,7 @@ public class BookingEmailService {
                                                String bookingId, String vehicleName,
                                                String vehicleId, double depositAmount) {
         String shortId   = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-        String reviewUrl = "https://drivemcr.com/vehicles/" + vehicleId;
+        String reviewUrl = "https://drivemcr.com/review/" + vehicleId + "/" + bookingId;
         String googleUrl = "https://share.google/bjzQzS5yVprDHJA0U";
 
         String html = """

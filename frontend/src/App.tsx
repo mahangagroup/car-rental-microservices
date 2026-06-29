@@ -27,6 +27,7 @@ import DashboardPage from "./pages/DashboardPage";
 import BookingPage from "./pages/BookingPage";
 import AdminBookingDetail from "./pages/admin/AdminBookingDetail";
 import ContractSignPage from "./pages/ContractSignPage";
+import ReviewPage from "./pages/ReviewPage";
 
 const AppRoutes: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -63,6 +64,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/become-a-host"                  element={isAuth ? <HostApplyPage /> : <Navigate to="/register?ref=host" />} />
         <Route path="/host/dashboard"                 element={isAuth ? <HostDashboardPage /> : <Navigate to="/login" />} />
         <Route path="/pay-balance/:bookingId" element={<PayBalancePage />} />
+        <Route path="/review/:vehicleId/:bookingId" element={<ReviewPage />} />
+        <Route path="/review/:vehicleId" element={<ReviewPage />} />
         <Route path="/pay-extension/:bookingId"       element={<ExtensionPayPage />} />
         <Route path="/accept-invite"                 element={<AcceptInvitePage />} />
         <Route path="/verify-email"                  element={<VerifyEmailPage />} />
