@@ -328,6 +328,10 @@ const AdminBookingDetail: React.FC = () => {
                     await api.put(`/api/bookings/${booking.id}`, { status: "COMPLETED" });
                     setSuccess("Booking marked as completed. Vehicle checked out.");
                     setBooking((b: any) => ({ ...b, status: "COMPLETED" }));
+                    // Send review request email
+                    try {
+                      await api.post(`/api/admin/bookings/${booking.id}/send-review-request`);
+                    } catch { /* non-blocking */ }
                   } catch (e: any) {
                     setError(e?.response?.data?.error || "Failed to complete booking.");
                   }
