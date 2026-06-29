@@ -315,6 +315,28 @@ const AdminBookingDetail: React.FC = () => {
               ✏️ Edit Deposit
             </Button>
 
+            {/* Check Out Button */}
+            {(booking.status === "CONFIRMED" || booking.status === "ACTIVE") && (
+              <Button
+                size="small"
+                variant="contained"
+                color="success"
+                sx={{ mt: 1, ml: 1, textTransform: "none", fontSize: "0.75rem", fontWeight: 700 }}
+                onClick={async () => {
+                  if (!window.confirm("Mark this booking as COMPLETED? This confirms the vehicle has been returned.")) return;
+                  try {
+                    await api.put(`/api/bookings/${booking.id}`, { status: "COMPLETED" });
+                    setSuccess("Booking marked as completed. Vehicle checked out.");
+                    setBooking((b: any) => ({ ...b, status: "COMPLETED" }));
+                  } catch (e: any) {
+                    setError(e?.response?.data?.error || "Failed to complete booking.");
+                  }
+                }}
+              >
+                🚗 Check Out — Mark Completed
+              </Button>
+            )}
+
             {/* Edit Deposit Dialog */}
             <Dialog open={editDepositOpen} onClose={() => setEditDepositOpen(false)} maxWidth="xs" fullWidth>
               <DialogTitle>Update Deposit Amount</DialogTitle>
