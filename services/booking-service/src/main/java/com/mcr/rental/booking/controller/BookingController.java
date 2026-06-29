@@ -569,6 +569,106 @@ public class BookingController {
         double taxAmount     = Math.round(extensionCost * (TAX_RATE / 100.0) * 100.0) / 100.0;
         double totalCost     = Math.round((extensionCost + taxAmount) * 100.0) / 100.0;
 
+        // ── Check $500 threshold — create renewal booking instead ──────────
+        double projectedTotal = b.getGrandTotal() + totalCost;
+        if (projectedTotal > 500.0) {
+            // Create a new REQUESTED renewal booking
+            Booking renewal = new Booking();
+            renewal.setUserId(b.getUserId());
+            renewal.setVehicleId(b.getVehicleId());
+            renewal.setStartDate(b.getEndDate());
+            renewal.setEndDate(newEndDate);
+            renewal.setStatus("REQUESTED");
+            renewal.setRentalType(b.getRentalType());
+            renewal.setRentalDays(additionalDays);
+            renewal.setDailyRate(b.getDailyRate());
+            renewal.setBasePrice(extensionCost);
+            renewal.setTotalPrice(extensionCost);
+            renewal.setTaxRate(TAX_RATE);
+            renewal.setTaxAmount(taxAmount);
+            renewal.setGrandTotal(totalCost);
+            renewal.setDepositAmount(0.0);  // deposit waived for renewals
+            renewal.setPickupTime(b.getPickupTime());
+            renewal.setDropoffTime(b.getDropoffTime());
+            renewal.setMileageOption(b.getMileageOption());
+            renewal.setMilesPerDay(b.getMilesPerDay());
+            renewal.setExtraMileRate(b.getExtraMileRate());
+            renewal.setRenterAddress(b.getRenterAddress());
+            renewal.setRenterCity(b.getRenterCity());
+            renewal.setRenterState(b.getRenterState());
+            renewal.setRenterZip(b.getRenterZip());
+            renewal.setRiskScore(b.getRiskScore());
+            renewal.setRiskBucket(b.getRiskBucket());
+            renewal.setInsuranceCheckInStatus("WAIVED");
+            renewal.setRenewalFromBookingId(b.getId()); // link to parent
+            repo.save(renewal);
+
+            // Notify admin
+            try {
+                String shortId    = renewal.getId().substring(Math.max(0, renewal.getId().length()-8)).toUpperCase();
+                String parentId   = b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase();
+                String userEmail  = userClient.getUserEmail(userId);
+                String userName   = userClient.getUserName(userId);
+                String userPhone  = userClient.getUserPhone(userId);
+                VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+                String vehicleName = vehicle != null ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel() : "Vehicle";
+                emailService.sendRawEmail("support@drivemcr.com",
+                    "🔄 Renewal Booking Request — #" + shortId + " (from #" + parentId + ")",
+                    "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                    "<h2 style='color:#1976d2;'>🔄 Customer Renewal Booking</h2>" +
+                    "<p>A customer has exceeded the $500 billing threshold and a new renewal booking has been created pending your approval.</p>" +
+                    "<table style='width:100%;border-collapse:collapse;'>" +
+                    "<tr><td style='padding:8px;color:#666;'>New Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Parent Booking</td><td style='padding:8px;'>#" + parentId + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Customer</td><td style='padding:8px;'>" + (userName != null ? userName : "N/A") + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Phone</td><td style='padding:8px;'>" + (userPhone != null ? userPhone : "N/A") + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + vehicleName + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Period</td><td style='padding:8px;'>" + b.getEndDate().toString().substring(0,10) + " → " + newEndDate.toString().substring(0,10) + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Amount</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$" + String.format("%.2f", totalCost) + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Deposit</td><td style='padding:8px;'>$0.00 (waived — renewal)</td></tr>" +
+                    "</table>" +
+                    "<div style='margin-top:20px;padding:12px;background:#fff3e0;border-radius:6px;border:1px solid #ffe0b2;'>" +
+                    "<p style='margin:0;color:#e65100;'><strong>⚠️ Action Required:</strong> Review and approve this renewal booking. A new contract will be sent to the customer upon approval.</p>" +
+                    "</div>" +
+                    "<div style='margin-top:16px;'><a href='https://drivemcr.com/admin/bookings/" + renewal.getId() + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>Review Renewal →</a></div>" +
+                    "</div>");
+            } catch (Exception e) {
+                System.err.println("[ExtendCustomer] Failed to notify admin of renewal: " + e.getMessage());
+            }
+
+            // Notify customer
+            try {
+                String userEmail = userClient.getUserEmail(userId);
+                String userName  = userClient.getUserName(userId);
+                String shortId   = renewal.getId().substring(Math.max(0, renewal.getId().length()-8)).toUpperCase();
+                emailService.sendRawEmail(userEmail,
+                    "Your extension request is pending approval — MCR Car Rental",
+                    "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                    "<h2 style='color:#1976d2;'>Extension Request Received</h2>" +
+                    "<p>Hi " + (userName != null ? userName.split(" ")[0] : "there") + ",</p>" +
+                    "<p>Your extension request has been received and is pending approval from our team. " +
+                    "We'll review it shortly and send you a new rental agreement to sign.</p>" +
+                    "<table style='width:100%;border-collapse:collapse;margin:16px 0;'>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>New Period Ends</td><td style='padding:8px;'>" + newEndDate.toString().substring(0,10) + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Amount Due</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", totalCost) + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Deposit</td><td style='padding:8px;'>Waived (renewal)</td></tr>" +
+                    "</table>" +
+                    "<p>Questions? Call us at <a href='tel:+14692155413'>(469) 215-5413</a> or email <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
+                    "</div>");
+            } catch (Exception e) {
+                System.err.println("[ExtendCustomer] Failed to notify customer of renewal: " + e.getMessage());
+            }
+
+            return ResponseEntity.ok(Map.of(
+                "status", "renewal_pending",
+                "renewalBookingId", renewal.getId(),
+                "message", "Your extension has been submitted for approval. You'll receive a new agreement to sign shortly.",
+                "totalCost", totalCost
+            ));
+        }
+
+        // ── Under $500 — extend existing booking as normal ────────────────
         b.getExtensions().add(new BookingExtension(
             currentEnd, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, userId, "Customer extension"));
         b.setEndDate(newEndDate);

@@ -314,12 +314,21 @@ const DashboardPage: React.FC = () => {
               <PaymentForm depositAmount={extendPreview?.totalCost || 0}
                 onSuccess={async () => {
                   try {
-                    await api.post(`/api/bookings/${extendBooking.id}/extend-customer`, {
+                    const extRes = await api.post(`/api/bookings/${extendBooking.id}/extend-customer`, {
                       newEndDate: newEndDate.toISOString(),
                       weeklyExtension: !!extendPreview?.weeklyExtension
                     });
-                    setExtendSuccess(true);
-                    setExtendBooking(null);
+                    if (extRes.data?.status === "renewal_pending") {
+                      setExtendSuccess(false);
+                      setExtendBooking(null);
+                      setExtendSecret(null);
+                      setExtendError("");
+                      // Show renewal pending message
+                      alert("✅ Payment received! Your extension request is pending admin approval. You'll receive a new rental agreement to sign shortly.");
+                    } else {
+                      setExtendSuccess(true);
+                      setExtendBooking(null);
+                    }
                     api.get(`/api/bookings/user/${userId}`).then(r => setBookings(Array.isArray(r.data) ? r.data : [])).catch(() => {});
                   } catch { setExtendError("Payment succeeded but extension failed. Contact support."); }
                 }}

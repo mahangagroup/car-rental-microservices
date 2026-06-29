@@ -48,6 +48,7 @@ public class Booking {
     private Boolean depositFinalNoticeSent;
     private Boolean tripEnding1HrSent;
     private Boolean reviewRequestSent;
+    private String  renewalFromBookingId;
     private Boolean extensionReminder2Sent; // null, PENDING_PAYMENT, PAID_CARD, PAID_CASH, PAID_DEPOSIT
     private double  extensionAmountDue;
     private String  pendingExtensionEndDate;  // ISO string of proposed new end date
@@ -169,6 +170,8 @@ public class Booking {
     public Boolean getTripEnding1HrSent() { return tripEnding1HrSent; }
     public Boolean getReviewRequestSent() { return reviewRequestSent; }
     public void setReviewRequestSent(Boolean v) { this.reviewRequestSent = v; }
+    public String getRenewalFromBookingId()          { return renewalFromBookingId; }
+    public void setRenewalFromBookingId(String v)    { this.renewalFromBookingId = v; }
     public void    setTripEnding1HrSent(Boolean v) { this.tripEnding1HrSent = v; }
     public Boolean getExtensionReminder1Sent() { return extensionReminder1Sent; }
     public void    setExtensionReminder1Sent(Boolean v) { this.extensionReminder1Sent = v; }
