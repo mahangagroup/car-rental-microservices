@@ -118,6 +118,21 @@ public class StripeWebhookController {
                         "<p>Payment method: Card (Stripe)</p>" +
                         "</div>");
                     System.out.println("[StripeWebhook] PaymentIntent succeeded: " + intent.getId() + " booking=" + bookingId);
+
+                    // Auto-record payment on booking so admin UI shows it as paid
+                    if (bookingId != null) {
+                        bookingRepo.findById(bookingId).ifPresent(b -> {
+                            String type = intent.getMetadata().getOrDefault("type", "rental");
+                            if ("SECURITY_DEPOSIT".equals(type)) {
+                                b.setDepositCardPaid(amount);
+                                b.setDepositPaymentIntentId(intent.getId());
+                            } else {
+                                b.setRentalCardPaid(amount);
+                            }
+                            bookingRepo.save(b);
+                            System.out.println("[StripeWebhook] Auto-recorded payment on booking " + bookingId);
+                        });
+                    }
                 }
             } catch (Exception e) {
                 System.err.println("[StripeWebhook] Error processing payment_intent.succeeded: " + e.getMessage());
