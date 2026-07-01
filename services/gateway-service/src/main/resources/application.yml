@@ -41,6 +41,13 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: stripe
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/stripe/**
+          filters:
+            - PreserveHostHeader
+
         - id: payments
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
