@@ -13,7 +13,7 @@ public class ReviewClient {
 
   public ReviewClient() {
     this.webClient = WebClient.builder()
-        .baseUrl("http://localhost:8084") // booking-service
+        .baseUrl(System.getenv().getOrDefault("BOOKING_SERVICE_URL", "http://booking-service.railway.internal:80"))
         .build();
   }
 
