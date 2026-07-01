@@ -6,13 +6,15 @@ import {
 } from "@mui/material";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 
 type Mode = "login" | "forgot" | "otp";
 
 const LoginPage: React.FC = () => {
   const { setTokens } = useAuth();
   const navigate      = useNavigate();
+  const location      = useLocation();
+  const redirectTo    = new URLSearchParams(location.search).get("redirect") || "";
 
   const [mode, setMode] = useState<Mode>("login");
 
@@ -48,13 +50,15 @@ const LoginPage: React.FC = () => {
         const pending = bookings.find((b: any) =>
           ["LICENSE_REVIEW", "REQUESTED"].includes(b.status)
         );
-        if (pending) {
+        if (redirectTo) {
+          navigate(redirectTo);
+        } else if (pending) {
           navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
         } else {
           navigate("/dashboard");
         }
       } catch {
-        navigate("/dashboard");
+        navigate(redirectTo || "/dashboard");
       }
     } catch (err: any) {
       setError(err.response?.data?.error || "Login failed.");
@@ -149,9 +153,10 @@ const LoginPage: React.FC = () => {
                       const pending = bookings.find((b: any) =>
                         ["LICENSE_REVIEW","REQUESTED"].includes(b.status)
                       );
-                      if (pending) navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
+                      if (redirectTo) navigate(redirectTo);
+                      else if (pending) navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
                       else navigate("/dashboard");
-                    } catch { navigate("/dashboard"); }
+                    } catch { navigate(redirectTo || "/dashboard"); }
                   } catch (e: any) {
                     setError(e?.response?.data?.error || "Google login failed.");
                   }

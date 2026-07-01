@@ -19,14 +19,14 @@ public class ReviewClient {
 
   public Double getAverageRatingForVehicle(String vehicleId) {
     Map<String, Object> summary = webClient.get()
-        .uri("/api/reviews/vehicle/{vehicleId}/summary", vehicleId)
+        .uri("/api/reviews/vehicle/{vehicleId}/average", vehicleId)
         .retrieve()
         .bodyToMono(Map.class)
         .onErrorResume(e -> Mono.empty())
         .block();
 
     if (summary == null) return null;
-    Object avg = summary.get("averageRating");
+    Object avg = summary.get("average");
     return (avg instanceof Number) ? ((Number) avg).doubleValue() : null;
   }
 }

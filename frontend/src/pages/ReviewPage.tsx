@@ -24,7 +24,11 @@ const ReviewPage: React.FC = () => {
     if (vehicleId) {
       api.get(`/api/vehicles/${vehicleId}`).then(r => setVehicle(r.data)).catch(() => {});
     }
-  }, [vehicleId]);
+    // Auto-redirect to login if session expired
+    if (!accessToken) {
+      navigate(`/login?redirect=/review/${vehicleId}/${bookingId}`);
+    }
+  }, [vehicleId, accessToken]);
 
   const handleSubmit = async () => {
     if (!rating || rating < 1) { setError("Please select a star rating."); return; }
