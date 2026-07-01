@@ -35,6 +35,10 @@ type Booking = {
   rentalDays: number;
   depositAmount: number;
   dailyRate: number;
+  rentalCardPaid?: number;
+  rentalCashPaid?: number;
+  depositCardPaid?: number;
+  depositCashPaid?: number;
   riskBucket: string;
   riskScore: number;
   mileageOption: string;
@@ -268,6 +272,46 @@ const AdminBookings: React.FC = () => {
           </Paper>
         ))}
       </Stack>
+
+      {/* Today's Payment Alerts */}
+      {(() => {
+        const today = new Date();
+        const todayStr = today.toISOString().substring(0, 10);
+        const todayPayments = bookings.filter(b => {
+          if (!["CONFIRMED", "ACTIVE", "REQUESTED"].includes(b.status)) return false;
+          const endDate = b.endDate ? b.endDate.substring(0, 10) : "";
+          const startDate = b.startDate ? b.startDate.substring(0, 10) : "";
+          const unpaid = (b.rentalCardPaid || 0) + (b.rentalCashPaid || 0) < (b.grandTotal || 0);
+          const depositUnpaid = (b.depositCardPaid || 0) + (b.depositCashPaid || 0) < (b.depositAmount || 0);
+          return (endDate === todayStr || startDate === todayStr) && (unpaid || depositUnpaid);
+        });
+        const returningToday = bookings.filter(b => {
+          if (!["CONFIRMED", "ACTIVE"].includes(b.status)) return false;
+          return b.endDate ? b.endDate.substring(0, 10) === todayStr : false;
+        });
+        if (todayPayments.length === 0 && returningToday.length === 0) return null;
+        return (
+          <Stack spacing={1.5} mb={2}>
+            {returningToday.length > 0 && (
+              <Alert severity="warning" icon="🚗">
+                <strong>{returningToday.length} vehicle{returningToday.length > 1 ? "s" : ""} returning today:</strong>{" "}
+                {returningToday.map(b => `#${b.id.slice(-8).toUpperCase()}`).join(", ")}
+              </Alert>
+            )}
+            {todayPayments.length > 0 && (
+              <Alert severity="info" icon="💳">
+                <strong>{todayPayments.length} booking{todayPayments.length > 1 ? "s" : ""} with pending payments today:</strong>{" "}
+                {todayPayments.map(b => (
+                  <span key={b.id} style={{ marginRight: 8 }}>
+                    <strong>#{b.id.slice(-8).toUpperCase()}</strong>{" "}
+                    (${((b.grandTotal || 0) - (b.rentalCardPaid || 0) - (b.rentalCashPaid || 0)).toFixed(2)} due)
+                  </span>
+                ))}
+              </Alert>
+            )}
+          </Stack>
+        );
+      })()}
 
       {error      && <Alert severity="error"   sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
       {successMsg && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccessMsg(null)}>{successMsg}</Alert>}
