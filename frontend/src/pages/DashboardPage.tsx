@@ -166,21 +166,23 @@ const DashboardPage: React.FC = () => {
         <Stack spacing={2}>
           {displayBookings.map(b => (
             <Paper key={b.id} sx={{ p: 2, borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                <Box>
-                  <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
-                    <Typography fontWeight={700} fontSize="0.9rem">#{b.id?.slice(-8).toUpperCase()}</Typography>
-                    <Chip label={b.status} size="small" color={statusColor(b.status)}/>
-                  </Stack>
-                  <Typography variant="body2" color="text.secondary">
-                    {b.startDate ? dayjs(b.startDate).format("MMM D") : "—"} → {b.endDate ? dayjs(b.endDate).format("MMM D, YYYY") : "—"}
-                    {" · "}{b.rentalDays} day{b.rentalDays !== 1 ? "s" : ""} · {b.rentalType}
-                  </Typography>
-                  <Typography variant="body2" fontWeight={600} color="primary.main" mt={0.5}>
-                    ${b.grandTotal?.toFixed(2) || "—"}
-                  </Typography>
-                </Box>
-                <Stack direction="row" spacing={1}>
+              <Stack spacing={1.5}>
+                <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                  <Box flex={1} minWidth={0}>
+                    <Stack direction="row" spacing={1} alignItems="center" mb={0.5} flexWrap="wrap">
+                      <Typography fontWeight={700} fontSize="0.9rem">#{b.id?.slice(-8).toUpperCase()}</Typography>
+                      <Chip label={b.status} size="small" color={statusColor(b.status)}/>
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary">
+                      {b.startDate ? dayjs(b.startDate).format("MMM D") : "—"} → {b.endDate ? dayjs(b.endDate).format("MMM D, YYYY") : "—"}
+                      {" · "}{b.rentalDays} day{b.rentalDays !== 1 ? "s" : ""} · {b.rentalType}
+                    </Typography>
+                    <Typography variant="body2" fontWeight={600} color="primary.main" mt={0.5}>
+                      ${b.grandTotal?.toFixed(2) || "—"}
+                    </Typography>
+                  </Box>
+                </Stack>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                   {b.status === "LICENSE_REVIEW" && (
                     <Button size="small" variant="contained" color="warning"
                       onClick={() => navigate(`/book/${b.vehicleId}?resume=${b.id}`)}
@@ -231,7 +233,8 @@ const DashboardPage: React.FC = () => {
       )}
       {/* Extend Trip Dialog */}
       {extendBooking && (
-        <Paper sx={{ p: 3, mt: 3, borderRadius: 2, border: "1px solid", borderColor: "primary.200" }}>
+        <Paper sx={{ p: { xs: 2, sm: 3 }, mt: 3, borderRadius: 2, border: "1px solid", borderColor: "primary.200",
+          maxWidth: "100%", overflow: "hidden" }}>
           <Typography variant="h6" fontWeight={700} mb={1}>📅 Extend Trip #{extendBooking.id?.slice(-8).toUpperCase()}</Typography>
           {extendError && <Alert severity="error" sx={{ mb: 2 }}>{extendError}</Alert>}
           {extendSuccess && <Alert severity="success" sx={{ mb: 2 }}>Trip extended successfully!</Alert>}
