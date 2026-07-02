@@ -682,6 +682,67 @@ public class BookingController {
         b.setGrandTotal(b.getGrandTotal() + totalCost);
         repo.save(b);
 
+        // Send notifications
+        try {
+            String shortId     = b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase();
+            String userEmail   = userClient.getUserEmail(userId);
+            String userName    = userClient.getUserName(userId);
+            String userPhone   = userClient.getUserPhone(userId);
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null
+                ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                : "your vehicle";
+            String displayName = userName != null ? userName.split(" ")[0] : "there";
+            String newEndStr   = newEndDate.toString().substring(0, 10);
+
+            // Notify customer
+            if (userEmail != null && !userEmail.isBlank()) {
+                emailService.sendRawEmail(userEmail,
+                    "Trip Extended — Booking #" + shortId + " | MCR Car Rental",
+                    "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                    "<div style='background:#1565C0;padding:24px;text-align:center;'>" +
+                    "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                    "<div style='padding:32px;background:#f9f9f9;'>" +
+                    "<h2 style='color:#2e7d32;margin-top:0;'>✅ Trip Extended Successfully</h2>" +
+                    "<p>Hi " + displayName + ",</p>" +
+                    "<p>Your trip has been extended! Here are the updated details:</p>" +
+                    "<div style='background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #e0e0e0;'>" +
+                    "<table style='width:100%;border-collapse:collapse;'>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + vehicleName + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>New Return Date</td><td style='padding:8px;font-weight:bold;color:#1565C0;'>" + newEndStr + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>Extension</td><td style='padding:8px;'>" + additionalDays + " day" + (additionalDays > 1 ? "s" : "") + "</td></tr>" +
+                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Extension Cost</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", totalCost) + "</td></tr>" +
+                    "<tr><td style='padding:8px;color:#666;'>New Total</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$" + String.format("%.2f", b.getGrandTotal()) + "</td></tr>" +
+                    "</table></div>" +
+                    "<p>Please remember to return the vehicle by <strong>" + newEndStr + " at " + (b.getDropoffTime() != null ? b.getDropoffTime() : "6:00 PM") + "</strong>.</p>" +
+                    "<p>Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
+                    "</div>" +
+                    "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental · <a href='https://drivemcr.com' style='color:#aaa;'>drivemcr.com</a></div>" +
+                    "</div>");
+            }
+
+            // Notify admin
+            emailService.sendRawEmail("support@drivemcr.com",
+                "📅 Trip Extended — Booking #" + shortId + " (+$" + String.format("%.2f", totalCost) + ")",
+                "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                "<h2 style='color:#1976d2;'>📅 Customer Extended Their Trip</h2>" +
+                "<table style='width:100%;border-collapse:collapse;'>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Customer</td><td style='padding:8px;'>" + (userName != null ? userName : "N/A") + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Phone</td><td style='padding:8px;'>" + (userPhone != null ? userPhone : "N/A") + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + vehicleName + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Extended By</td><td style='padding:8px;'>" + additionalDays + " day" + (additionalDays > 1 ? "s" : "") + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>New Return Date</td><td style='padding:8px;font-weight:bold;color:#1976d2;'>" + newEndStr + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Extension Payment</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$" + String.format("%.2f", totalCost) + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>New Booking Total</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", b.getGrandTotal()) + "</td></tr>" +
+                "</table>" +
+                "<div style='margin-top:16px;'><a href='https://drivemcr.com/admin/bookings/" + b.getId() + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Booking</a></div>" +
+                "</div>");
+        } catch (Exception e) {
+            System.err.println("[ExtendCustomer] Failed to send extension emails: " + e.getMessage());
+        }
+
         return ResponseEntity.ok(Map.of(
             "status", "extended",
             "newEndDate", newEndDate.toString(),
