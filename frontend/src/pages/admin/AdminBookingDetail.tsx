@@ -493,32 +493,71 @@ const AdminBookingDetail: React.FC = () => {
                     <Alert severity="error">No available vehicles found for swap.</Alert>
                   ) : (
                     <Stack spacing={1}>
-                      {swapVehicles.map((v: any) => (
-                        <Box key={v.id}
-                          onClick={() => setSelectedSwapId(v.id)}
-                          sx={{
-                            p: 1.5, borderRadius: 2, border: "2px solid",
-                            borderColor: selectedSwapId === v.id ? "primary.main" : "divider",
-                            cursor: "pointer",
-                            backgroundColor: selectedSwapId === v.id ? "primary.50" : "transparent"
-                          }}>
-                          <Stack direction="row" justifyContent="space-between" alignItems="center">
-                            <Box>
-                              <Typography variant="body2" fontWeight={700}>
-                                {v.year} {v.make} {v.model}
-                              </Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                ${v.dailyRate}/day · {v.location || "No location set"}
-                              </Typography>
-                            </Box>
-                            {selectedSwapId === v.id && (
-                              <Chip label="Selected" size="small" color="primary"/>
+                      {swapVehicles.map((v: any) => {
+                        const currentRate = booking.dailyRate || 0;
+                        const newRate = v.dailyRate || 0;
+                        const days = booking.rentalDays || 1;
+                        const priceDiff = (newRate - currentRate) * days;
+                        const newTotal = booking.grandTotal + priceDiff * (1 + 8.25/100);
+                        const isSelected = selectedSwapId === v.id;
+                        return (
+                          <Box key={v.id}
+                            onClick={() => setSelectedSwapId(v.id)}
+                            sx={{
+                              p: 1.5, borderRadius: 2, border: "2px solid",
+                              borderColor: isSelected ? "primary.main" : "divider",
+                              cursor: "pointer",
+                              backgroundColor: isSelected ? "primary.50" : "transparent"
+                            }}>
+                            <Stack direction="row" justifyContent="space-between" alignItems="center">
+                              <Box>
+                                <Typography variant="body2" fontWeight={700}>
+                                  {v.year} {v.make} {v.model}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                  ${v.dailyRate}/day · {v.location || "No location"}
+                                </Typography>
+                              </Box>
+                              <Stack alignItems="flex-end" spacing={0.5}>
+                                {priceDiff > 0.01 && (
+                                  <Chip label={`+$${priceDiff.toFixed(2)}`} size="small" color="warning"/>
+                                )}
+                                {priceDiff < -0.01 && (
+                                  <Chip label={`-$${Math.abs(priceDiff).toFixed(2)}`} size="small" color="success"/>
+                                )}
+                                {Math.abs(priceDiff) <= 0.01 && (
+                                  <Chip label="Same price" size="small" color="default"/>
+                                )}
+                                {isSelected && <Chip label="Selected" size="small" color="primary"/>}
+                              </Stack>
+                            </Stack>
+                            {isSelected && Math.abs(priceDiff) > 0.01 && (
+                              <Box sx={{ mt: 1.5, p: 1, backgroundColor: "grey.50", borderRadius: 1 }}>
+                                <Typography variant="caption" color="text.secondary">
+                                  Current total: <strong>${booking.grandTotal?.toFixed(2)}</strong>
+                                  {" → "}New total: <strong>${newTotal.toFixed(2)}</strong>
+                                  {priceDiff > 0 ? " (customer owes more)" : " (customer is owed a refund)"}
+                                </Typography>
+                              </Box>
                             )}
-                          </Stack>
-                        </Box>
-                      ))}
+                          </Box>
+                        );
+                      })}
                     </Stack>
                   )}
+                  {selectedSwapId && (() => {
+                    const sv = swapVehicles.find((v: any) => v.id === selectedSwapId);
+                    if (!sv) return null;
+                    const priceDiff = ((sv.dailyRate || 0) - (booking.dailyRate || 0)) * (booking.rentalDays || 1);
+                    if (Math.abs(priceDiff) <= 0.01) return null;
+                    return (
+                      <Alert severity={priceDiff > 0 ? "warning" : "info"} sx={{ mt: 1 }}>
+                        {priceDiff > 0
+                          ? `The new vehicle costs $${priceDiff.toFixed(2)} more. You'll need to collect the difference from the customer.`
+                          : `The new vehicle costs $${Math.abs(priceDiff).toFixed(2)} less. You should refund the difference to the customer.`}
+                      </Alert>
+                    );
+                  })()}
                 </Stack>
               </DialogContent>
               <DialogActions sx={{ px: 3, pb: 2 }}>

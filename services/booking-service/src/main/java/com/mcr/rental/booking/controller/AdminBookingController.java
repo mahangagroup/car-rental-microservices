@@ -262,6 +262,7 @@ public class AdminBookingController {
         try {
             String newVehicleId = body.getOrDefault("newVehicleId", "").toString();
             String reason       = body.getOrDefault("reason", "").toString();
+            double priceDiff    = body.containsKey("priceDiff") ? Double.parseDouble(body.get("priceDiff").toString()) : 0.0;
             String shortId      = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
 
             String userEmail = userClient.getUserEmail(b.getUserId());
@@ -292,7 +293,7 @@ public class AdminBookingController {
                 "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Dates</td><td style='padding:8px;'>" + b.getStartDate().toString().substring(0,10) + " → " + b.getEndDate().toString().substring(0,10) + "</td></tr>" +
                 (reason.isBlank() ? "" : "<tr><td style='padding:8px;color:#666;'>Reason</td><td style='padding:8px;'>" + reason + "</td></tr>") +
                 "</table></div>" +
-                "<p>All other booking details remain the same. We apologize for any inconvenience and appreciate your understanding.</p>" +
+                "<p>All other booking details remain the same. We apologize for any inconvenience and appreciate your understanding.</p>" + (priceDiff > 0.01 ? "<p style='color:#e65100;'>Note: There is a price difference of <strong>$" + String.format(".2f", priceDiff) + "</strong>. Our team will contact you to arrange payment.</p>" : priceDiff < -0.01 ? "<p style='color:#2e7d32;'>Note: The new vehicle is less expensive. We will process a refund of <strong>$" + String.format(".2f", Math.abs(priceDiff)) + "</strong> to your original payment method.</p>" : "") + "" +
                 "<p>Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
                 "</div>" +
                 "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental</div>" +
