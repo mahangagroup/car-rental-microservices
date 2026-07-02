@@ -242,6 +242,78 @@ public class AdminBookingController {
         }
     }
 
+    /**
+     * POST /api/admin/bookings/{id}/notify-vehicle-swap
+     * Notifies customer that their vehicle has been swapped.
+     */
+    @PostMapping("/api/admin/bookings/{id}/notify-vehicle-swap")
+    public ResponseEntity<?> notifyVehicleSwap(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String newVehicleId = body.getOrDefault("newVehicleId", "").toString();
+            String reason       = body.getOrDefault("reason", "").toString();
+            String shortId      = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+
+            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userName  = userClient.getUserName(b.getUserId());
+            if (userEmail == null || userEmail.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
+
+            VehicleDto newVehicle = vehicleClient.getVehicleById(newVehicleId);
+            String newVehicleName = newVehicle != null
+                ? newVehicle.getYear() + " " + newVehicle.getMake() + " " + newVehicle.getModel()
+                : "a replacement vehicle";
+
+            String displayName = userName != null ? userName.split(" ")[0] : "there";
+
+            emailService.sendRawEmail(userEmail,
+                "Vehicle Update — Your booking #" + shortId + " | MCR Car Rental",
+                "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                "<div style='background:#1565C0;padding:24px;text-align:center;'>" +
+                "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                "<div style='padding:32px;background:#f9f9f9;'>" +
+                "<h2 style='color:#1565C0;margin-top:0;'>🔄 Vehicle Update for Your Booking</h2>" +
+                "<p>Hi " + displayName + ",</p>" +
+                "<p>We're reaching out to let you know that the vehicle for your booking has been updated.</p>" +
+                "<div style='background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #e0e0e0;'>" +
+                "<table style='width:100%;border-collapse:collapse;'>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>New Vehicle</td><td style='padding:8px;font-weight:bold;color:#1565C0;'>" + newVehicleName + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Dates</td><td style='padding:8px;'>" + b.getStartDate().toString().substring(0,10) + " → " + b.getEndDate().toString().substring(0,10) + "</td></tr>" +
+                (reason.isBlank() ? "" : "<tr><td style='padding:8px;color:#666;'>Reason</td><td style='padding:8px;'>" + reason + "</td></tr>") +
+                "</table></div>" +
+                "<p>All other booking details remain the same. We apologize for any inconvenience and appreciate your understanding.</p>" +
+                "<p>Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
+                "</div>" +
+                "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental</div>" +
+                "</div>");
+
+            // Also notify admin
+            emailService.sendRawEmail("support@drivemcr.com",
+                "🔄 Vehicle Swapped — Booking #" + shortId,
+                "<div style='font-family:Arial;padding:20px;'>" +
+                "<h2 style='color:#e65100;'>🔄 Vehicle Swap Completed</h2>" +
+                "<p>Booking <strong>#" + shortId + "</strong> has been reassigned to <strong>" + newVehicleName + "</strong>.</p>" +
+                (reason.isBlank() ? "" : "<p>Reason: " + reason + "</p>") +
+                "<p>Customer has been notified by email.</p>" +
+                "</div>");
+
+            return ResponseEntity.ok(Map.of("status", "notified"));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/send-review-request")
     public ResponseEntity<?> sendReviewRequest(@PathVariable("id") String id,
                                                  @RequestHeader(value = "X-User-Role", required = false) String role) {

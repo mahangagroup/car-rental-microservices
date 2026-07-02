@@ -43,6 +43,11 @@ const AdminBookingDetail: React.FC = () => {
   const [newDepositAmount, setNewDepositAmount] = useState("100");
   const [depositSaving,    setDepositSaving]    = useState(false);
   const [resending,        setResending]        = useState(false);
+  const [swapOpen,         setSwapOpen]         = useState(false);
+  const [swapVehicles,     setSwapVehicles]     = useState<any[]>([]);
+  const [swapLoading,      setSwapLoading]      = useState(false);
+  const [swapReason,       setSwapReason]       = useState("");
+  const [selectedSwapId,   setSelectedSwapId]   = useState("");
   const [checkoutOpen,     setCheckoutOpen]     = useState(false);
   const [checkoutLoading,  setCheckoutLoading]  = useState(false);
   const [depositAction,    setDepositAction]    = useState<"release"|"keep"|"partial">("release");
@@ -261,6 +266,21 @@ const AdminBookingDetail: React.FC = () => {
           sx={{ textTransform: "none" }}>
           ✏️ Edit Dates
         </Button>
+        <Button variant="outlined" size="small" color="warning"
+          onClick={async () => {
+            setSwapOpen(true);
+            setSwapLoading(true);
+            try {
+              const r = await api.get("/api/vehicles");
+              const available = (Array.isArray(r.data) ? r.data : [])
+                .filter((v: any) => v.id !== booking.vehicleId && v.status === "AVAILABLE");
+              setSwapVehicles(available);
+            } catch { setSwapVehicles([]); }
+            finally { setSwapLoading(false); }
+          }}
+          sx={{ textTransform: "none" }}>
+          🔄 Swap Vehicle
+        </Button>
       </Stack>
 
       {error   && <Alert severity="error"   sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
@@ -447,6 +467,85 @@ const AdminBookingDetail: React.FC = () => {
                     } finally { setCheckoutLoading(false); }
                   }}>
                   {checkoutLoading ? <CircularProgress size={20} color="inherit" /> : "✅ Complete Check Out"}
+                </Button>
+              </DialogActions>
+            </Dialog>
+
+            {/* Vehicle Swap Dialog */}
+            <Dialog open={swapOpen} onClose={() => setSwapOpen(false)} maxWidth="sm" fullWidth>
+              <DialogTitle sx={{ fontWeight: 700 }}>🔄 Swap Vehicle</DialogTitle>
+              <DialogContent>
+                <Stack spacing={2} mt={1}>
+                  <Alert severity="warning">
+                    This will reassign the booking to a different vehicle. The customer will be notified by email.
+                  </Alert>
+                  <TextField
+                    label="Reason for swap"
+                    fullWidth size="small" multiline rows={2}
+                    value={swapReason}
+                    onChange={e => setSwapReason(e.target.value)}
+                    placeholder="e.g. Vehicle breakdown, maintenance required, customer preference..."
+                  />
+                  <Typography variant="subtitle2" fontWeight={700}>Select replacement vehicle:</Typography>
+                  {swapLoading ? (
+                    <Box display="flex" justifyContent="center" py={2}><CircularProgress size={24}/></Box>
+                  ) : swapVehicles.length === 0 ? (
+                    <Alert severity="error">No available vehicles found for swap.</Alert>
+                  ) : (
+                    <Stack spacing={1}>
+                      {swapVehicles.map((v: any) => (
+                        <Box key={v.id}
+                          onClick={() => setSelectedSwapId(v.id)}
+                          sx={{
+                            p: 1.5, borderRadius: 2, border: "2px solid",
+                            borderColor: selectedSwapId === v.id ? "primary.main" : "divider",
+                            cursor: "pointer",
+                            backgroundColor: selectedSwapId === v.id ? "primary.50" : "transparent"
+                          }}>
+                          <Stack direction="row" justifyContent="space-between" alignItems="center">
+                            <Box>
+                              <Typography variant="body2" fontWeight={700}>
+                                {v.year} {v.make} {v.model}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                ${v.dailyRate}/day · {v.location || "No location set"}
+                              </Typography>
+                            </Box>
+                            {selectedSwapId === v.id && (
+                              <Chip label="Selected" size="small" color="primary"/>
+                            )}
+                          </Stack>
+                        </Box>
+                      ))}
+                    </Stack>
+                  )}
+                </Stack>
+              </DialogContent>
+              <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button onClick={() => { setSwapOpen(false); setSelectedSwapId(""); setSwapReason(""); }}
+                  sx={{ textTransform: "none" }}>Cancel</Button>
+                <Button variant="contained" color="warning"
+                  disabled={!selectedSwapId || swapLoading}
+                  sx={{ textTransform: "none", fontWeight: 700 }}
+                  onClick={async () => {
+                    if (!selectedSwapId) return;
+                    setSwapLoading(true);
+                    try {
+                      await api.put(`/api/bookings/${booking.id}`, { vehicleId: selectedSwapId });
+                      await api.post(`/api/admin/bookings/${booking.id}/notify-vehicle-swap`, {
+                        newVehicleId: selectedSwapId,
+                        reason: swapReason
+                      });
+                      setSwapOpen(false);
+                      setSelectedSwapId("");
+                      setSwapReason("");
+                      setSuccess("Vehicle swapped successfully. Customer has been notified.");
+                      load();
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Swap failed.");
+                    } finally { setSwapLoading(false); }
+                  }}>
+                  {swapLoading ? <CircularProgress size={20} color="inherit"/> : "Confirm Swap"}
                 </Button>
               </DialogActions>
             </Dialog>
