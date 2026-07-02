@@ -14,7 +14,9 @@ const LoginPage: React.FC = () => {
   const { setTokens } = useAuth();
   const navigate      = useNavigate();
   const location      = useLocation();
-  const redirectTo    = new URLSearchParams(location.search).get("redirect") || "";
+  const params        = new URLSearchParams(location.search);
+  const redirectTo    = params.get("redirect") || "";
+  const sessionExpired = params.get("session") === "expired";
 
   const [mode, setMode] = useState<Mode>("login");
 
