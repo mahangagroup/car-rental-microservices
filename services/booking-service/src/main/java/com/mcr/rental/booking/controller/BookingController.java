@@ -622,6 +622,11 @@ public class BookingController {
             renewal.setRenewalFromBookingId(b.getId()); // link to parent
             repo.save(renewal);
 
+            // Close the parent booking so customer can't extend it further
+            b.setStatus("COMPLETED");
+            b.setExtensionPaymentStatus("PAID");
+            repo.save(b);
+
             // Notify admin
             try {
                 String shortId    = renewal.getId().substring(Math.max(0, renewal.getId().length()-8)).toUpperCase();
