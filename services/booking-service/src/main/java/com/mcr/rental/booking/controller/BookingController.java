@@ -978,6 +978,13 @@ public class BookingController {
             b.setGrandTotal(Double.parseDouble(body.get("grandTotal").toString()));
         if (body.containsKey("extensionPaymentStatus"))
             b.setExtensionPaymentStatus(body.get("extensionPaymentStatus").toString());
+        // Auto-compute collected flags
+        double totalRentalPaid  = b.getRentalCardPaid() + b.getRentalCashPaid();
+        double totalDepositPaid = b.getDepositCardPaid() + b.getDepositCashPaid();
+        if (totalRentalPaid >= b.getGrandTotal() - 0.01)
+            b.setRentalFeeCollected(true);
+        if (b.getDepositAmount() <= 0.01 || totalDepositPaid >= b.getDepositAmount() - 0.01)
+            b.setDepositCollected(true);
         repo.save(b);
         return ResponseEntity.ok(b);
     }
