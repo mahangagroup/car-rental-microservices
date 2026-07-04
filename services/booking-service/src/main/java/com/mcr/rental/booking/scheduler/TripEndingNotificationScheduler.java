@@ -63,6 +63,11 @@ public class TripEndingNotificationScheduler {
         java.time.ZoneId cst = java.time.ZoneId.of("America/Chicago");
         java.time.LocalDateTime nowCst    = java.time.LocalDateTime.ofInstant(now, cst);
         java.time.LocalDateTime endCst    = java.time.LocalDateTime.ofInstant(endDate, cst);
+        // Fix legacy bookings stored as midnight UTC — treat as 6pm CST instead
+        if (endCst.getHour() == 1 && endCst.getMinute() == 0) {
+            // 1am CST = midnight UTC — legacy booking, shift to 6pm CST
+            endCst = endCst.withHour(18).withMinute(0);
+        }
         long hoursUntilEnd = ChronoUnit.HOURS.between(nowCst, endCst);
         long minsUntilEnd  = ChronoUnit.MINUTES.between(nowCst, endCst);
 
