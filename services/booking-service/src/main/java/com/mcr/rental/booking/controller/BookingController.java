@@ -951,6 +951,28 @@ public class BookingController {
             b.setTaxAmount(tax);      b.setGrandTotal(base + tax);
             b.setTotalPrice(base);
         }
+        // Notification flags
+        if (body.containsKey("tripEndingNotificationSent"))
+            b.setTripEndingNotificationSent(Boolean.parseBoolean(body.get("tripEndingNotificationSent").toString()));
+        if (body.containsKey("tripEnding4HrSent"))
+            b.setTripEnding4HrSent(Boolean.parseBoolean(body.get("tripEnding4HrSent").toString()));
+        if (body.containsKey("tripEnding1HrSent"))
+            b.setTripEnding1HrSent(Boolean.parseBoolean(body.get("tripEnding1HrSent").toString()));
+        if (body.containsKey("reviewRequestSent"))
+            b.setReviewRequestSent(Boolean.parseBoolean(body.get("reviewRequestSent").toString()));
+        // Payment fields
+        if (body.containsKey("rentalCardPaid"))
+            b.setRentalCardPaid(Double.parseDouble(body.get("rentalCardPaid").toString()));
+        if (body.containsKey("rentalCashPaid"))
+            b.setRentalCashPaid(Double.parseDouble(body.get("rentalCashPaid").toString()));
+        if (body.containsKey("depositCardPaid"))
+            b.setDepositCardPaid(Double.parseDouble(body.get("depositCardPaid").toString()));
+        if (body.containsKey("depositAmount"))
+            b.setDepositAmount(Double.parseDouble(body.get("depositAmount").toString()));
+        if (body.containsKey("grandTotal"))
+            b.setGrandTotal(Double.parseDouble(body.get("grandTotal").toString()));
+        if (body.containsKey("extensionPaymentStatus"))
+            b.setExtensionPaymentStatus(body.get("extensionPaymentStatus").toString());
         repo.save(b);
         return ResponseEntity.ok(b);
     }
