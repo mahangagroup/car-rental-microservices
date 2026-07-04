@@ -107,9 +107,11 @@ public class TripEndingNotificationScheduler {
             repo.save(b);
             System.out.println("[TripEndingScheduler] Sent 4hr reminder for " + b.getId());
 
-        // 24-hour reminder (between 23-25 hrs before)
+        // 24-hour reminder (between 23-25 hrs before) — only if 4hr/1hr not already sent
         } else if (hoursUntilEnd <= 25 && hoursUntilEnd >= 23
-                && !b.isTripEndingNotificationSent()) {
+                && !b.isTripEndingNotificationSent()
+                && !Boolean.TRUE.equals(b.getTripEnding4HrSent())
+                && !Boolean.TRUE.equals(b.getTripEnding1HrSent())) {
             emailService.sendTripEndingSoon(userEmail, b.getId(), vehicleName,
                 endDate, returnAddr, dropoffTime);
             b.setTripEndingNotificationSent(true);
