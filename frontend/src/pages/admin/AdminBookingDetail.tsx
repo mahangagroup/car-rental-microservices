@@ -242,6 +242,18 @@ const AdminBookingDetail: React.FC = () => {
     return `${h%12||12}:${m.toString().padStart(2,"0")} ${h>=12?"PM":"AM"}`;
   };
 
+  const sendAdminMessage = async () => {
+    if (!msgInput.trim()) return;
+    setMsgSending(true);
+    try {
+      const res = await api.post(`/api/bookings/${bookingId}/audit/messages`, { content: msgInput });
+      setMessages((prev: any[]) => [...prev, res.data]);
+      setMsgInput("");
+    } catch { setError("Failed to send message."); }
+    finally { setMsgSending(false); }
+  };
+
+
   return (
     <Box sx={{ maxWidth: 1100, mx: "auto", px: { xs: 1, md: 3 }, py: 3 }}>
 
