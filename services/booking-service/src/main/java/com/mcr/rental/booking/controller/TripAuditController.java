@@ -31,15 +31,21 @@ public class TripAuditController {
     private final BookingRepository     bookingRepo;
     private final TripMessageRepository messageRepo;
     private final S3UploadService       s3;
+    private final com.mcr.rental.booking.client.UserClient userClient;
+    private final com.mcr.rental.booking.service.BookingEmailService emailService;
 
     public TripAuditController(TripAuditRepository auditRepo,
                                 BookingRepository bookingRepo,
                                 TripMessageRepository messageRepo,
-                                S3UploadService s3) {
-        this.auditRepo   = auditRepo;
-        this.bookingRepo = bookingRepo;
-        this.messageRepo = messageRepo;
-        this.s3          = s3;
+                                S3UploadService s3,
+                                com.mcr.rental.booking.client.UserClient userClient,
+                                com.mcr.rental.booking.service.BookingEmailService emailService) {
+        this.auditRepo    = auditRepo;
+        this.bookingRepo  = bookingRepo;
+        this.messageRepo  = messageRepo;
+        this.s3           = s3;
+        this.userClient   = userClient;
+        this.emailService = emailService;
     }
 
     @PostConstruct
@@ -404,6 +410,70 @@ public class TripAuditController {
         msg.setSenderRole(senderRole);
         msg.setContent(content);
         messageRepo.save(msg);
+
+        // Send email notification to the other party
+        try {
+            Optional<com.mcr.rental.booking.model.Booking> bOpt = bookingRepo.findById(bookingId);
+            if (bOpt.isPresent()) {
+                com.mcr.rental.booking.model.Booking b = bOpt.get();
+                String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                String auditUrl = "https://drivemcr.com/bookings/" + bookingId + "/audit";
+
+                if ("ADMIN".equals(senderRole)) {
+                    // Admin sent message — notify customer
+                    String customerEmail = userClient.getUserEmail(b.getUserId());
+                    String customerName  = userClient.getUserName(b.getUserId());
+                    String displayName   = customerName != null ? customerName.split(" ")[0] : "there";
+                    if (customerEmail != null && !customerEmail.isBlank()) {
+                        emailService.sendRawEmail(customerEmail,
+                            "💬 New message from MCR — Booking #" + shortId,
+                            "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                            "<div style='background:#1565C0;padding:24px;text-align:center;'>" +
+                            "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                            "<div style='padding:32px;background:#f9f9f9;'>" +
+                            "<h2 style='color:#1565C0;margin-top:0;'>💬 You have a new message</h2>" +
+                            "<p>Hi " + displayName + ",</p>" +
+                            "<p>MCR Car Rental sent you a message regarding your booking <strong>#" + shortId + "</strong>:</p>" +
+                            "<div style='background:white;border-radius:8px;padding:20px;margin:16px 0;" +
+                            "border-left:4px solid #1565C0;'>" +
+                            "<p style='margin:0;font-size:16px;'>" + content + "</p>" +
+                            "</div>" +
+                            "<div style='margin-top:20px;text-align:center;'>" +
+                            "<a href='" + auditUrl + "' style='background:#1565C0;color:white;padding:14px 28px;" +
+                            "text-decoration:none;border-radius:8px;font-weight:700;font-size:16px;display:inline-block;'>" +
+                            "View &amp; Reply →</a></div>" +
+                            "<p style='color:#666;font-size:14px;margin-top:16px;'>Questions? " +
+                            "<a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
+                            "</div></div>");
+                    }
+                } else {
+                    // Customer sent message — notify admin
+                    String customerName = userClient.getUserName(b.getUserId());
+                    emailService.sendRawEmail("support@drivemcr.com",
+                        "💬 Customer Message — Booking #" + shortId,
+                        "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                        "<h2 style='color:#1976d2;'>💬 New Message from Customer</h2>" +
+                        "<table style='width:100%;border-collapse:collapse;'>" +
+                        "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                        "<tr><td style='padding:8px;color:#666;'>Customer</td><td style='padding:8px;'>" + (customerName != null ? customerName : "N/A") + "</td></tr>" +
+                        "</table>" +
+                        "<div style='background:#f5f5f5;border-radius:8px;padding:16px;margin:16px 0;" +
+                        "border-left:4px solid #1976d2;'>" +
+                        "<p style='margin:0;font-size:16px;'>" + content + "</p>" +
+                        "</div>" +
+                        "<div style='margin-top:16px;'>" +
+                        "<a href='https://drivemcr.com/admin/bookings/" + bookingId + "' " +
+                        "style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;" +
+                        "border-radius:6px;display:inline-block;margin-right:8px;'>View Booking</a>" +
+                        "<a href='https://drivemcr.com/bookings/" + bookingId + "/audit' " +
+                        "style='background:#2e7d32;color:white;padding:12px 24px;text-decoration:none;" +
+                        "border-radius:6px;display:inline-block;'>Reply in Audit →</a>" +
+                        "</div></div>");
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[TripAudit] Failed to send message notification: " + e.getMessage());
+        }
 
         return ResponseEntity.ok(msg);
     }

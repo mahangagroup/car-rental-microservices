@@ -7,6 +7,8 @@ import {
   IconButton, Card, CardContent, CardMedia
 } from "@mui/material";
 import ArrowBackIcon      from "@mui/icons-material/ArrowBack";
+import ChatIcon           from "@mui/icons-material/Chat";
+import SendIcon           from "@mui/icons-material/Send";
 import ContentCopyIcon    from "@mui/icons-material/ContentCopy";
 import CheckCircleIcon    from "@mui/icons-material/CheckCircle";
 import UploadIcon         from "@mui/icons-material/Upload";
@@ -58,6 +60,9 @@ const AdminBookingDetail: React.FC = () => {
   const [partialRefundNote, setPartialRefundNote] = useState("");
   const [charges,        setCharges]        = useState<any[]>([]);
   const [chargesLoading, setChargesLoading] = useState(false);
+  const [messages,       setMessages]       = useState<any[]>([]);
+  const [msgInput,       setMsgInput]       = useState("");
+  const [msgSending,     setMsgSending]     = useState(false);
   const [chargeType,     setChargeType]     = useState("TOLL");
   const [chargeAmount,   setChargeAmount]   = useState("");
   const [chargeDesc,     setChargeDesc]     = useState("");
@@ -647,6 +652,13 @@ const AdminBookingDetail: React.FC = () => {
                 setCharges(r.data);
               } catch { } finally { setChargesLoading(false); }
             }}/>
+          <Tab icon={<ChatIcon/>} iconPosition="start" label="Messages" sx={{ textTransform: "none", minHeight: 40 }}
+            onClick={async () => {
+              try {
+                const r = await api.get(`/api/bookings/${bookingId}/audit/messages`);
+                setMessages(Array.isArray(r.data) ? r.data : []);
+              } catch {}
+            }}/>
         </Tabs>
       </Box>
 
@@ -1110,6 +1122,60 @@ const AdminBookingDetail: React.FC = () => {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* ── Tab 5: Messages ── */}
+      {tab === 5 && (
+        <Stack spacing={2}>
+          <Typography variant="subtitle1" fontWeight={700}>
+            💬 Messages with Customer
+          </Typography>
+          <Box sx={{ maxHeight: 400, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1, p: 1,
+            backgroundColor: "grey.50", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
+            {messages.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" textAlign="center" py={4}>
+                No messages yet. Start the conversation below.
+              </Typography>
+            ) : messages.map((msg: any) => (
+              <Box key={msg.id} sx={{
+                alignSelf: msg.senderRole === "ADMIN" ? "flex-end" : "flex-start",
+                maxWidth: "75%"
+              }}>
+                <Box sx={{
+                  p: 1.5, borderRadius: 2,
+                  backgroundColor: msg.senderRole === "ADMIN" ? "primary.main" : "white",
+                  color: msg.senderRole === "ADMIN" ? "white" : "text.primary",
+                  border: msg.senderRole === "ADMIN" ? "none" : "1px solid",
+                  borderColor: "divider",
+                  boxShadow: 1
+                }}>
+                  <Typography variant="body2">{msg.content}</Typography>
+                </Box>
+                <Typography variant="caption" color="text.secondary"
+                  sx={{ px: 0.5, display: "block",
+                    textAlign: msg.senderRole === "ADMIN" ? "right" : "left" }}>
+                  {msg.senderRole === "ADMIN" ? "You" : "Customer"} ·{" "}
+                  {new Date(msg.sentAt).toLocaleString()}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
+          <Stack direction="row" spacing={1}>
+            <TextField fullWidth size="small" placeholder="Type a message..."
+              value={msgInput} onChange={e => setMsgInput(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendAdminMessage(); } }}
+              multiline maxRows={3} />
+            <Button variant="contained" disabled={msgSending || !msgInput.trim()}
+              onClick={sendAdminMessage}
+              sx={{ textTransform: "none", fontWeight: 700, minWidth: 80 }}
+              endIcon={<SendIcon />}>
+              {msgSending ? "..." : "Send"}
+            </Button>
+          </Stack>
+          <Typography variant="caption" color="text.secondary">
+            Customer will receive an email notification with a link to reply.
+          </Typography>
+        </Stack>
+      )}
 
       {/* ── Tab 4: Additional Charges ── */}
       {tab === 4 && (
