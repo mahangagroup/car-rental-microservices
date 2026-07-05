@@ -104,6 +104,15 @@ const FEATURE_GROUPS = [
 // ── Main Component ────────────────────────────────────────────────────────────
 const AdminVehicleEditor: React.FC<Props> = ({ vehicle, onSaved, mode = "create" }) => {
   const [tab, setTab]                     = useState(0);
+  const [maintLogs,    setMaintLogs]    = useState<any[]>([]);
+  const [maintLoading, setMaintLoading] = useState(false);
+  const [maintOpen,    setMaintOpen]    = useState(false);
+  const [maintForm,    setMaintForm]    = useState({
+    serviceType: "OIL_CHANGE", description: "", mileageAtService: "",
+    nextServiceMileage: "", cost: "", serviceProvider: "", notes: "",
+    serviceDate: new Date().toISOString().substring(0,10),
+    nextServiceDate: ""
+  });
   const [form, setForm]                   = useState<VehicleForm>(defaultForm);
   const [mainFile, setMainFile]           = useState<File | null>(null);
   const [mainPreview, setMainPreview]     = useState<string>("");
@@ -242,7 +251,17 @@ const AdminVehicleEditor: React.FC<Props> = ({ vehicle, onSaved, mode = "create"
     } finally { setSaving(false); }
   };
 
-  const TABS = ["Basic Info", "Features", "Pricing & Mileage", "Photos", "Pickup Locations"];
+  const TABS = ["Basic Info", "Features", "Pricing & Mileage", "Photos", "Pickup Locations", "Maintenance"];
+
+  React.useEffect(() => {
+    if (tab === 5 && vehicle?.id) {
+      setMaintLoading(true);
+      api.get(`/api/vehicles/${vehicle.id}/maintenance`)
+        .then(r => setMaintLogs(Array.isArray(r.data) ? r.data : []))
+        .catch(() => setMaintLogs([]))
+        .finally(() => setMaintLoading(false));
+    }
+  }, [tab, vehicle?.id]);
 
   return (
     <Paper sx={{ borderRadius: 3, overflow: "hidden" }}>
@@ -605,6 +624,165 @@ const AdminVehicleEditor: React.FC<Props> = ({ vehicle, onSaved, mode = "create"
                 </Paper>
               ))}
             </Stack>
+          </Stack>
+        )}
+
+        {/* ── Tab 5: Maintenance Log ── */}
+        {tab === 5 && (
+          <Stack spacing={2}>
+            <Stack direction="row" justifyContent="space-between" alignItems="center">
+              <Typography variant="subtitle1" fontWeight={700}>Maintenance Log</Typography>
+              <Button variant="contained" size="small" onClick={() => setMaintOpen(true)}
+                sx={{ textTransform: "none", fontWeight: 600 }}>
+                + Log Service
+              </Button>
+            </Stack>
+
+            {maintLoading ? <CircularProgress size={24} /> :
+             maintLogs.length === 0 ? (
+              <Alert severity="info">No maintenance records yet. Log your first service above.</Alert>
+            ) : (
+              <Stack spacing={1.5}>
+                {maintLogs.map((log: any) => {
+                  const serviceColors: any = {
+                    OIL_CHANGE: "warning", TIRE_ROTATION: "info", BRAKES: "error",
+                    INSPECTION: "success", REPAIR: "error", OTHER: "default"
+                  };
+                  return (
+                    <Paper key={log.id} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+                      <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                        <Box flex={1}>
+                          <Stack direction="row" spacing={1} alignItems="center" mb={0.5}>
+                            <Chip label={log.serviceType?.replace("_", " ")} size="small"
+                              color={serviceColors[log.serviceType] || "default"} />
+                            <Typography variant="body2" fontWeight={600}>{log.description}</Typography>
+                          </Stack>
+                          <Stack direction="row" spacing={2} flexWrap="wrap">
+                            <Typography variant="caption" color="text.secondary">
+                              📅 {log.serviceDate ? new Date(log.serviceDate).toLocaleDateString() : "N/A"}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                              🔢 {log.mileageAtService?.toLocaleString()} mi
+                            </Typography>
+                            {log.nextServiceMileage > 0 && (
+                              <Typography variant="caption" color="text.secondary">
+                                ⏭ Next: {log.nextServiceMileage?.toLocaleString()} mi
+                              </Typography>
+                            )}
+                            {log.cost > 0 && (
+                              <Typography variant="caption" color="text.secondary">
+                                💰 ${log.cost?.toFixed(2)}
+                              </Typography>
+                            )}
+                            {log.serviceProvider && (
+                              <Typography variant="caption" color="text.secondary">
+                                🔧 {log.serviceProvider}
+                              </Typography>
+                            )}
+                          </Stack>
+                          {log.notes && (
+                            <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+                              📝 {log.notes}
+                            </Typography>
+                          )}
+                        </Box>
+                        <Button size="small" color="error"
+                          onClick={async () => {
+                            await api.delete(`/api/vehicles/${vehicle?.id}/maintenance/${log.id}`);
+                            setMaintLogs(maintLogs.filter((l: any) => l.id !== log.id));
+                          }}
+                          sx={{ textTransform: "none", fontSize: "0.75rem", minWidth: 0 }}>
+                          Delete
+                        </Button>
+                      </Stack>
+                    </Paper>
+                  );
+                })}
+              </Stack>
+            )}
+
+            {/* Log Service Dialog */}
+            <Dialog open={maintOpen} onClose={() => setMaintOpen(false)} maxWidth="sm" fullWidth>
+              <DialogTitle fontWeight={700}>🔧 Log Maintenance Service</DialogTitle>
+              <DialogContent>
+                <Stack spacing={2} mt={1}>
+                  <FormControl fullWidth size="small">
+                    <InputLabel>Service Type</InputLabel>
+                    <Select value={maintForm.serviceType} label="Service Type"
+                      onChange={e => setMaintForm({...maintForm, serviceType: e.target.value})}>
+                      <MenuItem value="OIL_CHANGE">Oil Change</MenuItem>
+                      <MenuItem value="TIRE_ROTATION">Tire Rotation</MenuItem>
+                      <MenuItem value="BRAKES">Brakes</MenuItem>
+                      <MenuItem value="INSPECTION">Inspection</MenuItem>
+                      <MenuItem value="REPAIR">Repair</MenuItem>
+                      <MenuItem value="DETAIL">Detail/Cleaning</MenuItem>
+                      <MenuItem value="OTHER">Other</MenuItem>
+                    </Select>
+                  </FormControl>
+                  <TextField label="Description" fullWidth size="small"
+                    value={maintForm.description}
+                    onChange={e => setMaintForm({...maintForm, description: e.target.value})}
+                    placeholder="e.g. Full synthetic oil change, 5 qts" />
+                  <Stack direction="row" spacing={1.5}>
+                    <TextField label="Mileage at Service" type="number" size="small" fullWidth
+                      value={maintForm.mileageAtService}
+                      onChange={e => setMaintForm({...maintForm, mileageAtService: e.target.value})}
+                      placeholder="e.g. 45230" />
+                    <TextField label="Next Service Mileage" type="number" size="small" fullWidth
+                      value={maintForm.nextServiceMileage}
+                      onChange={e => setMaintForm({...maintForm, nextServiceMileage: e.target.value})}
+                      placeholder="e.g. 50230" />
+                  </Stack>
+                  <Stack direction="row" spacing={1.5}>
+                    <TextField label="Service Date" type="date" size="small" fullWidth
+                      value={maintForm.serviceDate}
+                      onChange={e => setMaintForm({...maintForm, serviceDate: e.target.value})}
+                      InputLabelProps={{ shrink: true }} />
+                    <TextField label="Next Service Date" type="date" size="small" fullWidth
+                      value={maintForm.nextServiceDate}
+                      onChange={e => setMaintForm({...maintForm, nextServiceDate: e.target.value})}
+                      InputLabelProps={{ shrink: true }} />
+                  </Stack>
+                  <Stack direction="row" spacing={1.5}>
+                    <TextField label="Cost ($)" type="number" size="small" fullWidth
+                      value={maintForm.cost}
+                      onChange={e => setMaintForm({...maintForm, cost: e.target.value})} />
+                    <TextField label="Service Provider" size="small" fullWidth
+                      value={maintForm.serviceProvider}
+                      onChange={e => setMaintForm({...maintForm, serviceProvider: e.target.value})}
+                      placeholder="Shop name or In-house" />
+                  </Stack>
+                  <TextField label="Notes" multiline rows={2} fullWidth size="small"
+                    value={maintForm.notes}
+                    onChange={e => setMaintForm({...maintForm, notes: e.target.value})}
+                    placeholder="Any additional notes..." />
+                </Stack>
+              </DialogContent>
+              <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button onClick={() => setMaintOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+                <Button variant="contained" sx={{ textTransform: "none", fontWeight: 700 }}
+                  onClick={async () => {
+                    try {
+                      const payload = {
+                        ...maintForm,
+                        mileageAtService: parseInt(maintForm.mileageAtService) || 0,
+                        nextServiceMileage: parseInt(maintForm.nextServiceMileage) || 0,
+                        cost: parseFloat(maintForm.cost) || 0,
+                        serviceDate: maintForm.serviceDate ? new Date(maintForm.serviceDate).toISOString() : new Date().toISOString(),
+                        nextServiceDate: maintForm.nextServiceDate ? new Date(maintForm.nextServiceDate).toISOString() : undefined,
+                      };
+                      const res = await api.post(`/api/vehicles/${vehicle?.id}/maintenance`, payload);
+                      setMaintLogs([res.data, ...maintLogs]);
+                      setMaintOpen(false);
+                      setMaintForm({ serviceType: "OIL_CHANGE", description: "", mileageAtService: "",
+                        nextServiceMileage: "", cost: "", serviceProvider: "", notes: "",
+                        serviceDate: new Date().toISOString().substring(0,10), nextServiceDate: "" });
+                    } catch (e) { console.error("Failed to log maintenance", e); }
+                  }}>
+                  Save Service Record
+                </Button>
+              </DialogActions>
+            </Dialog>
           </Stack>
         )}
 
