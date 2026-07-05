@@ -500,6 +500,15 @@ public class BookingController {
         if (!newEndDate.isAfter(b.getEndDate()))
             return ResponseEntity.badRequest().body(Map.of("error", "New end date must be after current end date"));
 
+        // Block extension if previous extension payment is overdue
+        if ("PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()) ||
+            "BALANCE_DUE".equals(b.getExtensionPaymentStatus())) {
+            return ResponseEntity.badRequest().body(Map.of(
+                "error", "You have an outstanding extension payment of $" +
+                String.format("%.2f", b.getPendingExtensionTotal()) +
+                " that must be paid before extending further. Please pay your balance first."));
+        }
+
         // Check availability
         RentalSettings extSettings = settingsRepo.findById("global").orElse(new RentalSettings());
         int bufferHours = extSettings.getDropoffBufferHours();
