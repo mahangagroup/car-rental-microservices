@@ -37,6 +37,7 @@ public class Vehicle {
 
     // Mileage
     private String       mileageType;    // UNLIMITED, LIMITED
+    private int          currentMileage; // current odometer reading
     private Integer      milesPerDay;
     private BigDecimal   extraMileRate;
 
@@ -97,6 +98,8 @@ public class Vehicle {
     public void setMonthlyRate(BigDecimal v) { this.monthlyRate = v; }
     public String getMileageType() { return mileageType; }
     public void setMileageType(String v) { this.mileageType = v; }
+    public int getCurrentMileage()       { return currentMileage; }
+    public void setCurrentMileage(int v) { this.currentMileage = v; }
     public Integer getMilesPerDay() { return milesPerDay; }
     public void setMilesPerDay(Integer v) { this.milesPerDay = v; }
     public BigDecimal getExtraMileRate() { return extraMileRate; }

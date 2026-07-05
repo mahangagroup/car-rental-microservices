@@ -104,6 +104,13 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: maintenance
+          uri: ${VEHICLE_SERVICE_URL:http://vehicle-service.railway.internal:80}
+          predicates:
+            - Path=/api/vehicles/*/maintenance/**
+          filters:
+            - PreserveHostHeader
+
         - id: users
           uri: ${USER_SERVICE_URL:http://user-service.railway.internal:80}
           predicates:
