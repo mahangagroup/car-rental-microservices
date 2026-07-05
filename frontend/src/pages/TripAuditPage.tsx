@@ -267,8 +267,13 @@ const TripAuditPage: React.FC = () => {
   const tripCompleted = audit.tripCompleted;
   const tripStarted   = dayjs().isAfter(dayjs(booking.startDate));
   const tripEnded     = dayjs().isAfter(dayjs(booking.endDate));
+  const isRenewal     = !!booking.renewalFromBookingId;
 
-  const STEPS = [
+  const STEPS = isRenewal ? [
+    { label: "Mileage & Condition Check", done: checkinDone },
+    { label: "During Trip",               done: tripEnded || tripCompleted },
+    { label: "Return & Check-Out",        done: tripCompleted },
+  ] : [
     { label: "Identity Verification",  done: identityDone },
     { label: "Review Pre-Trip Photos",  done: (audit.adminPreTripPhotos?.length ?? 0) > 0 },
     { label: "Check-In",               done: checkinDone },
@@ -300,12 +305,19 @@ const TripAuditPage: React.FC = () => {
       {error   && <Alert severity="error"   sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
       {success && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>{success}</Alert>}
 
+      {isRenewal && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          <strong>Renewal Trip</strong> — Identity verification and pre-trip photos are waived.
+          Only mileage check and vehicle condition are required.
+        </Alert>
+      )}
+
       {/* Progress stepper */}
       <Paper sx={{ p: 3, borderRadius: 3, mb: 3 }}>
         <Stepper activeStep={activeStep} orientation="vertical">
 
-          {/* Step 0: Identity Verification */}
-          <Step completed={identityDone}>
+          {/* Step 0: Identity Verification — skipped for renewal bookings */}
+          {!isRenewal && <Step completed={identityDone}>
             <StepLabel>
               <Stack direction="row" spacing={1} alignItems="center">
                 <Typography fontWeight={600}>Identity Verification</Typography>
@@ -335,10 +347,10 @@ const TripAuditPage: React.FC = () => {
                 </Alert>
               )}
             </StepContent>
-          </Step>
+          </Step>}
 
-          {/* Step 1: Admin Pre-Trip Photos */}
-          <Step completed={(audit.adminPreTripPhotos?.length ?? 0) > 0}>
+          {/* Step 1: Admin Pre-Trip Photos — skipped for renewal bookings */}
+          {!isRenewal && <Step completed={(audit.adminPreTripPhotos?.length ?? 0) > 0}>
             <StepLabel>
               <Typography fontWeight={600}>MCR Pre-Trip Vehicle Photos</Typography>
             </StepLabel>
@@ -365,9 +377,9 @@ const TripAuditPage: React.FC = () => {
                 </Box>
               )}
             </StepContent>
-          </Step>
+          </Step>}
 
-          {/* Step 2: Check-In */}
+          {/* Step 2: Check-In — for renewals shows as Mileage & Condition Check */}
           <Step completed={checkinDone} active={checkinReady && !checkinDone}>
             <StepLabel>
               <Stack direction="row" spacing={1} alignItems="center">
