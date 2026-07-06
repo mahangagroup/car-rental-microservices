@@ -483,7 +483,14 @@ public class TripAuditController {
             @PathVariable("bookingId") String bookingId,
             @RequestHeader("X-User-Id") String userId) {
         List<TripMessage> msgs = messageRepo.findByBookingIdOrderBySentAtAsc(bookingId);
-        msgs.forEach(m -> { if (!m.isRead()) { m.setRead(true); messageRepo.save(m); } });
+        Instant now = Instant.now();
+        msgs.forEach(m -> {
+            if (!m.isRead() && !userId.equals(m.getSenderId())) {
+                m.setRead(true);
+                m.setReadAt(now);
+                messageRepo.save(m);
+            }
+        });
         return ResponseEntity.ok(Map.of("status", "read"));
     }
 

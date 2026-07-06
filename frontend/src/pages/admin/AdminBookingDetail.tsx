@@ -1170,12 +1170,21 @@ const AdminBookingDetail: React.FC = () => {
                 }}>
                   <Typography variant="body2">{msg.content}</Typography>
                 </Box>
-                <Typography variant="caption" color="text.secondary"
-                  sx={{ px: 0.5, display: "block",
-                    textAlign: msg.senderRole === "ADMIN" ? "right" : "left" }}>
-                  {msg.senderRole === "ADMIN" ? "You" : "Customer"} ·{" "}
-                  {new Date(msg.sentAt).toLocaleString()}
-                </Typography>
+                <Stack direction="row" spacing={0.5} alignItems="center"
+                  justifyContent={msg.senderRole === "ADMIN" ? "flex-end" : "flex-start"}
+                  sx={{ px: 0.5, mt: 0.3 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {msg.senderRole === "ADMIN" ? "MCR Support" : "Customer"} ·{" "}
+                    {new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </Typography>
+                  {msg.senderRole === "ADMIN" && (
+                    <Typography variant="caption"
+                      color={msg.read ? "primary" : "text.disabled"}
+                      title={msg.readAt ? `Read at ${new Date(msg.readAt).toLocaleString()}` : "Not yet read"}>
+                      {msg.read ? "✓✓" : "✓"}
+                    </Typography>
+                  )}
+                </Stack>
               </Box>
             ))}
           </Box>

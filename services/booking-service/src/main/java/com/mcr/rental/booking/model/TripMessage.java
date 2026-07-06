@@ -16,6 +16,7 @@ public class TripMessage {
     private String  content;
     private boolean read;
     private Instant sentAt;
+    private Instant readAt;
 
     public TripMessage() {
         this.sentAt = Instant.now();
@@ -35,4 +36,6 @@ public class TripMessage {
     public void setRead(boolean v) { this.read = v; }
     public Instant getSentAt() { return sentAt; }
     public void setSentAt(Instant v) { this.sentAt = v; }
+    public Instant getReadAt() { return readAt; }
+    public void setReadAt(Instant v) { this.readAt = v; }
 }

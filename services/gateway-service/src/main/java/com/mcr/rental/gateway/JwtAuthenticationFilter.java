@@ -49,7 +49,10 @@ public class JwtAuthenticationFilter implements GlobalFilter {
         ServerWebExchange mutated = exchange.mutate()
             .request(r -> r.headers(h -> {
                 h.add("X-User-Id", userId);
-                if (primaryRole != null) h.add("X-User-Role", primaryRole);
+                if (primaryRole != null) {
+                    h.add("X-User-Role", primaryRole);
+                    h.add("X-User-Roles", primaryRole);
+                }
             }))
             .build();
 
