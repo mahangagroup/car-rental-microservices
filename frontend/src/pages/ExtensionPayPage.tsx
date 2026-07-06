@@ -137,7 +137,7 @@ const ExtensionPayPage: React.FC = () => {
     </Box>
   );
 
-  if (!booking || booking.extensionPaymentStatus !== "PENDING_PAYMENT") return (
+  if (!booking || !["PENDING_PAYMENT", "BALANCE_DUE"].includes(booking.extensionPaymentStatus)) return (
     <Box maxWidth={500} mx="auto" px={2} py={8} textAlign="center">
       <Alert severity="info">No pending extension found for this booking.</Alert>
       <Button sx={{ mt: 2, textTransform: "none" }} onClick={() => navigate("/login")}>
@@ -149,7 +149,7 @@ const ExtensionPayPage: React.FC = () => {
   const newEnd   = booking.pendingExtensionEndDate ? dayjs(booking.pendingExtensionEndDate) : null;
   const currEnd  = booking.endDate ? dayjs(booking.endDate) : null;
   const addDays  = newEnd && currEnd ? newEnd.diff(currEnd, "day") : 0;
-  const total    = booking.pendingExtensionTotal || 0;
+  const total    = booking.pendingExtensionTotal || booking.extensionAmountDue || 0;
   const cost     = booking.pendingExtensionCost  || 0;
   const tax      = booking.pendingExtensionTax   || 0;
   const deposit  = booking.depositAmount         || 0;

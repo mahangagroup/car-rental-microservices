@@ -211,14 +211,14 @@ const DashboardPage: React.FC = () => {
                       📅 Extend
                     </Button>
                   )}
-                  {b.status === "CONFIRMED" && b.extensionPaymentStatus === "PENDING_PAYMENT" && (
-                    <Button size="small" variant="contained" color="warning"
+                  {b.status === "CONFIRMED" && (b.extensionPaymentStatus === "PENDING_PAYMENT" || b.extensionPaymentStatus === "BALANCE_DUE") && (
+                    <Button size="small" variant="contained" color="error"
                       onClick={() => navigate(`/pay-extension/${b.id}`)}
                       sx={{ textTransform: "none", fontWeight: 700, fontSize: "0.75rem", borderRadius: 2 }}>
-                      💳 Pay Extension
+                      🚨 Pay Now — Balance Due
                     </Button>
                   )}
-                  {b.status === "CONFIRMED" && (b.grandTotal - (b.rentalCashPaid || 0) - (b.rentalCardPaid || 0)) > 0.01 && b.extensionPaymentStatus !== "PENDING_PAYMENT" && (
+                  {b.status === "CONFIRMED" && (b.grandTotal - (b.rentalCashPaid || 0) - (b.rentalCardPaid || 0)) > 0.01 && b.extensionPaymentStatus !== "PENDING_PAYMENT" && b.extensionPaymentStatus !== "BALANCE_DUE" && (
                     <Button size="small" variant="contained" color="error"
                       onClick={() => navigate(`/pay-balance/${b.id}`)}
                       sx={{ textTransform: "none", fontWeight: 700, fontSize: "0.75rem", borderRadius: 2 }}>
@@ -238,6 +238,26 @@ const DashboardPage: React.FC = () => {
           <Typography variant="h6" fontWeight={700} mb={1}>📅 Extend Trip #{extendBooking.id?.slice(-8).toUpperCase()}</Typography>
           {extendError && <Alert severity="error" sx={{ mb: 2 }}>{extendError}</Alert>}
           {extendSuccess && <Alert severity="success" sx={{ mb: 2 }}>Trip extended successfully!</Alert>}
+
+      {/* Outstanding balance alert */}
+      {displayBookings.some((b: any) =>
+        b.extensionPaymentStatus === "PENDING_PAYMENT" ||
+        b.extensionPaymentStatus === "BALANCE_DUE") && (
+        <Alert severity="error" sx={{ mb: 2 }}
+          action={
+            <Button color="inherit" size="small" fontWeight={700}
+              onClick={() => {
+                const b = displayBookings.find((b: any) =>
+                  b.extensionPaymentStatus === "PENDING_PAYMENT" ||
+                  b.extensionPaymentStatus === "BALANCE_DUE");
+                if (b) navigate(`/pay-extension/${b.id}`);
+              }}>
+              Pay Now →
+            </Button>
+          }>
+          <strong>Outstanding balance</strong> — You have an unpaid extension. Please pay to keep your booking active.
+        </Alert>
+      )}
           {!extendPreview && !extendSecret && (
             <Stack spacing={2}>
               <Typography variant="body2" color="text.secondary">
