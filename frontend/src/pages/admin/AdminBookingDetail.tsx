@@ -257,42 +257,49 @@ const AdminBookingDetail: React.FC = () => {
   return (
     <Box sx={{ maxWidth: 1100, mx: "auto", px: { xs: 1, md: 3 }, py: 3 }}>
 
-      {/* Header */}
-      <Stack direction="row" alignItems="center" spacing={1} mb={2}>
-        <IconButton onClick={() => navigate("/admin")}><ArrowBackIcon/></IconButton>
-        <Box flex={1}>
-          <Typography variant="h6" fontWeight={700}>
-            Booking #{booking.id?.slice(-8).toUpperCase()}
-          </Typography>
-          <Stack direction="row" spacing={1} mt={0.5}>
-            <Chip label={booking.status} color={statusColor(booking.status)} size="small"/>
-            <Chip label={booking.rentalType || "DAILY"} size="small" variant="outlined"/>
-          </Stack>
-        </Box>
-        <Button startIcon={<RefreshIcon/>} onClick={load} sx={{ textTransform: "none" }}>
-          Refresh
-        </Button>
-        <Button variant="outlined" size="small"
-          onClick={() => {
-            setEditStart(booking.startDate ? booking.startDate.substring(0,10) : "");
-            setEditEnd(booking.endDate ? booking.endDate.substring(0,10) : "");
-            setEditPickup(booking.pickupTime || "09:00");
-            setEditDropoff(booking.dropoffTime || "09:00");
-            setEditDatesOpen(true);
-          }}
-          sx={{ textTransform: "none" }}>
-          ✏️ Edit Dates
-        </Button>
-        <Button variant="outlined" size="small" color="warning"
-          onClick={async () => {
-            setSwapOpen(true);
-            setSwapLoading(true);
-            try {
-              const r = await api.get("/api/vehicles");
-              const available = (Array.isArray(r.data) ? r.data : [])
-                .filter((v: any) => v.id !== booking.vehicleId && v.status === "AVAILABLE");
-              setSwapVehicles(available);
-            } catch { setSwapVehicles([]); }
+      {/* Header — responsive */}
+      <Stack spacing={1.5} mb={2}>
+        <Stack direction="row" alignItems="center" spacing={1}>
+          <IconButton onClick={() => navigate("/admin")} size="small"
+            sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1.5 }}>
+            <ArrowBackIcon fontSize="small"/>
+          </IconButton>
+          <Box flex={1} minWidth={0}>
+            <Typography variant="h6" fontWeight={700} noWrap>
+              Booking #{booking.id?.slice(-8).toUpperCase()}
+            </Typography>
+            <Stack direction="row" spacing={0.5} mt={0.5} flexWrap="wrap" useFlexGap>
+              <Chip label={booking.status} color={statusColor(booking.status)} size="small"/>
+              <Chip label={booking.rentalType || "DAILY"} size="small" variant="outlined"/>
+            </Stack>
+          </Box>
+          <IconButton onClick={load} size="small"
+            sx={{ border: "1px solid", borderColor: "divider", borderRadius: 1.5 }}>
+            <RefreshIcon fontSize="small"/>
+          </IconButton>
+        </Stack>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+          <Button variant="outlined" size="small"
+            onClick={() => {
+              setEditStart(booking.startDate ? booking.startDate.substring(0,10) : "");
+              setEditEnd(booking.endDate ? booking.endDate.substring(0,10) : "");
+              setEditPickup(booking.pickupTime || "09:00");
+              setEditDropoff(booking.dropoffTime || "09:00");
+              setEditDatesOpen(true);
+            }}
+            sx={{ textTransform: "none", fontSize: "0.8rem" }}>
+            ✏️ Edit dates
+          </Button>
+          <Button variant="outlined" size="small" color="warning"
+            onClick={async () => {
+              setSwapOpen(true);
+              setSwapLoading(true);
+              try {
+                const r = await api.get("/api/vehicles");
+                const available = (Array.isArray(r.data) ? r.data : [])
+                  .filter((v: any) => v.id !== booking.vehicleId && v.status === "AVAILABLE");
+                setSwapVehicles(available);
+              } catch { setSwapVehicles([]); }
             finally { setSwapLoading(false); }
           }}
           sx={{ textTransform: "none" }}>
