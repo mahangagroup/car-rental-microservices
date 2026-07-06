@@ -311,11 +311,11 @@ const AdminBookingDetail: React.FC = () => {
           sx={{ textTransform: "none", fontSize: "0.8rem" }}>
           🔄 Swap vehicle
         </Button>
-          <Button variant="outlined" size="small" color="info"
-            onClick={() => setReceiptOpen(true)}
-            sx={{ textTransform: "none", fontSize: "0.8rem" }}>
-            🧾 Send Receipt
-          </Button>
+        <Button variant="outlined" size="small" color="info"
+          onClick={() => setReceiptOpen(true)}
+          sx={{ textTransform: "none", fontSize: "0.8rem" }}>
+          🧾 Send Receipt
+        </Button>
         </Stack>
       </Stack>
 
