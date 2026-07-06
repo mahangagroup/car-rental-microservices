@@ -22,16 +22,19 @@ public class StripeWebhookController {
     private final AdditionalChargeRepository chargeRepo;
     private final BookingRepository bookingRepo;
     private final BookingEmailService emailService;
+    private final com.mcr.rental.booking.service.NotificationService notificationService;
 
     @Value("${stripe.webhook.secret:}")
     private String webhookSecret;
 
     public StripeWebhookController(AdditionalChargeRepository chargeRepo,
                                     BookingRepository bookingRepo,
-                                    BookingEmailService emailService) {
-        this.chargeRepo  = chargeRepo;
-        this.bookingRepo = bookingRepo;
-        this.emailService = emailService;
+                                    BookingEmailService emailService,
+                                    com.mcr.rental.booking.service.NotificationService notificationService) {
+        this.chargeRepo          = chargeRepo;
+        this.bookingRepo         = bookingRepo;
+        this.emailService        = emailService;
+        this.notificationService = notificationService;
     }
 
     @PostMapping("/webhook")
@@ -118,6 +121,20 @@ public class StripeWebhookController {
                         "<p>Payment method: Card (Stripe)</p>" +
                         "</div>");
                     System.out.println("[StripeWebhook] PaymentIntent succeeded: " + intent.getId() + " booking=" + bookingId);
+
+                    // In-app notifications for payment
+                    if (bookingId != null) {
+                        bookingRepo.findById(bookingId).ifPresent(bk -> {
+                            notificationService.notifyCustomer(bk.getUserId(),
+                                "Payment received — $" + String.format("%.2f", amount),
+                                "Your payment has been processed successfully.",
+                                "PAYMENT", bookingId);
+                        });
+                        notificationService.notifyAdmin(
+                            "Payment received — $" + String.format("%.2f", amount),
+                            "Card payment processed for booking #" + bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase(),
+                            "PAYMENT", bookingId);
+                    }
 
                     // Auto-record payment on booking so admin UI shows it as paid
                     if (bookingId != null) {

@@ -33,6 +33,7 @@ public class BookingController {
     private final VehicleClient       vehicleClient;
     private final InsuranceService    insuranceService;
     private final BookingEmailService emailService;
+    private final com.mcr.rental.booking.service.NotificationService notificationService;
     private final UserClient          userClient;
     private final RentalSettingsRepository settingsRepo;
 
@@ -40,12 +41,14 @@ public class BookingController {
                              VehicleClient vehicleClient,
                              InsuranceService insuranceService,
                              BookingEmailService emailService,
+                             com.mcr.rental.booking.service.NotificationService notificationService,
                              UserClient userClient,
                              RentalSettingsRepository settingsRepo) {
         this.repo             = repo;
         this.vehicleClient    = vehicleClient;
         this.insuranceService = insuranceService;
-        this.emailService     = emailService;
+        this.emailService          = emailService;
+        this.notificationService   = notificationService;
         this.userClient       = userClient;
         this.settingsRepo    = settingsRepo;
     }
@@ -334,6 +337,15 @@ public class BookingController {
             String userName    = userClient.getUserName(userId);
             String userPhone   = userClient.getUserPhone(userId);
             String vehicleName = vehicle.getMake() + " " + vehicle.getModel();
+            // In-app notifications
+            notificationService.notifyCustomer(userId,
+                "Booking request received",
+                "Your booking for " + vehicleName + " is pending approval.",
+                "BOOKING", b.getId());
+            notificationService.notifyAdmin(
+                "New booking — " + vehicleName,
+                (userName != null ? userName : "Customer") + " requested a booking.",
+                "BOOKING", b.getId());
             emailService.sendBookingRequested(userEmail, b.getId(), vehicleName,
                 startDate, endDate, grandTotal, deposit);
 
@@ -387,6 +399,14 @@ public class BookingController {
             // getYear() returns primitive int — no null check needed
             int        vehicleYear = vehicle != null ? vehicle.getYear() : 0;
 
+            notificationService.notifyCustomer(b.getUserId(),
+                "Booking confirmed!",
+                "Your booking for " + vehicleName + " is confirmed.",
+                "BOOKING", b.getId());
+            notificationService.notifyAdmin(
+                "Booking confirmed — " + vehicleName,
+                (userName != null ? userName : "Customer") + "'s booking confirmed.",
+                "BOOKING", b.getId());
             emailService.sendBookingConfirmed(
                 userEmail, b.getId(), vehicleName,
                 b.getStartDate(), b.getEndDate(), b.getGrandTotal(), b.getDepositAmount(),
@@ -714,6 +734,16 @@ public class BookingController {
         b.setTaxAmount(b.getTaxAmount() + taxAmount);
         b.setGrandTotal(b.getGrandTotal() + totalCost);
         repo.save(b);
+
+        // In-app notifications for extension
+        notificationService.notifyCustomer(userId,
+            "Trip extended",
+            "Your trip has been extended by " + additionalDays + " day" + (additionalDays > 1 ? "s" : "") + ".",
+            "EXTENSION", b.getId());
+        notificationService.notifyAdmin(
+            "Trip extended by customer",
+            "Customer extended booking by " + additionalDays + " day" + (additionalDays > 1 ? "s" : "") + ".",
+            "EXTENSION", b.getId());
 
         // Send notifications
         try {

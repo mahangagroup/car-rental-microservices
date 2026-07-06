@@ -26,15 +26,18 @@ public class TripEndingNotificationScheduler {
     private final BookingEmailService emailService;
     private final UserClient          userClient;
     private final VehicleClient       vehicleClient;
+    private final com.mcr.rental.booking.service.NotificationService notificationService;
 
     public TripEndingNotificationScheduler(BookingRepository repo,
                                             BookingEmailService emailService,
                                             UserClient userClient,
-                                            VehicleClient vehicleClient) {
-        this.repo         = repo;
-        this.emailService = emailService;
-        this.userClient   = userClient;
-        this.vehicleClient = vehicleClient;
+                                            VehicleClient vehicleClient,
+                                            com.mcr.rental.booking.service.NotificationService notificationService) {
+        this.repo                = repo;
+        this.emailService        = emailService;
+        this.userClient          = userClient;
+        this.vehicleClient       = vehicleClient;
+        this.notificationService = notificationService;
     }
 
     // Runs every 30 minutes
@@ -166,6 +169,10 @@ public class TripEndingNotificationScheduler {
                 "⏰ Friendly Reminder: Your rental ends in 1 hour | MCR #"
                     + b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase(),
                 buildUrgentHtml(b, vehicleName, dropoffTime, "1 hour", "#c62828"));
+            notificationService.notifyCustomer(b.getUserId(),
+                "Trip ends in 1 hour",
+                "Please return " + vehicleName + " by " + dropoffTime,
+                "TRIP", b.getId());
             b.setTripEnding1HrSent(true);
             b.setTripEndingNotificationSent(true);
             repo.save(b);
@@ -189,6 +196,10 @@ public class TripEndingNotificationScheduler {
                 && !Boolean.TRUE.equals(b.getTripEnding1HrSent())) {
             emailService.sendTripEndingSoon(userEmail, b.getId(), vehicleName,
                 endDate, returnAddr, dropoffTime);
+            notificationService.notifyCustomer(b.getUserId(),
+                "Trip ending tomorrow",
+                vehicleName + " is due back tomorrow at " + dropoffTime,
+                "TRIP", b.getId());
             b.setTripEndingNotificationSent(true);
             repo.save(b);
             System.out.println("[TripEndingScheduler] Sent 24hr reminder for " + b.getId());
