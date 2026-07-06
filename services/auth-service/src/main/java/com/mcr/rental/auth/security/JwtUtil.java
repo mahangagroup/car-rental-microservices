@@ -65,6 +65,17 @@ public class JwtUtil {
                 .parseClaimsJws(token);
     }
     
+    public String generateServiceToken(String subject, Map<String, Object> claims) {
+        long oneYear = 365L * 24 * 60 * 60 * 1000;
+        return Jwts.builder()
+                .setSubject(subject)
+                .addClaims(claims)
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + oneYear))
+                .signWith(secretKey, SignatureAlgorithm.HS256)
+                .compact();
+    }
+
     public Claims getClaims(String token) {
         return parseToken(token).getBody();
     }

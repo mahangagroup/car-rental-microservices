@@ -233,6 +233,21 @@ public class AuthController {
 
 
 
+    // ── POST /api/auth/admin/service-token ──────────────────────────────────
+    @PostMapping("/admin/service-token")
+    public ResponseEntity<?> generateServiceToken(@RequestBody Map<String, String> body) {
+        String secret = body.get("secret");
+        if (!System.getenv().getOrDefault("VERA_SERVICE_SECRET", "change-me").equals(secret)) {
+            return ResponseEntity.status(401).body(Map.of("error", "unauthorized"));
+        }
+        var claims = Map.<String, Object>of(
+            "roles", List.of("ADMIN", "SERVICE"),
+            "service", "vera"
+        );
+        String token = jwtUtil.generateServiceToken("vera-service", claims);
+        return ResponseEntity.ok(Map.of("token", token));
+    }
+
     // ── POST /api/auth/admin/verify-email ─────────────────────────────────
     @PostMapping("/admin/verify-email")
     public ResponseEntity<?> adminVerifyEmail(@RequestBody java.util.Map<String,String> body) {
