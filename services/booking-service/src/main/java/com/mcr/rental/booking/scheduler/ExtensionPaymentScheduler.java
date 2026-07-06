@@ -154,122 +154,56 @@ public class ExtensionPaymentScheduler {
                                    com.mcr.rental.booking.client.VehicleDto vehicle) {
         String shortId = b.getId().substring(Math.max(0, b.getId().length() - 8)).toUpperCase();
 
-        // Check deposit — for customers with no deposit just escalate
-        double deposit = b.getDepositAmount();
-        if (deposit <= 0) {
-            // No deposit — mark balance due and alert admin urgently
-            b.setExtensionPaymentStatus("BALANCE_DUE");
-            repo.save(b);
-            emailService.sendRawEmail("support@drivemcr.com",
-                "🚨 URGENT: Extension Payment 24hrs Overdue — #" + shortId,
-                "<div style='font-family:Arial;padding:20px;'>" +
-                "<h2 style='color:#c62828;'>🚨 URGENT — No Deposit, Payment Overdue 24hrs</h2>" +
-                "<p>Booking <strong>#" + shortId + "</strong> (" + vehicleName + ") has an unpaid extension of " +
-                "<strong>$" + String.format("%.2f", total) + "</strong> that is 24+ hours overdue.</p>" +
-                "<p><strong>No security deposit on file.</strong> Contact customer immediately.</p>" +
-                "<p>Customer: " + (userName != null ? userName : "Unknown") + " | " + userEmail + "</p>" +
-                "<p>Phone: " + (userClient.getUserPhone(b.getUserId()) != null ? userClient.getUserPhone(b.getUserId()) : "N/A") + "</p>" +
-                "<div style='background:#ffebee;padding:12px;border-radius:6px;margin:12px 0;border:1px solid #ffcdd2;'>" +
-                "<p style='margin:0;color:#c62828;'><strong>Recommended actions:</strong><br>" +
-                "1. Call/text customer immediately<br>" +
-                "2. Request payment via CashApp/card<br>" +
-                "3. If no response, prepare to retrieve vehicle</p>" +
-                "</div>" +
-                "<a href='https://drivemcr.com/admin/bookings/" + b.getId() + "' style='background:#c62828;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Booking →</a>" +
-                "</div>");
-            // Also send final warning to customer
-            if (userEmail != null && !userEmail.isBlank()) {
-                emailService.sendRawEmail(userEmail,
-                    "🚨 Urgent: Extension Payment Required — MCR #" + shortId,
-                    "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
-                    "<div style='background:#c62828;padding:24px;text-align:center;'>" +
-                    "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
-                    "<div style='padding:32px;background:#f9f9f9;'>" +
-                    "<h2 style='color:#c62828;margin-top:0;'>🚨 Urgent Payment Required</h2>" +
-                    "<p>Hi " + (userName != null ? userName.split(" ")[0] : "there") + ",</p>" +
-                    "<p>Your extension payment of <strong>$" + String.format("%.2f", total) + "</strong> " +
-                    "for booking <strong>#" + shortId + "</strong> is now <strong>24 hours overdue</strong>.</p>" +
-                    "<p>Please pay immediately to avoid your booking being cancelled and the vehicle being recalled.</p>" +
-                    "<div style='text-align:center;margin:24px 0;'>" +
-                    "<a href='" + "https://drivemcr.com/pay-extension/" + b.getId() + "' " +
-                    "style='background:#c62828;color:white;padding:16px 32px;text-decoration:none;" +
-                    "border-radius:8px;font-weight:700;font-size:18px;display:inline-block;'>Pay $" +
-                    String.format("%.2f", total) + " Now →</a></div>" +
-                    "<p style='color:#666;font-size:14px;'>Contact us immediately: " +
-                    "<a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
-                    "</div></div>");
-            }
-            return;
-        }
-        if (deposit >= total && total > 0) {
-            // Enough deposit — auto-confirm extension
-            try {
-                java.time.Instant newEnd = java.time.Instant.parse(b.getPendingExtensionEndDate());
-                java.time.Instant currentEnd = b.getEndDate();
-                int addDays = (int) java.time.Duration.between(currentEnd, newEnd).toDays();
-
-                com.mcr.rental.booking.model.BookingExtension ext =
-                    new com.mcr.rental.booking.model.BookingExtension(
-                        currentEnd, newEnd, addDays,
-                        b.getPendingExtensionCost(), b.getPendingExtensionTax(),
-                        b.getPendingExtensionTotal(), "SCHEDULER", (String) null);
-                ext.setPaymentMethod("DEPOSIT");
-                b.getExtensions().add(ext);
-                b.setEndDate(newEnd);
-                b.setRentalDays(b.getRentalDays() + addDays);
-                b.setTotalPrice(b.getTotalPrice() + b.getPendingExtensionCost());
-                b.setTaxAmount(b.getTaxAmount() + b.getPendingExtensionTax());
-                b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
-                b.setDepositAmount(Math.max(0, deposit - total));
-
-                b.setExtensionPaymentStatus("PAID_DEPOSIT");
-                b.setTripEndingNotificationSent(false);
-                b.setTripEnding4HrSent(false);
-                b.setTripEnding1HrSent(false);
-                b.setExtensionAmountDue(0);
-                b.setPendingExtensionEndDate(null);
-                b.setPendingExtensionCost(0);
-                b.setPendingExtensionTax(0);
-                b.setPendingExtensionTotal(0);
-                repo.save(b);
-
-                // Send updated contract email via sendBookingExtended
-                String userPhone = userClient.getUserPhone(b.getUserId());
-                emailService.sendBookingExtended(
-                    userEmail, b.getId(), vehicleName, b.getEndDate(), total,
-                    userName, userPhone,
-                    vehicle != null ? vehicle.getMake() : "",
-                    vehicle != null ? vehicle.getModel() : "",
-                    vehicle != null ? vehicle.getYear() : 0,
-                    b);
-                System.out.println("[ExtensionScheduler] Auto-applied deposit for " + b.getId());
-
-            } catch (Exception e) {
-                System.err.println("[ExtensionScheduler] Failed to auto-apply deposit: " + e.getMessage());
-            }
-        } else {
-            // Insufficient deposit — mark as BALANCE_DUE and alert admin
-            b.setExtensionPaymentStatus("BALANCE_DUE");
-            repo.save(b);
-
-            // Admin alert
-            emailService.sendRawEmail("support@drivemcr.com",
-                "🚨 Extension Payment Overdue — #" + shortId,
-                String.format("""
-                    <div style="font-family:Arial,sans-serif;padding:20px;">
-                      <h2 style="color:#c62828;">🚨 Extension Payment Overdue</h2>
-                      <p>Booking <strong>#%s</strong> (%s) has an unpaid extension of
-                      <strong>$%.2f</strong> that is 24+ hours overdue.</p>
-                      <p>Deposit on file: <strong>$%.2f</strong> (insufficient to cover extension).</p>
-                      <p>Customer: %s (%s)</p>
-                      <p><strong>Action required:</strong> Contact customer directly or collect on return.</p>
-                    </div>""",
-                    shortId, vehicleName, total, deposit,
-                    userName != null ? userName : "Unknown", userEmail));
-            System.out.println("[ExtensionScheduler] Escalated to admin for " + b.getId());
-        }
-
+        // Mark as BALANCE_DUE — deposit is NEVER used for rental payments, always held for security
+        b.setExtensionPaymentStatus("BALANCE_DUE");
         b.setExtensionReminder2Sent(true);
         repo.save(b);
+
+        // Urgent admin alert
+        emailService.sendRawEmail("support@drivemcr.com",
+            "🚨 URGENT: Extension Payment 24hrs Overdue — #" + shortId,
+            "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+            "<h2 style='color:#c62828;'>🚨 URGENT — Extension Payment 24hrs Overdue</h2>" +
+            "<p>Booking <strong>#" + shortId + "</strong> (" + vehicleName + ") has an unpaid extension of " +
+            "<strong>$" + String.format("%.2f", total) + "</strong> that is 24+ hours overdue.</p>" +
+            "<p>Customer: <strong>" + (userName != null ? userName : "Unknown") + "</strong> | " + userEmail + "</p>" +
+            "<p>Phone: <strong>" + (userClient.getUserPhone(b.getUserId()) != null ? userClient.getUserPhone(b.getUserId()) : "N/A") + "</strong></p>" +
+            "<div style='background:#ffebee;padding:12px;border-radius:6px;margin:12px 0;border:1px solid #ffcdd2;'>" +
+            "<p style='margin:0;color:#c62828;'><strong>Recommended actions:</strong><br>" +
+            "1. Call/text customer immediately<br>" +
+            "2. Request payment via CashApp/card<br>" +
+            "3. If no response, prepare to retrieve vehicle<br>" +
+            "<em>Note: Security deposit is held and will only be released upon vehicle return.</em></p>" +
+            "</div>" +
+            "<a href='https://drivemcr.com/admin/bookings/" + b.getId() + "' " +
+            "style='background:#c62828;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Booking →</a>" +
+            "</div>");
+
+        // Urgent customer email
+        if (userEmail != null && !userEmail.isBlank()) {
+            String displayName = userName != null ? userName.split(" ")[0] : "there";
+            emailService.sendRawEmail(userEmail,
+                "🚨 Urgent: Extension Payment Required — MCR #" + shortId,
+                "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                "<div style='background:#c62828;padding:24px;text-align:center;'>" +
+                "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                "<div style='padding:32px;background:#f9f9f9;'>" +
+                "<h2 style='color:#c62828;margin-top:0;'>🚨 Urgent Payment Required</h2>" +
+                "<p>Hi " + displayName + ",</p>" +
+                "<p>Your extension payment of <strong>$" + String.format("%.2f", total) + "</strong> " +
+                "for booking <strong>#" + shortId + "</strong> is now <strong>24 hours overdue</strong>.</p>" +
+                "<p>Please pay immediately to avoid your booking being cancelled and the vehicle being recalled.</p>" +
+                "<div style='text-align:center;margin:24px 0;'>" +
+                "<a href='https://drivemcr.com/pay-extension/" + b.getId() + "' " +
+                "style='background:#c62828;color:white;padding:16px 32px;text-decoration:none;" +
+                "border-radius:8px;font-weight:700;font-size:18px;display:inline-block;'>" +
+                "Pay $" + String.format("%.2f", total) + " Now →</a></div>" +
+                "<p style='color:#666;font-size:14px;'>Contact us: " +
+                "<a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
+                "</div></div>");
+        }
+
+        System.out.println("[ExtensionScheduler] Escalated to admin for " + b.getId());
     }
+
 }
