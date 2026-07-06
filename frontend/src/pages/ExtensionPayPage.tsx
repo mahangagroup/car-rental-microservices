@@ -51,7 +51,8 @@ const CardForm: React.FC<{ clientSecret: string; bookingId: string; onSuccess: (
 const ExtensionPayPage: React.FC = () => {
   const { bookingId } = useParams<{ bookingId: string }>();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth() as any;
+  const { isAuthenticated, roles, accessToken } = useAuth() as any;
+  const isAdmin = roles?.includes("ADMIN") || roles?.includes("DELEGATE_FINANCIAL");
   const [booking,      setBooking]      = useState<any>(null);
   const [loading,      setLoading]      = useState(true);
   const [method,       setMethod]       = useState<"CARD"|"CASH"|"DEPOSIT"|null>(null);
@@ -60,9 +61,17 @@ const ExtensionPayPage: React.FC = () => {
   const [cashPending,  setCashPending]  = useState(false);
   const [error,        setError]        = useState<string|null>(null);
   const [processing,   setProcessing]   = useState(false);
+  const [authChecked,  setAuthChecked]  = useState(false);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    // Wait a tick for auth state to hydrate from localStorage
+    const timer = setTimeout(() => setAuthChecked(true), 100);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!authChecked) return;
+    if (!accessToken) {
       navigate(`/login?redirect=/pay-extension/${bookingId}`);
       return;
     }
@@ -70,7 +79,7 @@ const ExtensionPayPage: React.FC = () => {
       .then(r => setBooking(r.data))
       .catch(() => setError("Booking not found."))
       .finally(() => setLoading(false));
-  }, [bookingId]);
+  }, [authChecked, bookingId]);
 
   const handleSelectCard = async () => {
     setMethod("CARD"); setError(null);
