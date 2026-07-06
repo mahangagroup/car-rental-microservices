@@ -302,9 +302,10 @@ const AdminBookingDetail: React.FC = () => {
               } catch { setSwapVehicles([]); }
             finally { setSwapLoading(false); }
           }}
-          sx={{ textTransform: "none" }}>
-          🔄 Swap Vehicle
+          sx={{ textTransform: "none", fontSize: "0.8rem" }}>
+          🔄 Swap vehicle
         </Button>
+        </Stack>
       </Stack>
 
       {error   && <Alert severity="error"   sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
