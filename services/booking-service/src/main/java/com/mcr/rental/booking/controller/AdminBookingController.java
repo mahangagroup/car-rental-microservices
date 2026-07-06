@@ -430,7 +430,7 @@ public class AdminBookingController {
             b.setGrandTotal(b.getTotalPrice() + tax);
 
             if (b.getDepositAmount() == 0)
-                b.setDepositAmount(b.getGrandTotal() * 0.20);
+                b.setDepositAmount(Math.max(100.0, b.getGrandTotal() * 0.20));
 
             b.setInsuranceCheckInStatus("INSURANCE_PENDING");
 

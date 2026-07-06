@@ -95,6 +95,14 @@ const PaymentPage: React.FC = () => {
         </Alert>
       )}
 
+      {/* Deposit required notice */}
+      {!depositDone && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          <strong>Security deposit required</strong> — A refundable deposit of ${booking.depositAmount?.toFixed(2)} must be paid
+          before your booking is confirmed. The deposit is held and returned after the vehicle is returned in good condition.
+        </Alert>
+      )}
+
       {/* Deposit Section */}
       <Paper variant="outlined" sx={{ p: 2.5, mb: 2, borderRadius: 2,
         borderColor: depositDone ? "success.main" : "divider" }}>
