@@ -169,6 +169,20 @@ const ExtensionPayPage: React.FC = () => {
   const deposit  = booking.depositAmount         || 0;
   const canUseDeposit = deposit >= total;
 
+  const handleAdminRecord = async (type: "CARD" | "CASH") => {
+    setProcessing(true); setError(null);
+    try {
+      await api.put(`/api/bookings/${bookingId}`, {
+        extensionPaymentStatus: "PAID",
+        rentalCardPaid: type === "CARD" ? (booking.rentalCardPaid || 0) + total : booking.rentalCardPaid,
+        rentalCashPaid: type === "CASH" ? (booking.rentalCashPaid || 0) + total : booking.rentalCashPaid,
+      });
+      setSuccess(true);
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Failed to record payment.");
+    } finally { setProcessing(false); }
+  };
+
   return (
     <Box maxWidth={540} mx="auto" px={2} py={4}>
       <Typography variant="h5" fontWeight={800} mb={0.5}>Trip Extension Payment</Typography>
