@@ -48,6 +48,13 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: notifications
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/bookings/notifications/**
+          filters:
+            - PreserveHostHeader
+
         - id: payments
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:

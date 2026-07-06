@@ -33,19 +33,22 @@ public class TripAuditController {
     private final S3UploadService       s3;
     private final com.mcr.rental.booking.client.UserClient userClient;
     private final com.mcr.rental.booking.service.BookingEmailService emailService;
+    private final com.mcr.rental.booking.repo.NotificationRepository notifRepo;
 
     public TripAuditController(TripAuditRepository auditRepo,
                                 BookingRepository bookingRepo,
                                 TripMessageRepository messageRepo,
                                 S3UploadService s3,
                                 com.mcr.rental.booking.client.UserClient userClient,
-                                com.mcr.rental.booking.service.BookingEmailService emailService) {
+                                com.mcr.rental.booking.service.BookingEmailService emailService,
+                                com.mcr.rental.booking.repo.NotificationRepository notifRepo) {
         this.auditRepo    = auditRepo;
         this.bookingRepo  = bookingRepo;
         this.messageRepo  = messageRepo;
         this.s3           = s3;
         this.userClient   = userClient;
         this.emailService = emailService;
+        this.notifRepo    = notifRepo;
     }
 
     @PostConstruct
@@ -410,6 +413,28 @@ public class TripAuditController {
         msg.setSenderRole(senderRole);
         msg.setContent(content);
         messageRepo.save(msg);
+
+        // Create in-app notification for the recipient
+        try {
+            com.mcr.rental.booking.model.Notification notif = new com.mcr.rental.booking.model.Notification();
+            Optional<com.mcr.rental.booking.model.Booking> bOpt2 = bookingRepo.findById(bookingId);
+            if (bOpt2.isPresent()) {
+                String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                if ("ADMIN".equals(senderRole)) {
+                    notif.setUserId(bOpt2.get().getUserId());
+                    notif.setTitle("New message — Booking #" + shortId);
+                } else {
+                    notif.setUserId("ADMIN");
+                    notif.setTitle("Customer message — Booking #" + shortId);
+                }
+                notif.setBody(content.length() > 60 ? content.substring(0, 60) + "..." : content);
+                notif.setType("MESSAGE");
+                notif.setBookingId(bookingId);
+                notifRepo.save(notif);
+            }
+        } catch (Exception e) {
+            System.err.println("[TripAudit] Failed to create notification: " + e.getMessage());
+        }
 
         // Send email notification to the other party
         try {

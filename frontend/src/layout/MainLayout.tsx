@@ -1,8 +1,11 @@
 import React from "react";
-import { AppBar, Toolbar, Typography, Button, Container, Box } from "@mui/material";
+import { AppBar, Toolbar, Typography, Button, Container, Box,
+  IconButton, Badge, Popover, List, ListItem, ListItemText,
+  ListItemButton, Divider, CircularProgress } from "@mui/material";
+import NotificationsIcon from "@mui/icons-material/Notifications";
 import { useAuth } from "../auth/AuthContext";
-import { Link as RouterLink } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
 import api from "../api/client";
 import Footer from "../components/Footer";
 
@@ -17,6 +20,10 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
   const { roles } = useAuth();
   const isAdmin = roles?.includes("ADMIN");
   const [hostStatus, setHostStatus] = useState<string|null>(null);
+  const [notifAnchor, setNotifAnchor]   = useState<null | HTMLElement>(null);
+  const [notifications, setNotifications] = useState<any[]>([]);
+  const [notifLoading, setNotifLoading]   = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (!isAuthenticated) { setHostStatus(null); return; }
@@ -24,6 +31,24 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
       .then(r => setHostStatus(r.data?.status || null))
       .catch(() => setHostStatus(null));
   }, [isAuthenticated]);
+
+  const fetchNotifications = useCallback(async () => {
+    if (!isAuthenticated) return;
+    setNotifLoading(true);
+    try {
+      const r = await api.get("/api/bookings/notifications");
+      setNotifications(Array.isArray(r.data) ? r.data : []);
+    } catch { setNotifications([]); }
+    finally { setNotifLoading(false); }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    fetchNotifications();
+    const interval = setInterval(fetchNotifications, 60000);
+    return () => clearInterval(interval);
+  }, [fetchNotifications]);
+
+  const unreadCount = notifications.filter((n: any) => !n.read).length;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", minHeight: "100vh" }}>
@@ -55,6 +80,75 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
               <Button color="inherit" component={RouterLink} to="/register">
                 Register
               </Button>
+            </>
+          )}
+          {isAuthenticated && (
+            <>
+              <IconButton color="inherit" onClick={e => { setNotifAnchor(e.currentTarget); fetchNotifications(); }}
+                aria-label="Notifications">
+                <Badge badgeContent={unreadCount} color="error" max={9}>
+                  <NotificationsIcon />
+                </Badge>
+              </IconButton>
+              <Popover open={Boolean(notifAnchor)} anchorEl={notifAnchor}
+                onClose={() => setNotifAnchor(null)}
+                anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+                transformOrigin={{ vertical: "top", horizontal: "right" }}>
+                <Box sx={{ width: 320, maxHeight: 400, overflow: "auto" }}>
+                  <Box sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider",
+                    display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <Typography variant="subtitle2" fontWeight={700}>Notifications</Typography>
+                    {unreadCount > 0 && (
+                      <Button size="small" sx={{ textTransform: "none", fontSize: "0.75rem" }}
+                        onClick={async () => {
+                          await api.post("/api/bookings/notifications/read-all").catch(() => {});
+                          fetchNotifications();
+                        }}>
+                        Mark all read
+                      </Button>
+                    )}
+                  </Box>
+                  {notifLoading ? (
+                    <Box display="flex" justifyContent="center" p={3}>
+                      <CircularProgress size={24} />
+                    </Box>
+                  ) : notifications.length === 0 ? (
+                    <Box p={3} textAlign="center">
+                      <Typography variant="body2" color="text.secondary">No notifications</Typography>
+                    </Box>
+                  ) : (
+                    <List dense disablePadding>
+                      {notifications.map((n: any, i: number) => (
+                        <React.Fragment key={n.id || i}>
+                          <ListItemButton
+                            sx={{ backgroundColor: n.read ? "transparent" : "action.hover" }}
+                            onClick={async () => {
+                              if (!n.read) {
+                                await api.patch(`/api/bookings/notifications/${n.id}/read`).catch(() => {});
+                                fetchNotifications();
+                              }
+                              setNotifAnchor(null);
+                              if (n.bookingId) {
+                                navigate(isAdmin
+                                  ? `/admin/bookings/${n.bookingId}`
+                                  : `/bookings/${n.bookingId}/audit`);
+                              }
+                            }}>
+                            <ListItemText
+                              primary={<Typography variant="body2" fontWeight={n.read ? 400 : 700}>{n.title}</Typography>}
+                              secondary={<Typography variant="caption" color="text.secondary">
+                                {n.body} · {n.createdAt ? new Date(n.createdAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : ""}
+                              </Typography>}
+                            />
+                            {!n.read && <Box sx={{ width: 8, height: 8, borderRadius: "50%", backgroundColor: "primary.main", flexShrink: 0, ml: 1 }} />}
+                          </ListItemButton>
+                          {i < notifications.length - 1 && <Divider />}
+                        </React.Fragment>
+                      ))}
+                    </List>
+                  )}
+                </Box>
+              </Popover>
             </>
           )}
           {isAuthenticated && (
