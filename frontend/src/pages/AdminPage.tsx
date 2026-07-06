@@ -80,21 +80,34 @@ const AdminPage: React.FC = () => {
 
       <Box sx={{ borderBottom: 1, borderColor: "divider", overflowX: "auto" }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable"
-          scrollButtons="auto" allowScrollButtonsMobile>
-          <Tab icon={<BookOnlineIcon />}       iconPosition="start" label="Bookings"          sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<AssignmentIcon />}       iconPosition="start" label="Audits"       sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<CalendarMonthIcon />}    iconPosition="start" label="Calendar"          sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<PeopleIcon />}           iconPosition="start" label="Users"             sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<DirectionsCarIcon />}    iconPosition="start" label="Vehicles"          sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<AddCircleOutlineIcon />} iconPosition="start" label="Add Vehicle"       sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<LocationOnIcon />}       iconPosition="start" label="Locations"  sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<GroupIcon />}            iconPosition="start" label="Delegates"         sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<LocalOfferIcon />}       iconPosition="start" label="Promo Codes"       sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<TuneIcon />}             iconPosition="start" label="Settings"  sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<PaymentsIcon />}         iconPosition="start" label="Payments"          sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<BarChartIcon />}         iconPosition="start" label="Financials"        sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem" }} />
-          <Tab icon={<FlagIcon />}             iconPosition="start" label="Flagged"
-            sx={{ textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem", "& .MuiTab-iconWrapper": { color: "error.main" } }} />
+          scrollButtons="auto" allowScrollButtonsMobile
+          sx={{ "& .MuiTab-root": { minWidth: { xs: 48, sm: 80 } } }}>
+          {[
+            { icon: <BookOnlineIcon />,       label: "Bookings" },
+            { icon: <AssignmentIcon />,       label: "Audits" },
+            { icon: <CalendarMonthIcon />,    label: "Calendar" },
+            { icon: <PeopleIcon />,           label: "Users" },
+            { icon: <DirectionsCarIcon />,    label: "Vehicles" },
+            { icon: <AddCircleOutlineIcon />, label: "Add Vehicle" },
+            { icon: <LocationOnIcon />,       label: "Locations" },
+            { icon: <GroupIcon />,            label: "Delegates" },
+            { icon: <LocalOfferIcon />,       label: "Promo Codes" },
+            { icon: <TuneIcon />,             label: "Settings" },
+            { icon: <PaymentsIcon />,         label: "Payments" },
+            { icon: <BarChartIcon />,         label: "Financials" },
+            { icon: <FlagIcon />,             label: "Flagged", color: "error.main" },
+          ].map(({ icon, label, color }) => (
+            <Tab key={label} icon={icon}
+              iconPosition="start"
+              label={<Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>{label}</Box>}
+              aria-label={label}
+              sx={{
+                textTransform: "none", minHeight: 40, py: 0.5, fontSize: "0.78rem",
+                px: { xs: 1, sm: 1.5 },
+                ...(color ? { "& .MuiTab-iconWrapper": { color } } : {})
+              }}
+            />
+          ))}
         </Tabs>
       </Box>
 
