@@ -4,7 +4,8 @@ import {
   Box, Stack, Typography, Button, Divider, Alert, Chip,
   Dialog, DialogTitle, DialogContent, DialogActions,
   TextField, CircularProgress, Paper, Grid, Tab, Tabs,
-  IconButton, Card, CardContent, CardMedia
+  IconButton, Card, CardContent, CardMedia,
+  FormControlLabel, Checkbox
 } from "@mui/material";
 import ArrowBackIcon      from "@mui/icons-material/ArrowBack";
 import ChatIcon           from "@mui/icons-material/Chat";
