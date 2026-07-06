@@ -146,7 +146,12 @@ const ExtensionPayPage: React.FC = () => {
     </Box>
   );
 
-  if (!booking || !["PENDING_PAYMENT", "BALANCE_DUE"].includes(booking.extensionPaymentStatus)) return (
+  const hasOutstanding = booking && (
+    ["PENDING_PAYMENT", "BALANCE_DUE"].includes(booking.extensionPaymentStatus) ||
+    (booking.extensionAmountDue > 0 && booking.extensionPaymentStatus !== "PAID")
+  );
+
+  if (!booking || !hasOutstanding) return (
     <Box maxWidth={500} mx="auto" px={2} py={8} textAlign="center">
       <Alert severity="info">No pending extension found for this booking.</Alert>
       <Button sx={{ mt: 2, textTransform: "none" }} onClick={() => navigate("/login")}>
