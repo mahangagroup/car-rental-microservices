@@ -51,6 +51,7 @@ const AdminBookingDetail: React.FC = () => {
   const [receiptMethod,    setReceiptMethod]    = useState("CashApp");
   const [receiptNote,      setReceiptNote]      = useState("");
   const [receiptSending,   setReceiptSending]   = useState(false);
+  const [receiptReview,    setReceiptReview]    = useState(true);
   const [swapVehicles,     setSwapVehicles]     = useState<any[]>([]);
   const [swapLoading,      setSwapLoading]      = useState(false);
   const [swapReason,       setSwapReason]       = useState("");
@@ -339,6 +340,10 @@ const AdminBookingDetail: React.FC = () => {
             <TextField label="Note (optional)" multiline rows={2} fullWidth size="small"
               value={receiptNote} onChange={e => setReceiptNote(e.target.value)}
               placeholder="e.g. Security deposit refund, partial refund for early return..." />
+            <FormControlLabel
+              control={<Checkbox checked={receiptReview} onChange={e => setReceiptReview(e.target.checked)} color="primary" size="small" />}
+              label={<Typography variant="body2">Also send review request email</Typography>}
+            />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -353,6 +358,11 @@ const AdminBookingDetail: React.FC = () => {
                   method: receiptMethod,
                   note: receiptNote
                 });
+                if (receiptReview) {
+                  try {
+                    await api.post(`/api/admin/bookings/${booking.id}/send-review-request`);
+                  } catch { /* non-blocking */ }
+                }
                 setReceiptOpen(false);
                 setReceiptAmount(""); setReceiptMethod("CashApp"); setReceiptNote("");
                 setSuccess(`Receipt sent to customer for $${receiptAmount} via ${receiptMethod}`);
