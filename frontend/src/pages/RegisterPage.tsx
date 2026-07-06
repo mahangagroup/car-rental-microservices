@@ -322,14 +322,11 @@ const RegisterPage: React.FC = () => {
             />
           </Box>
 
-          {/* SMS Consent */}
+          {/* SMS Consent — Twilio compliant */}
           <Box sx={{ p: 2, backgroundColor: "#f0f7ff", borderRadius: 2,
             border: "1px solid", borderColor: "#bbdefb" }}>
-            <Typography variant="body2" color="text.secondary" mb={1.5}>
-              📱 <strong>SMS Communications</strong> — By providing your phone number,
-              you may receive text messages from MCR Car Rental including booking confirmations,
-              trip reminders, and important account notifications. Message and data rates may apply.
-              Reply STOP at any time to opt out.
+            <Typography variant="body2" fontWeight={700} mb={1}>
+              📱 MCR Car Rental — SMS Notifications (Optional)
             </Typography>
             <FormControlLabel
               control={
@@ -341,12 +338,28 @@ const RegisterPage: React.FC = () => {
               }
               label={
                 <Typography variant="body2">
-                  I consent to receive SMS/text messages from MCR Car Rental at the phone number
-                  provided. I understand this is optional and I can opt out at any time by
-                  replying STOP.
+                  I agree to receive SMS text messages from MCR Car Rental for booking
+                  confirmations, trip reminders, and account notifications.
                 </Typography>
               }
             />
+            <Box sx={{ mt: 1.5, pl: 4 }}>
+              <Typography variant="caption" color="text.secondary" display="block">
+                Message frequency varies. Msg &amp; Data rates may apply.
+              </Typography>
+              <Typography variant="caption" color="text.secondary" display="block">
+                Reply <strong>STOP</strong> to cancel. Reply <strong>HELP</strong> for help.
+              </Typography>
+              <Typography variant="caption" color="text.secondary" display="block">
+                For support: <a href="mailto:support@drivemcr.com" style={{ color: "#1976d2" }}>support@drivemcr.com</a>
+              </Typography>
+              <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+                By opting in, you agree to our{" "}
+                <RouterLink to="/privacy-policy" target="_blank" style={{ color: "#1976d2" }}>Privacy Policy</RouterLink>
+                {" "}and{" "}
+                <RouterLink to="/terms" target="_blank" style={{ color: "#1976d2" }}>Terms &amp; Conditions</RouterLink>.
+              </Typography>
+            </Box>
           </Box>
           </>}
 
