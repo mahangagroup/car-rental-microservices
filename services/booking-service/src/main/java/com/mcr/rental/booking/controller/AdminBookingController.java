@@ -152,6 +152,70 @@ public class AdminBookingController {
      * POST /api/admin/bookings/{id}/send-checkout-receipt
      * Sends a trip summary receipt to the customer after checkout.
      */
+    /**
+     * POST /api/admin/bookings/{id}/send-custom-receipt
+     * Sends a custom receipt for any manual payment or refund.
+     */
+    @PostMapping("/api/admin/bookings/{id}/send-custom-receipt")
+    public ResponseEntity<?> sendCustomReceipt(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userName  = userClient.getUserName(b.getUserId());
+            if (userEmail == null || userEmail.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
+
+            double amount  = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+            String method  = body.getOrDefault("method", "CashApp").toString();
+            String note    = body.getOrDefault("note", "").toString();
+            String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+            String displayName = userName != null ? userName.split(" ")[0] : "there";
+
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null
+                ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                : "your vehicle";
+
+            emailService.sendRawEmail(userEmail,
+                "Payment Receipt — MCR Car Rental #" + shortId,
+                "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                "<div style='background:#1565C0;padding:24px;text-align:center;'>" +
+                "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                "<div style='padding:32px;background:#f9f9f9;'>" +
+                "<h2 style='color:#1565C0;margin-top:0;'>🧾 Payment Receipt</h2>" +
+                "<p>Hi " + displayName + ",</p>" +
+                "<p>This is your receipt for the following transaction:</p>" +
+                "<div style='background:white;border-radius:8px;padding:20px;margin:16px 0;border:1px solid #e0e0e0;'>" +
+                "<table style='width:100%;border-collapse:collapse;'>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + vehicleName + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Amount</td><td style='padding:8px;font-weight:bold;color:#2e7d32;font-size:18px;'>$" + String.format("%.2f", amount) + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Method</td><td style='padding:8px;'>" + method + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Date</td><td style='padding:8px;'>" + java.time.LocalDate.now().toString() + "</td></tr>" +
+                (note.isBlank() ? "" : "<tr><td style='padding:8px;color:#666;'>Note</td><td style='padding:8px;'>" + note + "</td></tr>") +
+                "</table></div>" +
+                "<p>Please keep this email as your receipt. If you have any questions, contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a>.</p>" +
+                "<p>Thank you for choosing MCR Car Rental!</p>" +
+                "</div>" +
+                "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental · <a href='https://drivemcr.com' style='color:#aaa;'>drivemcr.com</a></div>" +
+                "</div>");
+
+            return ResponseEntity.ok(Map.of("status", "sent", "to", userEmail));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/send-checkout-receipt")
     public ResponseEntity<?> sendCheckoutReceipt(
             @PathVariable("id") String bookingId,

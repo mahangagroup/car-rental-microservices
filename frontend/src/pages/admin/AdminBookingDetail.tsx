@@ -46,6 +46,11 @@ const AdminBookingDetail: React.FC = () => {
   const [depositSaving,    setDepositSaving]    = useState(false);
   const [resending,        setResending]        = useState(false);
   const [swapOpen,         setSwapOpen]         = useState(false);
+  const [receiptOpen,      setReceiptOpen]      = useState(false);
+  const [receiptAmount,    setReceiptAmount]    = useState("");
+  const [receiptMethod,    setReceiptMethod]    = useState("CashApp");
+  const [receiptNote,      setReceiptNote]      = useState("");
+  const [receiptSending,   setReceiptSending]   = useState(false);
   const [swapVehicles,     setSwapVehicles]     = useState<any[]>([]);
   const [swapLoading,      setSwapLoading]      = useState(false);
   const [swapReason,       setSwapReason]       = useState("");
@@ -305,8 +310,60 @@ const AdminBookingDetail: React.FC = () => {
           sx={{ textTransform: "none", fontSize: "0.8rem" }}>
           🔄 Swap vehicle
         </Button>
+          <Button variant="outlined" size="small" color="info"
+            onClick={() => setReceiptOpen(true)}
+            sx={{ textTransform: "none", fontSize: "0.8rem" }}>
+            🧾 Send Receipt
+          </Button>
         </Stack>
       </Stack>
+
+      {/* Send Receipt Dialog */}
+      <Dialog open={receiptOpen} onClose={() => setReceiptOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle fontWeight={700}>🧾 Send Custom Receipt</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={1}>
+            <Alert severity="info">
+              Send a receipt email to the customer for any payment or refund not processed through the system.
+            </Alert>
+            <TextField label="Amount ($)" type="number" fullWidth size="small"
+              value={receiptAmount} onChange={e => setReceiptAmount(e.target.value)}
+              placeholder="e.g. 100.00" />
+            <TextField select label="Payment Method" fullWidth size="small"
+              value={receiptMethod} onChange={e => setReceiptMethod(e.target.value)}
+              SelectProps={{ native: true }}>
+              {["CashApp", "Zelle", "Venmo", "Cash", "Card", "Bank Transfer", "Other"].map(m => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </TextField>
+            <TextField label="Note (optional)" multiline rows={2} fullWidth size="small"
+              value={receiptNote} onChange={e => setReceiptNote(e.target.value)}
+              placeholder="e.g. Security deposit refund, partial refund for early return..." />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setReceiptOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+          <Button variant="contained" disabled={receiptSending || !receiptAmount}
+            sx={{ textTransform: "none", fontWeight: 700 }}
+            onClick={async () => {
+              setReceiptSending(true);
+              try {
+                await api.post(`/api/admin/bookings/${booking.id}/send-custom-receipt`, {
+                  amount: parseFloat(receiptAmount),
+                  method: receiptMethod,
+                  note: receiptNote
+                });
+                setReceiptOpen(false);
+                setReceiptAmount(""); setReceiptMethod("CashApp"); setReceiptNote("");
+                setSuccess(`Receipt sent to customer for $${receiptAmount} via ${receiptMethod}`);
+              } catch (e: any) {
+                setError(e?.response?.data?.error || "Failed to send receipt.");
+              } finally { setReceiptSending(false); }
+            }}>
+            {receiptSending ? <CircularProgress size={20} color="inherit" /> : "Send Receipt"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {error   && <Alert severity="error"   sx={{ mb: 2 }} onClose={() => setError(null)}>{error}</Alert>}
       {success && <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess(null)}>{success}</Alert>}
