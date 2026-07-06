@@ -203,8 +203,37 @@ const ExtensionPayPage: React.FC = () => {
         </Stack>
       </Paper>
 
+      {/* Admin record payment panel */}
+      {isAdmin && (
+        <Paper variant="outlined" sx={{ p: 2.5, mb: 3, borderRadius: 2,
+          borderColor: "warning.main", backgroundColor: "#fff8e1" }}>
+          <Typography variant="subtitle2" fontWeight={700} mb={0.5} color="warning.dark">
+            Admin — Record Payment
+          </Typography>
+          <Typography variant="caption" color="text.secondary" display="block" mb={2}>
+            Record payment on behalf of customer for ${total.toFixed(2)}.
+          </Typography>
+          <Stack direction="row" spacing={1.5}>
+            <Button variant="contained" color="success" fullWidth disabled={processing}
+              onClick={() => handleAdminRecord("CARD")}
+              sx={{ textTransform: "none", fontWeight: 700 }}>
+              💳 Record Card
+            </Button>
+            <Button variant="outlined" fullWidth disabled={processing}
+              onClick={() => handleAdminRecord("CASH")}
+              sx={{ textTransform: "none", fontWeight: 700 }}>
+              💵 Record Cash
+            </Button>
+          </Stack>
+          <Button size="small" sx={{ mt: 1.5, textTransform: "none" }}
+            onClick={() => navigate(`/admin/bookings/${bookingId}`)}>
+            ← Back to booking detail
+          </Button>
+        </Paper>
+      )}
+
       {/* Payment Options */}
-      {!method && (
+      {!method && !isAdmin && (
         <Stack spacing={2}>
           <Typography variant="subtitle2" fontWeight={700}>Select Payment Method</Typography>
 
