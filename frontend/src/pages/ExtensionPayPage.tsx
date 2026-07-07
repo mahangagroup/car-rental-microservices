@@ -148,7 +148,8 @@ const ExtensionPayPage: React.FC = () => {
 
   const hasOutstanding = booking && (
     ["PENDING_PAYMENT", "BALANCE_DUE"].includes(booking.extensionPaymentStatus) ||
-    (booking.extensionAmountDue > 0 && booking.extensionPaymentStatus !== "PAID")
+    (booking.extensionAmountDue > 0 && booking.extensionPaymentStatus !== "PAID") ||
+    (booking.pendingExtensionTotal > 0 && booking.extensionPaymentStatus !== "PAID")
   );
 
   if (!booking || !hasOutstanding) return (
