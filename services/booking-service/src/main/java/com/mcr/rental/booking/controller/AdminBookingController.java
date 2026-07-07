@@ -238,10 +238,28 @@ public class AdminBookingController {
                 com.stripe.model.Invoice.create(invoiceParams);
             invoice = invoice.sendInvoice();
 
+            // Send copy to admin
+            String invoiceUrl = invoice.getHostedInvoiceUrl() != null ? invoice.getHostedInvoiceUrl() : "";
+            emailService.sendRawEmail("support@drivemcr.com",
+                "📄 Invoice Sent — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
+                "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
+                "<h2 style='color:#1976d2;'>📄 Stripe Invoice Sent</h2>" +
+                "<table style='width:100%;border-collapse:collapse;'>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Customer</td><td style='padding:8px;'>" + (userName != null ? userName : "N/A") + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Email</td><td style='padding:8px;'>" + userEmail + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Amount</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$" + String.format("%.2f", amount) + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Due In</td><td style='padding:8px;'>" + daysUntilDue + " day(s)</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Description</td><td style='padding:8px;'>" + description + "</td></tr>" +
+                "</table>" +
+                (invoiceUrl.isBlank() ? "" :
+                "<div style='margin-top:16px;'><a href='" + invoiceUrl + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Invoice →</a></div>") +
+                "</div>");
+
             return ResponseEntity.ok(Map.of(
                 "status", "sent",
                 "invoiceId", invoice.getId(),
-                "invoiceUrl", invoice.getHostedInvoiceUrl() != null ? invoice.getHostedInvoiceUrl() : "",
+                "invoiceUrl", invoiceUrl,
                 "to", userEmail,
                 "amount", amount
             ));
