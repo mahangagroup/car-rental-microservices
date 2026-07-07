@@ -323,6 +323,15 @@ const AdminBookingDetail: React.FC = () => {
         sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1 }}>
         🧾 Send Receipt
       </Button>
+      <Button variant="outlined" size="small" color="secondary"
+        onClick={() => {
+          setInvoiceAmount(booking.grandTotal?.toFixed(2) || "");
+          setInvoiceDesc(`MCR Car Rental — Booking #${booking.id?.slice(-8).toUpperCase()}`);
+          setInvoiceOpen(true);
+        }}
+        sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}>
+        📄 Generate Invoice
+      </Button>
 
       {/* Generate Invoice Dialog */}
       <Dialog open={invoiceOpen} onClose={() => setInvoiceOpen(false)} maxWidth="sm" fullWidth>
