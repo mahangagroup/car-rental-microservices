@@ -212,6 +212,29 @@ public class AdminBookingController {
                 bookingRepo.save(b);
             }
 
+            // Check for existing open invoice for this booking
+            com.stripe.param.InvoiceListParams listParams =
+                com.stripe.param.InvoiceListParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setStatus(com.stripe.param.InvoiceListParams.Status.OPEN)
+                    .build();
+            com.stripe.model.InvoiceCollection existingInvoices =
+                com.stripe.model.Invoice.list(listParams);
+
+            for (com.stripe.model.Invoice existing : existingInvoices.getData()) {
+                if (bookingId.equals(existing.getMetadata().get("bookingId"))) {
+                    // Return existing invoice instead of creating duplicate
+                    return ResponseEntity.ok(Map.of(
+                        "status", "existing",
+                        "invoiceId", existing.getId(),
+                        "invoiceUrl", existing.getHostedInvoiceUrl() != null ? existing.getHostedInvoiceUrl() : "",
+                        "to", userEmail,
+                        "amount", amount,
+                        "message", "An open invoice already exists for this booking. Returning existing invoice."
+                    ));
+                }
+            }
+
             // Create invoice item
             com.stripe.param.InvoiceItemCreateParams itemParams =
                 com.stripe.param.InvoiceItemCreateParams.builder()

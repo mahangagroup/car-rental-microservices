@@ -364,7 +364,11 @@ const AdminBookingDetail: React.FC = () => {
                   daysUntilDue: parseInt(invoiceDays) || 1
                 });
                 setInvoiceOpen(false);
-                setSuccess(`Invoice sent to customer for $${invoiceAmount}. Invoice ID: ${r.data.invoiceId}`);
+                if (r.data.status === "existing") {
+                  setSuccess(`An open invoice already exists for this booking. Invoice ID: ${r.data.invoiceId}${r.data.invoiceUrl ? " — " + r.data.invoiceUrl : ""}`);
+                } else {
+                  setSuccess(`Invoice sent to customer for $${invoiceAmount}. Invoice ID: ${r.data.invoiceId}`);
+                }
               } catch (e: any) {
                 setError(e?.response?.data?.error || "Failed to generate invoice.");
               } finally { setInvoiceSending(false); }
