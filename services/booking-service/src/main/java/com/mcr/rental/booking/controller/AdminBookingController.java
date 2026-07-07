@@ -181,6 +181,7 @@ public class AdminBookingController {
 
             String description = body.getOrDefault("description", "").toString();
             double amount      = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+            long daysUntilDue  = Long.parseLong(body.getOrDefault("daysUntilDue", "1").toString());
             String shortId     = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
 
             if (amount <= 0)
@@ -228,7 +229,7 @@ public class AdminBookingController {
                 com.stripe.param.InvoiceCreateParams.builder()
                     .setCustomer(stripeCustomerId)
                     .setCollectionMethod(com.stripe.param.InvoiceCreateParams.CollectionMethod.SEND_INVOICE)
-                    .setDaysUntilDue(3L)
+                    .setDaysUntilDue(Math.max(1L, daysUntilDue))
                     .putMetadata("bookingId", bookingId)
                     .setDescription("MCR Car Rental — Booking #" + shortId)
                     .build();

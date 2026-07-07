@@ -56,6 +56,7 @@ const AdminBookingDetail: React.FC = () => {
   const [invoiceAmount,    setInvoiceAmount]    = useState("");
   const [invoiceDesc,      setInvoiceDesc]      = useState("");
   const [invoiceSending,   setInvoiceSending]   = useState(false);
+  const [invoiceDays,      setInvoiceDays]      = useState("1");
   const [receiptReview,    setReceiptReview]    = useState(true);
   const [swapVehicles,     setSwapVehicles]     = useState<any[]>([]);
   const [swapLoading,      setSwapLoading]      = useState(false);
@@ -340,12 +341,14 @@ const AdminBookingDetail: React.FC = () => {
           <Stack spacing={2} mt={1}>
             <Alert severity="info">
               Creates a Stripe invoice and emails it to the customer with a Pay Now button.
-              Payment due in 3 days.
             </Alert>
             <TextField label="Amount ($)" type="number" fullWidth size="small"
               value={invoiceAmount} onChange={e => setInvoiceAmount(e.target.value)} />
             <TextField label="Description" fullWidth size="small"
               value={invoiceDesc} onChange={e => setInvoiceDesc(e.target.value)} />
+            <TextField label="Days until due" type="number" fullWidth size="small"
+              value={invoiceDays} onChange={e => setInvoiceDays(e.target.value)}
+              helperText="1 = due tomorrow, 0 = due immediately" />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -357,7 +360,8 @@ const AdminBookingDetail: React.FC = () => {
               try {
                 const r = await api.post(`/api/admin/bookings/${booking.id}/generate-invoice`, {
                   amount: parseFloat(invoiceAmount),
-                  description: invoiceDesc
+                  description: invoiceDesc,
+                  daysUntilDue: parseInt(invoiceDays) || 1
                 });
                 setInvoiceOpen(false);
                 setSuccess(`Invoice sent to customer for $${invoiceAmount}. Invoice ID: ${r.data.invoiceId}`);
