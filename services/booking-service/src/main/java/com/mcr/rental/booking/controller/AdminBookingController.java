@@ -235,19 +235,7 @@ public class AdminBookingController {
                 }
             }
 
-            // Create invoice item
-            com.stripe.param.InvoiceItemCreateParams itemParams =
-                com.stripe.param.InvoiceItemCreateParams.builder()
-                    .setCustomer(stripeCustomerId)
-                    .setAmount((long)(amount * 100))
-                    .setCurrency("usd")
-                    .setDescription(description.isBlank()
-                        ? "MCR Car Rental — Booking #" + shortId
-                        : description)
-                    .build();
-            com.stripe.model.InvoiceItem.create(itemParams);
-
-            // Create and send invoice
+            // Create invoice first
             com.stripe.param.InvoiceCreateParams invoiceParams =
                 com.stripe.param.InvoiceCreateParams.builder()
                     .setCustomer(stripeCustomerId)
@@ -259,6 +247,21 @@ public class AdminBookingController {
 
             com.stripe.model.Invoice invoice =
                 com.stripe.model.Invoice.create(invoiceParams);
+
+            // Add item to the invoice
+            com.stripe.param.InvoiceItemCreateParams itemParams =
+                com.stripe.param.InvoiceItemCreateParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setInvoice(invoice.getId())
+                    .setAmount((long)(amount * 100))
+                    .setCurrency("usd")
+                    .setDescription(description.isBlank()
+                        ? "MCR Car Rental — Booking #" + shortId
+                        : description)
+                    .build();
+            com.stripe.model.InvoiceItem.create(itemParams);
+
+            // Send the invoice
             invoice = invoice.sendInvoice();
 
             // Send copy to admin
