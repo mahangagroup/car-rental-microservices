@@ -52,6 +52,10 @@ const AdminBookingDetail: React.FC = () => {
   const [receiptMethod,    setReceiptMethod]    = useState("CashApp");
   const [receiptNote,      setReceiptNote]      = useState("");
   const [receiptSending,   setReceiptSending]   = useState(false);
+  const [invoiceOpen,      setInvoiceOpen]      = useState(false);
+  const [invoiceAmount,    setInvoiceAmount]    = useState("");
+  const [invoiceDesc,      setInvoiceDesc]      = useState("");
+  const [invoiceSending,   setInvoiceSending]   = useState(false);
   const [receiptReview,    setReceiptReview]    = useState(true);
   const [swapVehicles,     setSwapVehicles]     = useState<any[]>([]);
   const [swapLoading,      setSwapLoading]      = useState(false);
@@ -319,6 +323,43 @@ const AdminBookingDetail: React.FC = () => {
         sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1 }}>
         🧾 Send Receipt
       </Button>
+
+      {/* Generate Invoice Dialog */}
+      <Dialog open={invoiceOpen} onClose={() => setInvoiceOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle fontWeight={700}>📄 Generate Stripe Invoice</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={1}>
+            <Alert severity="info">
+              Creates a Stripe invoice and emails it to the customer with a Pay Now button.
+              Payment due in 3 days.
+            </Alert>
+            <TextField label="Amount ($)" type="number" fullWidth size="small"
+              value={invoiceAmount} onChange={e => setInvoiceAmount(e.target.value)} />
+            <TextField label="Description" fullWidth size="small"
+              value={invoiceDesc} onChange={e => setInvoiceDesc(e.target.value)} />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setInvoiceOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+          <Button variant="contained" disabled={invoiceSending || !invoiceAmount}
+            sx={{ textTransform: "none", fontWeight: 700 }}
+            onClick={async () => {
+              setInvoiceSending(true);
+              try {
+                const r = await api.post(`/api/admin/bookings/${booking.id}/generate-invoice`, {
+                  amount: parseFloat(invoiceAmount),
+                  description: invoiceDesc
+                });
+                setInvoiceOpen(false);
+                setSuccess(`Invoice sent to customer for $${invoiceAmount}. Invoice ID: ${r.data.invoiceId}`);
+              } catch (e: any) {
+                setError(e?.response?.data?.error || "Failed to generate invoice.");
+              } finally { setInvoiceSending(false); }
+            }}>
+            {invoiceSending ? <CircularProgress size={20} color="inherit" /> : "Send Invoice"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       {/* Send Receipt Dialog */}
       <Dialog open={receiptOpen} onClose={() => setReceiptOpen(false)} maxWidth="sm" fullWidth>

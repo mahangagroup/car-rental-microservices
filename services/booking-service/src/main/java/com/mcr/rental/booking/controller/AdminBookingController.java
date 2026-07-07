@@ -156,6 +156,99 @@ public class AdminBookingController {
      * POST /api/admin/bookings/{id}/send-custom-receipt
      * Sends a custom receipt for any manual payment or refund.
      */
+    /**
+     * POST /api/admin/bookings/{id}/generate-invoice
+     * Creates and sends a Stripe invoice to the customer.
+     */
+    @PostMapping("/api/admin/bookings/{id}/generate-invoice")
+    public ResponseEntity<?> generateInvoice(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userName  = userClient.getUserName(b.getUserId());
+            if (userEmail == null || userEmail.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
+
+            String description = body.getOrDefault("description", "").toString();
+            double amount      = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+            String shortId     = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+
+            if (amount <= 0)
+                return ResponseEntity.badRequest().body(Map.of("error", "Amount must be greater than 0"));
+
+            // Find or create Stripe customer
+            String stripeCustomerId = b.getStripeCustomerId();
+            if (stripeCustomerId == null || stripeCustomerId.isBlank()) {
+                com.stripe.param.CustomerSearchParams searchParams =
+                    com.stripe.param.CustomerSearchParams.builder()
+                        .setQuery("email:'" + userEmail + "'")
+                        .build();
+                com.stripe.model.CustomerSearchResult searchResult =
+                    com.stripe.model.Customer.search(searchParams);
+
+                if (!searchResult.getData().isEmpty()) {
+                    stripeCustomerId = searchResult.getData().get(0).getId();
+                } else {
+                    com.stripe.param.CustomerCreateParams customerParams =
+                        com.stripe.param.CustomerCreateParams.builder()
+                            .setEmail(userEmail)
+                            .setName(userName != null ? userName : userEmail)
+                            .putMetadata("userId", b.getUserId())
+                            .build();
+                    stripeCustomerId = com.stripe.model.Customer.create(customerParams).getId();
+                }
+                b.setStripeCustomerId(stripeCustomerId);
+                bookingRepo.save(b);
+            }
+
+            // Create invoice item
+            com.stripe.param.InvoiceItemCreateParams itemParams =
+                com.stripe.param.InvoiceItemCreateParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setAmount((long)(amount * 100))
+                    .setCurrency("usd")
+                    .setDescription(description.isBlank()
+                        ? "MCR Car Rental — Booking #" + shortId
+                        : description)
+                    .build();
+            com.stripe.model.InvoiceItem.create(itemParams);
+
+            // Create and send invoice
+            com.stripe.param.InvoiceCreateParams invoiceParams =
+                com.stripe.param.InvoiceCreateParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setCollectionMethod(com.stripe.param.InvoiceCreateParams.CollectionMethod.SEND_INVOICE)
+                    .setDaysUntilDue(3L)
+                    .putMetadata("bookingId", bookingId)
+                    .setDescription("MCR Car Rental — Booking #" + shortId)
+                    .build();
+
+            com.stripe.model.Invoice invoice =
+                com.stripe.model.Invoice.create(invoiceParams);
+            invoice = invoice.sendInvoice();
+
+            return ResponseEntity.ok(Map.of(
+                "status", "sent",
+                "invoiceId", invoice.getId(),
+                "invoiceUrl", invoice.getHostedInvoiceUrl() != null ? invoice.getHostedInvoiceUrl() : "",
+                "to", userEmail,
+                "amount", amount
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/send-custom-receipt")
     public ResponseEntity<?> sendCustomReceipt(
             @PathVariable("id") String bookingId,
