@@ -111,13 +111,6 @@ spring:
           filters:
             - PreserveHostHeader
 
-        - id: frontend-catchall
-          uri: ${FRONTEND_URL:http://frontend.railway.internal:80}
-          predicates:
-            - Path=/**
-          filters:
-            - PreserveHostHeader
-
         - id: maintenance
           uri: ${VEHICLE_SERVICE_URL:http://vehicle-service.railway.internal:80}
           predicates:
@@ -129,6 +122,14 @@ spring:
           uri: ${USER_SERVICE_URL:http://user-service.railway.internal:80}
           predicates:
             - Path=/api/users/**
+          filters:
+            - PreserveHostHeader
+
+        - id: frontend-catchall
+          uri: ${FRONTEND_URL:http://frontend.railway.internal:80}
+          predicates:
+            - Path=/**
+            - Not=Path=/api/**
           filters:
             - PreserveHostHeader
 
