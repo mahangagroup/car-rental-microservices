@@ -36,6 +36,16 @@ const PayBalanceForm: React.FC<{ booking: any; onSuccess: () => void }> = ({ boo
       setProcessing(false); }
   };
 
+  const balanceDue = (booking?.grandTotal || 0) - (booking?.rentalCashPaid || 0) - (booking?.rentalCardPaid || 0);
+  if (balanceDue <= 0.01) return (
+    <Box maxWidth={480} mx="auto" px={2} py={8} textAlign="center">
+      <Typography variant="h6">No balance due on this booking.</Typography>
+      <Button sx={{ mt: 2, textTransform: "none" }} onClick={() => navigate("/dashboard")}>
+        Go to Dashboard
+      </Button>
+    </Box>
+  );
+
   return (
     <Stack spacing={2}>
       <Paper variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
@@ -95,8 +105,7 @@ const PayBalancePage: React.FC = () => {
     </Box>
   );
 
-  const balanceDue = (booking?.grandTotal || 0) - (booking?.rentalCashPaid || 0) - (booking?.rentalCardPaid || 0);
-  if (!booking || balanceDue <= 0.01) return (
+  if (!booking) return (
     <Box maxWidth={480} mx="auto" px={2} py={8} textAlign="center">
       <Typography variant="h6">No balance due on this booking.</Typography>
       <Button sx={{ mt: 2, textTransform: "none" }} onClick={() => navigate("/dashboard")}>
