@@ -332,8 +332,8 @@ const DashboardPage: React.FC = () => {
                   onClick={async () => {
                     setExtendLoading(true);
                     try {
-                      const r = await api.post("/api/payments/create-intent", {
-                        amount: extendPreview.totalCost, bookingId: extendBooking.id
+                      const r = await api.post("/api/payments/create-extension-intent", {
+                        bookingId: extendBooking.id
                       });
                       setExtendSecret(r.data.clientSecret);
                     } catch { setExtendError("Failed to initialize payment."); }
@@ -348,6 +348,7 @@ const DashboardPage: React.FC = () => {
           {extendSecret && (
             <Elements stripe={stripePromise} options={{ clientSecret: extendSecret }}>
               <PaymentForm depositAmount={extendPreview?.totalCost || 0}
+                label={`💳 Extension Payment — $${extendPreview?.totalCost?.toFixed(2)}`}
                 onSuccess={async () => {
                   try {
                     const extRes = await api.post(`/api/bookings/${extendBooking.id}/extend-customer`, {

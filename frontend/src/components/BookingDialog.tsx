@@ -95,7 +95,8 @@ export const PaymentForm: React.FC<{
   onSuccess: (paymentIntentId: string) => void;
   onError: (msg: string) => void;
   onBack: () => void;
-}> = ({ depositAmount, onSuccess, onError, onBack }) => {
+  label?: string;
+}> = ({ depositAmount, onSuccess, onError, onBack, label }) => {
   const stripe   = useStripe();
   const elements = useElements();
   const [paying, setPaying] = useState(false);
@@ -119,13 +120,17 @@ export const PaymentForm: React.FC<{
   return (
     <Stack spacing={3}>
       <Box sx={{ p: 2, backgroundColor: "#fff8e1", borderRadius: 2, border: "1px solid", borderColor: "#ffe082" }}>
-        <Typography variant="body2" color="text.secondary" fontWeight={600} mb={0.5}>🔒 Security Deposit Due Now</Typography>
-        <Typography variant="h5" fontWeight={700} color="primary.main">${depositAmount.toFixed(2)}</Typography>
-        <Typography variant="caption" color="text.secondary">
-          This is a <strong>refundable security deposit only</strong> — not the rental fee.
-          The deposit will be released after the vehicle is returned in good condition.
-          Rental payment is collected separately at pickup.
+        <Typography variant="body2" color="text.secondary" fontWeight={600} mb={0.5}>
+          {label || "🔒 Security Deposit Due Now"}
         </Typography>
+        <Typography variant="h5" fontWeight={700} color="primary.main">${depositAmount.toFixed(2)}</Typography>
+        {!label && (
+          <Typography variant="caption" color="text.secondary">
+            This is a <strong>refundable security deposit only</strong> — not the rental fee.
+            The deposit will be released after the vehicle is returned in good condition.
+            Rental payment is collected separately at pickup.
+          </Typography>
+        )}
       </Box>
       <PaymentElement />
       <Stack direction="row" spacing={2}>
