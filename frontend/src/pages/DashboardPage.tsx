@@ -321,20 +321,51 @@ const DashboardPage: React.FC = () => {
           {extendPreview && !extendSecret && (
             <Stack spacing={2}>
               <Alert severity="success">✅ Dates available!</Alert>
-              <Box sx={{ backgroundColor: "grey.50", borderRadius: 2, p: 2 }}>
-                <Typography variant="body2" color="text.secondary">+{extendPreview.additionalDays} day{extendPreview.additionalDays > 1 ? "s" : ""} · ${extendPreview.dailyRate}/day</Typography>
-                <Typography variant="h5" fontWeight={700} color="primary.main">${extendPreview.totalCost.toFixed(2)}</Typography>
-                <Typography variant="caption" color="text.secondary">${extendPreview.extensionCost.toFixed(2)} + ${extendPreview.taxAmount.toFixed(2)} tax · No additional deposit</Typography>
-              </Box>
+              {(() => {
+                const pastDue = Math.max(0,
+                  (extendBooking.grandTotal || 0) -
+                  (extendBooking.rentalCardPaid || 0) -
+                  (extendBooking.rentalCashPaid || 0));
+                const extensionTotal = extendPreview.totalCost;
+                const combinedTotal  = extensionTotal + pastDue;
+                return (
+                  <Box sx={{ backgroundColor: "grey.50", borderRadius: 2, p: 2 }}>
+                    {pastDue > 0.01 && (
+                      <Stack direction="row" justifyContent="space-between" mb={0.5}>
+                        <Typography variant="body2" color="error.main" fontWeight={600}>⚠️ Past due balance</Typography>
+                        <Typography variant="body2" color="error.main" fontWeight={600}>${pastDue.toFixed(2)}</Typography>
+                      </Stack>
+                    )}
+                    <Stack direction="row" justifyContent="space-between" mb={0.5}>
+                      <Typography variant="body2" color="text.secondary">+{extendPreview.additionalDays} day{extendPreview.additionalDays > 1 ? "s" : ""} extension</Typography>
+                      <Typography variant="body2">${extensionTotal.toFixed(2)}</Typography>
+                    </Stack>
+                    {pastDue > 0.01 && <Divider sx={{ my: 0.5 }}/>}
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography fontWeight={700}>{pastDue > 0.01 ? "Total due now" : "Extension cost"}</Typography>
+                      <Typography variant="h5" fontWeight={700} color="primary.main">${combinedTotal.toFixed(2)}</Typography>
+                    </Stack>
+                    {pastDue > 0.01 && (
+                      <Typography variant="caption" color="error.main">
+                        Includes ${pastDue.toFixed(2)} past due balance + ${extensionTotal.toFixed(2)} extension
+                      </Typography>
+                    )}
+                  </Box>
+                );
+              })()}
               <Stack direction="row" spacing={1}>
                 <Button variant="outlined" onClick={() => setExtendPreview(null)} sx={{ textTransform: "none" }}>Back</Button>
                 <Button fullWidth variant="contained" disabled={extendLoading}
                   onClick={async () => {
                     setExtendLoading(true);
+                    const pastDue = Math.max(0,
+                      (extendBooking.grandTotal || 0) -
+                      (extendBooking.rentalCardPaid || 0) -
+                      (extendBooking.rentalCashPaid || 0));
+                    const combinedTotal = extendPreview.totalCost + pastDue;
                     try {
-                      // Use create-intent with extension amount for new extensions
                       const r = await api.post("/api/payments/create-intent", {
-                        amount: extendPreview.totalCost,
+                        amount: combinedTotal,
                         bookingId: extendBooking.id,
                         type: "extension"
                       });
@@ -343,15 +374,15 @@ const DashboardPage: React.FC = () => {
                     finally { setExtendLoading(false); }
                   }}
                   sx={{ textTransform: "none", fontWeight: 700 }}>
-                  Pay ${extendPreview.totalCost.toFixed(2)} to Extend
+                  {extendLoading ? "..." : `Pay $${(extendPreview.totalCost + Math.max(0, (extendBooking.grandTotal||0)-(extendBooking.rentalCardPaid||0)-(extendBooking.rentalCashPaid||0))).toFixed(2)} to Extend`}
                 </Button>
               </Stack>
             </Stack>
           )}
           {extendSecret && (
             <Elements stripe={stripePromise} options={{ clientSecret: extendSecret }}>
-              <PaymentForm depositAmount={extendPreview?.totalCost || 0}
-                label={`💳 Extension Payment — $${extendPreview?.totalCost?.toFixed(2)}`}
+              <PaymentForm depositAmount={(extendPreview?.totalCost || 0) + Math.max(0, (extendBooking?.grandTotal||0)-(extendBooking?.rentalCardPaid||0)-(extendBooking?.rentalCashPaid||0))}
+                label={`💳 Extension Payment — $${((extendPreview?.totalCost || 0) + Math.max(0, (extendBooking?.grandTotal||0)-(extendBooking?.rentalCardPaid||0)-(extendBooking?.rentalCashPaid||0))).toFixed(2)}`}
                 onSuccess={async () => {
                   try {
                     const extRes = await api.post(`/api/bookings/${extendBooking.id}/extend-customer`, {
