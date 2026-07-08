@@ -261,33 +261,44 @@ const DashboardPage: React.FC = () => {
           {!extendPreview && !extendSecret && (
             <Stack spacing={2}>
               <Typography variant="body2" color="text.secondary">
-                Current end: <strong>{dayjs(extendBooking.endDate).format("MMM D, YYYY")}</strong> · No additional deposit required
+                Current end: <strong>{dayjs(extendBooking.endDate).format("MMM D, YYYY")}</strong> · No deposit required
               </Typography>
+
+              {/* Quick extend buttons */}
+              <Typography variant="caption" color="text.secondary" fontWeight={600}>Quick options:</Typography>
+              <Stack direction="row" spacing={1}>
+                {[1, 2, 3, 7].map(days => (
+                  <Button key={days} fullWidth variant="outlined" size="large"
+                    disabled={extendLoading}
+                    onClick={async () => {
+                      setExtendLoading(true); setExtendError(null);
+                      const nd = dayjs(extendBooking.endDate).add(days, "day");
+                      setNewEndDate(nd);
+                      try {
+                        const r = await api.post(`/api/bookings/${extendBooking.id}/extend-preview`, {
+                          newEndDate: nd.toISOString(), weeklyExtension: days === 7
+                        });
+                        setExtendPreview(r.data);
+                      } catch (e: any) {
+                        setExtendError(e?.response?.data?.error || "Dates not available.");
+                      } finally { setExtendLoading(false); }
+                    }}
+                    sx={{ textTransform: "none", fontWeight: 700, fontSize: "1rem",
+                      py: 1.5, borderRadius: 2, minWidth: 0 }}>
+                    +{days}d
+                  </Button>
+                ))}
+              </Stack>
+
+              {/* Custom date */}
               <LocalizationProvider dateAdapter={AdapterDayjs}>
-                <DatePicker label="New End Date" value={newEndDate}
+                <DatePicker label="Custom date" value={newEndDate}
                   onChange={(d: Dayjs | null) => { setNewEndDate(d); setExtendPreview(null); }}
                   minDate={dayjs(extendBooking.endDate).add(1, "day")}
                   slotProps={{ textField: { fullWidth: true, size: "small" } }}/>
               </LocalizationProvider>
-              <Stack direction="row" spacing={1}>
-                <Button variant="outlined" onClick={() => setExtendBooking(null)} sx={{ textTransform: "none" }}>Cancel</Button>
-                <Button fullWidth variant="contained" color="secondary" disabled={extendLoading}
-                  onClick={async () => {
-                    setExtendLoading(true); setExtendError(null);
-                    try {
-                      const r = await api.post(`/api/bookings/${extendBooking.id}/extend-preview`, {
-                        weeklyExtension: true
-                      });
-                      setExtendPreview(r.data);
-                      setNewEndDate(dayjs(r.data.newEndDate));
-                    } catch (e: any) {
-                      setExtendError(e?.response?.data?.error || "Dates not available.");
-                    } finally { setExtendLoading(false); }
-                  }}
-                  sx={{ textTransform: "none", fontWeight: 700 }}>
-                  {extendLoading ? "Checking..." : "Extend by 1 Week"}
-                </Button>
-                <Button fullWidth variant="contained" disabled={!newEndDate || extendLoading}
+              {newEndDate && (
+                <Button fullWidth variant="contained" disabled={extendLoading}
                   onClick={async () => {
                     setExtendLoading(true); setExtendError(null);
                     try {
@@ -299,10 +310,12 @@ const DashboardPage: React.FC = () => {
                       setExtendError(e?.response?.data?.error || "Dates not available.");
                     } finally { setExtendLoading(false); }
                   }}
-                  sx={{ textTransform: "none", fontWeight: 700 }}>
-                  {extendLoading ? "Checking..." : "Custom Date"}
+                  sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2 }}>
+                  {extendLoading ? "Checking..." : "Check Price →"}
                 </Button>
-              </Stack>
+              )}
+              <Button variant="text" size="small" onClick={() => setExtendBooking(null)}
+                sx={{ textTransform: "none", color: "text.secondary" }}>Cancel</Button>
             </Stack>
           )}
           {extendPreview && !extendSecret && (
