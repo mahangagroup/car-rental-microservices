@@ -183,6 +183,62 @@ public class StripeWebhookController {
             }
         }
 
+        // Handle invoice.paid (Stripe invoice payments)
+        if ("invoice.paid".equals(event.getType())) {
+            try {
+                EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+                if (deserializer.getObject().isPresent()) {
+                    Invoice invoice = (Invoice) deserializer.getObject().get();
+                    String bookingId = invoice.getMetadata() != null ? invoice.getMetadata().get("bookingId") : null;
+                    double amount    = invoice.getAmountPaid() / 100.0;
+
+                    if (bookingId != null) {
+                        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+
+                        // Update booking payment and extend trip
+                        bookingRepo.findById(bookingId).ifPresent(b -> {
+                            // Mark extension as paid
+                            b.setExtensionPaymentStatus("PAID");
+                            // Record payment
+                            b.setRentalCardPaid((b.getRentalCardPaid() != 0 ? b.getRentalCardPaid() : 0) + amount);
+                            // Extend end date if pending extension
+                            if (b.getPendingExtensionEndDate() != null) {
+                                b.setEndDate(b.getPendingExtensionEndDate());
+                                b.setRentalDays(b.getRentalDays() + (int)(b.getPendingExtensionTotal() / b.getDailyRate()));
+                                b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
+                            }
+                            b.setTripEndingNotificationSent(false);
+                            b.setTripEnding4HrSent(false);
+                            b.setTripEnding1HrSent(false);
+                            bookingRepo.save(b);
+                            System.out.println("[StripeWebhook] Invoice paid, booking extended: " + bookingId);
+                        });
+
+                        // Notify admin
+                        emailService.sendRawEmail("support@drivemcr.com",
+                            "✅ Invoice Paid — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
+                            "<div style='font-family:Arial;padding:20px;'>" +
+                            "<h2 style='color:#2e7d32;'>✅ Stripe Invoice Paid</h2>" +
+                            "<p>Booking <strong>#" + shortId + "</strong></p>" +
+                            "<p>Amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
+                            "<p>Invoice: " + invoice.getId() + "</p>" +
+                            "<p>Trip has been extended automatically.</p>" +
+                            "<a href='https://drivemcr.com/admin/bookings/" + bookingId + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;margin-top:12px;'>View Booking</a>" +
+                            "</div>");
+
+
+
+                        notificationService.notifyAdmin(
+                            "Invoice paid — $" + String.format("%.2f", amount),
+                            "Stripe invoice paid for booking #" + shortId,
+                            "PAYMENT", bookingId);
+                    }
+                }
+            } catch (Exception e) {
+                System.err.println("[StripeWebhook] Error processing invoice.paid: " + e.getMessage());
+            }
+        }
+
         return ResponseEntity.ok(Map.of("received", true));
     }
 }
