@@ -203,7 +203,9 @@ public class StripeWebhookController {
                             b.setRentalCardPaid((b.getRentalCardPaid() != 0 ? b.getRentalCardPaid() : 0) + amount);
                             // Extend end date if pending extension
                             if (b.getPendingExtensionEndDate() != null) {
-                                b.setEndDate(b.getPendingExtensionEndDate());
+                                try {
+                                    b.setEndDate(java.time.Instant.parse(b.getPendingExtensionEndDate().toString()));
+                                } catch (Exception ignored) {}
                                 b.setRentalDays(b.getRentalDays() + (int)(b.getPendingExtensionTotal() / b.getDailyRate()));
                                 b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
                             }
