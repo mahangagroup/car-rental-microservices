@@ -332,8 +332,11 @@ const DashboardPage: React.FC = () => {
                   onClick={async () => {
                     setExtendLoading(true);
                     try {
-                      const r = await api.post("/api/payments/create-extension-intent", {
-                        bookingId: extendBooking.id
+                      // Use create-intent with extension amount for new extensions
+                      const r = await api.post("/api/payments/create-intent", {
+                        amount: extendPreview.totalCost,
+                        bookingId: extendBooking.id,
+                        type: "extension"
                       });
                       setExtendSecret(r.data.clientSecret);
                     } catch { setExtendError("Failed to initialize payment."); }
