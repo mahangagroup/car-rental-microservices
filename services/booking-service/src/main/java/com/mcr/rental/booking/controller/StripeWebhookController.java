@@ -184,7 +184,7 @@ public class StripeWebhookController {
         }
 
         // Handle invoice.paid (Stripe invoice payments)
-        if ("invoice.paid".equals(event.getType())) {
+        if ("invoice.paid".equals(event.getType()) || "invoice.payment_succeeded".equals(event.getType())) {
             try {
                 EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
                 if (deserializer.getObject().isPresent()) {
