@@ -235,6 +235,20 @@ public class AdminBookingController {
                 }
             }
 
+            // Set pending extension on booking so webhook can auto-extend
+            String nextDateStr = body.getOrDefault("nextEndDate", "").toString();
+            if (!nextDateStr.isBlank()) {
+                try {
+                    java.time.Instant nextEnd = java.time.Instant.parse(nextDateStr);
+                    b.setPendingExtensionEndDate(nextEnd);
+                    b.setPendingExtensionTotal(amount);
+                    b.setPendingExtensionCost(amount / 1.0825);
+                    b.setPendingExtensionTax(amount - (amount / 1.0825));
+                    b.setExtensionPaymentStatus("PENDING_PAYMENT");
+                    bookingRepo.save(b);
+                } catch (Exception ignored) {}
+            }
+
             // Create invoice first
             com.stripe.param.InvoiceCreateParams invoiceParams =
                 com.stripe.param.InvoiceCreateParams.builder()

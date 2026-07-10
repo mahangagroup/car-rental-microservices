@@ -57,6 +57,7 @@ const AdminBookingDetail: React.FC = () => {
   const [invoiceDesc,      setInvoiceDesc]      = useState("");
   const [invoiceSending,   setInvoiceSending]   = useState(false);
   const [invoiceDays,      setInvoiceDays]      = useState("1");
+  const [invoiceNextDate,  setInvoiceNextDate]  = useState("");
   const [receiptReview,    setReceiptReview]    = useState(true);
   const [swapVehicles,     setSwapVehicles]     = useState<any[]>([]);
   const [swapLoading,      setSwapLoading]      = useState(false);
@@ -349,6 +350,10 @@ const AdminBookingDetail: React.FC = () => {
             <TextField label="Days until due" type="number" fullWidth size="small"
               value={invoiceDays} onChange={e => setInvoiceDays(e.target.value)}
               helperText="1 = due tomorrow, 0 = due immediately" />
+            <TextField label="New end date after payment (optional)" type="date" fullWidth size="small"
+              value={invoiceNextDate} onChange={e => setInvoiceNextDate(e.target.value)}
+              InputLabelProps={{ shrink: true }}
+              helperText="If set, booking will auto-extend to this date when invoice is paid" />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -361,7 +366,8 @@ const AdminBookingDetail: React.FC = () => {
                 const r = await api.post(`/api/admin/bookings/${booking.id}/generate-invoice`, {
                   amount: parseFloat(invoiceAmount),
                   description: invoiceDesc,
-                  daysUntilDue: parseInt(invoiceDays) || 1
+                  daysUntilDue: parseInt(invoiceDays) || 1,
+                  nextEndDate: invoiceNextDate ? new Date(invoiceNextDate + "T23:00:00Z").toISOString() : ""
                 });
                 setInvoiceOpen(false);
                 if (r.data.status === "existing") {
