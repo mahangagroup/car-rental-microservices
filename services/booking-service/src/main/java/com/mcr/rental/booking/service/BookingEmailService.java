@@ -64,10 +64,10 @@ public class BookingEmailService {
             "Great news! Your booking has been <strong>confirmed</strong>. Please find your rental contract attached.",
             bookingId, vehicleName, start, end, grandTotal, deposit);
 
-        String contractHtml    = contractService.generateContract(booking, customerName, toEmail,
+        String contractHtml     = contractService.generateContract(booking, customerName, toEmail,
             customerPhone, vehicleMake, vehicleModel, vehicleYear, null);
         byte[] contractPdfBytes = htmlToPdf(contractHtml);
-        String contractBase64  = contractPdfBytes != null
+        String contractBase64   = contractPdfBytes != null
             ? Base64.getEncoder().encodeToString(contractPdfBytes)
             : Base64.getEncoder().encodeToString(contractHtml.getBytes(StandardCharsets.UTF_8));
         String contractFilename = contractPdfBytes != null
@@ -99,12 +99,7 @@ public class BookingEmailService {
                     <tr><td style="padding:8px;color:#888;">Was Scheduled</td><td style="padding:8px;">%s → %s</td></tr>
                   </table>
                 </div>
-                <div style="text-align:center;margin:24px 0;">
-                  <a href="https://drivemcr.com/pay-extension/%s" style="background:#1976d2;color:white;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:bold;font-size:16px;">
-                    Choose Payment Method →
-                  </a>
-                </div>
-                <p style="color:#888;font-size:13px;text-align:center;">Pay by card, use your deposit, or pay cash to confirm your extension.</p>
+                <p style="color:#888;font-size:13px;text-align:center;">Contact us at support@drivemcr.com if you have questions.</p>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
             </div>""".formatted(shortId, vehicleName, FMT.format(start), FMT.format(end));
@@ -172,8 +167,7 @@ public class BookingEmailService {
                 "Return expected: " + FMT.format(endDate)), null, null);
     }
 
-
-    // ── Trip Ending Soon (24hr reminder) ────────────────────────────────────
+    // ── Trip Ending Soon (24hr reminder) ──────────────────────────────────
     public void sendTripEndingSoon(String toEmail, String bookingId,
                                     String vehicleName, Instant endDate,
                                     String dropoffLocation, String dropoffTime) {
@@ -185,7 +179,7 @@ public class BookingEmailService {
               </div>
               <div style="padding:32px;background:#f9f9f9;">
                 <h2 style="color:#f57c00;">⏰ Your Trip Ends Tomorrow</h2>
-                <p style="color:#555;">Just a friendly reminder — your rental period is ending soon. Please plan to return the vehicle on time to avoid late fees.</p>
+                <p style="color:#555;">Just a friendly reminder — your rental period is ending soon.</p>
                 <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
                   <table style="width:100%%;border-collapse:collapse;">
                     <tr><td style="padding:8px;color:#888;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
@@ -195,15 +189,13 @@ public class BookingEmailService {
                     <tr><td style="padding:8px;color:#888;">Drop-off Time</td><td style="padding:8px;">%s</td></tr>
                   </table>
                 </div>
-                <p style="color:#555;">Need more time? You can extend your trip directly from your dashboard if the vehicle is available.</p>
+                <p style="color:#555;">Need more time? You can extend your trip from your dashboard.</p>
                 <div style="text-align:center;margin:24px 0;">
                   <a href="https://drivemcr.com/dashboard" style="background:#1976d2;color:white;padding:12px 28px;border-radius:6px;text-decoration:none;font-weight:bold;">View My Booking</a>
                 </div>
-                <p style="color:#888;font-size:13px;">Questions? Contact us at support@drivemcr.com.</p>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
-            </div>""".formatted(shortId, vehicleName, FMT.format(endDate),
-                dropoffLocation, dropoffTime);
+            </div>""".formatted(shortId, vehicleName, FMT.format(endDate), dropoffLocation, dropoffTime);
         sendEmail(toEmail, "⏰ Trip Ending Tomorrow — MCR Car Rental #" + shortId, html, null, null);
     }
 
@@ -232,7 +224,7 @@ public class BookingEmailService {
             simpleAdminHtml("✅ Trip Completed", toEmail, bookingId, vehicleName, "Vehicle returned."), null, null);
     }
 
-    // ── Booking Extended — attaches updated contract ───────────────────────
+    // ── Booking Extended ──────────────────────────────────────────────────
     public void sendBookingExtended(String toEmail, String bookingId,
                                      String vehicleName, Instant newEndDate, double additionalCost,
                                      String customerName, String customerPhone,
@@ -246,7 +238,7 @@ public class BookingEmailService {
               </div>
               <div style="padding:32px;background:#f9f9f9;">
                 <h2 style="color:#1976d2;">📅 Trip Extension Request</h2>
-                <p style="color:#555;">Your trip has been approved for extension. Please select your payment method to confirm.</p>
+                <p style="color:#555;">Your trip has been approved for extension.</p>
                 <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
                   <table style="width:100%%;border-collapse:collapse;">
                     <tr><td style="padding:8px;color:#888;">Booking ID</td><td style="padding:8px;font-weight:bold;">#%s</td></tr>
@@ -257,11 +249,11 @@ public class BookingEmailService {
                 </div>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
-            </div>""".formatted(shortId, vehicleName, FMT.format(newEndDate), additionalCost, bookingId);
+            </div>""".formatted(shortId, vehicleName, FMT.format(newEndDate), additionalCost);
 
-        String contractHtml    = contractService.generateContract(booking, customerName, toEmail,
+        String contractHtml   = contractService.generateContract(booking, customerName, toEmail,
             customerPhone, vehicleMake, vehicleModel, vehicleYear, null);
-        String contractBase64  = Base64.getEncoder()
+        String contractBase64 = Base64.getEncoder()
             .encodeToString(contractHtml.getBytes(StandardCharsets.UTF_8));
         String contractFilename = "MCR_Rental_Contract_UPDATED_" + shortId + ".html";
 
@@ -272,7 +264,530 @@ public class BookingEmailService {
             contractBase64, contractFilename);
     }
 
-    // ── Helpers ────────────────────────────────────────────────────────────
+    // ── DL Review Required ────────────────────────────────────────────────
+    public void sendDlReviewRequired(String customerEmail, String customerName,
+                                      String bookingId, String vehicleName,
+                                      String dlPhotoUrl,
+                                      Instant startDate, Instant endDate) {
+        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+
+        String adminHtml = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+                <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;">Driver License Review Required</p>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#f57c00;margin-top:0;">&#x1FAA9; New DL Review &mdash; Booking #%s</h2>
+                <p><strong>Customer:</strong> %s (%s)</p>
+                <p><strong>Vehicle:</strong> %s</p>
+                <p><strong>Dates:</strong> %s &mdash; %s</p>
+                <div style="margin:20px 0;padding:16px;background:#fff8e1;border-left:4px solid #f57c00;border-radius:4px;">
+                  <p style="margin:0;font-weight:700;">Driver License Photo:</p>
+                  <a href="%s" target="_blank" style="color:#1565C0;">&#x1F517; View Driver License</a>
+                </div>
+                <a href="https://drivemcr.com/admin"
+                   style="display:inline-block;background:#2e7d32;color:white;padding:12px 24px;
+                          text-decoration:none;border-radius:6px;font-weight:700;margin-top:8px;">
+                  Review in Admin Dashboard &#x2192;
+                </a>
+              </div>
+            </div>
+            """.formatted(shortId, customerName, customerEmail, vehicleName,
+                FMT.format(startDate), FMT.format(endDate), dlPhotoUrl);
+
+        sendEmail(supportEmail,
+            "🪪 DL Review Required — Booking #" + shortId + " — " + customerName,
+            adminHtml, null, null);
+
+        String customerHtml = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#f57c00;margin-top:0;">&#x1FAA9; Driver License Received &mdash; Under Review</h2>
+                <p>Hi %s,</p>
+                <p>Thank you for uploading your driver license for booking <strong>#%s</strong>.
+                   Our team will review it shortly. Once approved, you'll receive an email
+                   with instructions to pay the security deposit.</p>
+                <div style="background:#f5f5f5;padding:16px;border-radius:8px;margin:16px 0;">
+                  <p style="margin:0;"><strong>Vehicle:</strong> %s</p>
+                  <p style="margin:8px 0 0;"><strong>Dates:</strong> %s &mdash; %s</p>
+                </div>
+                <p style="color:#666;font-size:13px;">
+                  Questions? Contact us at <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>
+                </p>
+              </div>
+            </div>
+            """.formatted(customerName, shortId, vehicleName, FMT.format(startDate), FMT.format(endDate));
+
+        sendEmail(customerEmail,
+            "✅ Driver License Received — MCR Car Rental #" + shortId,
+            customerHtml, null, null);
+    }
+
+    // ── DL Approved ───────────────────────────────────────────────────────
+    public void sendDlApproved(String toEmail, String customerName,
+                                String bookingId, Instant startDate,
+                                Instant endDate, double depositAmount) {
+        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#2e7d32;margin-top:0;">&#x2705; Driver License Approved!</h2>
+                <p>Hi %s,</p>
+                <p>Your driver license for booking <strong>#%s</strong> has been
+                   <strong style="color:#2e7d32;">approved</strong>.
+                   To confirm your booking, please log in and pay the security deposit:</p>
+                <div style="background:#e8f5e9;padding:16px;border-radius:8px;margin:16px 0;border-left:4px solid #2e7d32;">
+                  <p style="margin:0;font-size:20px;font-weight:800;color:#2e7d32;">
+                    Security Deposit: $%.2f
+                  </p>
+                  <p style="margin:8px 0 0;color:#555;">Dates: %s &mdash; %s</p>
+                </div>
+                <a href="https://drivemcr.com/profile"
+                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
+                          text-decoration:none;border-radius:8px;font-weight:700;margin:16px 0;">
+                  Pay Deposit &amp; Confirm Booking &#x2192;
+                </a>
+              </div>
+            </div>
+            """.formatted(customerName, shortId, depositAmount, FMT.format(startDate), FMT.format(endDate));
+
+        sendEmail(toEmail,
+            "✅ DL Approved — Pay Deposit to Confirm Booking #" + shortId,
+            html, null, null);
+    }
+
+    // ── DL Rejected ───────────────────────────────────────────────────────
+    public void sendDlRejected(String toEmail, String customerName,
+                                String bookingId, String reason) {
+        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#c62828;margin-top:0;">&#x274C; Driver License Not Accepted</h2>
+                <p>Hi %s,</p>
+                <p>Unfortunately we were unable to accept the driver license submitted for booking
+                   <strong>#%s</strong>.</p>
+                <div style="background:#ffebee;padding:16px;border-radius:8px;margin:16px 0;border-left:4px solid #c62828;">
+                  <p style="margin:0;font-weight:700;">Reason:</p>
+                  <p style="margin:8px 0 0;">%s</p>
+                </div>
+                <p>Please contact us at
+                   <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>.</p>
+              </div>
+            </div>
+            """.formatted(customerName, shortId, reason);
+
+        sendEmail(toEmail,
+            "❌ Driver License Not Accepted — MCR Car Rental #" + shortId,
+            html, null, null);
+    }
+
+    // ── No Vehicle Available ──────────────────────────────────────────────
+    public void sendNoVehicleAvailable(String toEmail, String customerName,
+                                        String bookingId, String vehicleName,
+                                        Instant startDate, Instant endDate,
+                                        String customNote) {
+        String shortId = shortId(bookingId);
+        String noteHtml = (customNote != null && !customNote.isBlank())
+            ? "<div style='background:#fff3e0;padding:14px;border-radius:8px;margin:16px 0;border-left:4px solid #ff9800;'>" +
+              "<p style='margin:0;color:#e65100;'>" + customNote + "</p></div>"
+            : "";
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:32px;background:#f9f9f9;">
+                <h2 style="color:#e65100;margin-top:0;">We're Sorry — Vehicle Unavailable</h2>
+                <p>Hi %s,</p>
+                <p>We sincerely apologize, but unfortunately the <strong>%s</strong> you requested
+                   for <strong>%s – %s</strong> (Booking #%s) is no longer available for those dates.</p>
+                %s
+                <p>This is not a reflection of your account — we value your business and hope to
+                   serve you again very soon.</p>
+                <div style="background:white;border-radius:8px;padding:16px;margin:20px 0;border:1px solid #e0e0e0;text-align:center;">
+                  <p style="margin:0 0 12px;font-weight:600;color:#333;">Check availability for new dates:</p>
+                  <a href="https://drivemcr.com"
+                     style="background:#1565C0;color:white;padding:12px 28px;text-decoration:none;
+                            border-radius:6px;font-weight:bold;display:inline-block;">
+                    Browse Available Vehicles →
+                  </a>
+                </div>
+                <p style="color:#666;font-size:13px;">
+                  Questions? Call us at <a href="tel:+14692155413">(469) 215-5413</a>
+                  or email <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>
+                </p>
+              </div>
+              <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
+            </div>
+            """.formatted(customerName, vehicleName, FMT.format(startDate), FMT.format(endDate), shortId, noteHtml);
+
+        sendEmail(toEmail, "Update on Your Booking #" + shortId + " — MCR Car Rental", html, null, null);
+        sendEmail(supportEmail, "🚫 No Vehicle — Booking #" + shortId + " (" + customerName + ")",
+            simpleAdminHtml("🚫 No Vehicle Available", toEmail, bookingId, vehicleName,
+                FMT.format(startDate) + " → " + FMT.format(endDate)), null, null);
+    }
+
+    // ── Waitlisted ────────────────────────────────────────────────────────
+    public void sendWaitlisted(String toEmail, String customerName,
+                                String bookingId, String vehicleName,
+                                Instant startDate, Instant endDate,
+                                String customNote) {
+        String shortId = shortId(bookingId);
+        String noteHtml = (customNote != null && !customNote.isBlank())
+            ? "<div style='background:#fff8e1;padding:14px;border-radius:8px;margin:16px 0;border-left:4px solid #ffc107;'>" +
+              "<p style='margin:0;color:#555;'>" + customNote + "</p></div>"
+            : "";
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:32px;background:#f9f9f9;">
+                <h2 style="color:#f57c00;margin-top:0;">⏳ You're on the Waitlist!</h2>
+                <p>Hi %s,</p>
+                <p>Thank you for your patience. We've added you to our waitlist for
+                   <strong>%s</strong> — Booking #%s.</p>
+                %s
+                <div style="background:white;border-radius:8px;padding:16px;margin:20px 0;border:1px solid #e0e0e0;">
+                  <table style="width:100%%;border-collapse:collapse;">
+                    <tr><td style="padding:8px;color:#888;">Booking ID</td>
+                        <td style="padding:8px;font-weight:bold;">#%s</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Vehicle</td>
+                        <td style="padding:8px;">%s</td></tr>
+                    <tr><td style="padding:8px;color:#888;">Requested Dates</td>
+                        <td style="padding:8px;">%s → %s</td></tr>
+                  </table>
+                </div>
+                <p>We'll contact you as soon as availability opens up.</p>
+                <div style="text-align:center;margin:20px 0;">
+                  <a href="https://drivemcr.com"
+                     style="background:#1565C0;color:white;padding:12px 28px;text-decoration:none;
+                            border-radius:6px;font-weight:bold;display:inline-block;">
+                    Browse Available Vehicles →
+                  </a>
+                </div>
+                <p style="color:#666;font-size:13px;">
+                  Questions? Call us at <a href="tel:+14692155413">(469) 215-5413</a>
+                  or email <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>
+                </p>
+              </div>
+              <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
+            </div>
+            """.formatted(customerName, vehicleName, shortId, noteHtml,
+                shortId, vehicleName, FMT.format(startDate), FMT.format(endDate));
+
+        sendEmail(toEmail, "You're on the Waitlist — MCR Car Rental #" + shortId, html, null, null);
+        sendEmail(supportEmail, "⏳ Waitlisted — Booking #" + shortId + " (" + customerName + ")",
+            simpleAdminHtml("⏳ Waitlisted", toEmail, bookingId, vehicleName,
+                FMT.format(startDate) + " → " + FMT.format(endDate)), null, null);
+    }
+
+    // ── Reschedule Request ────────────────────────────────────────────────
+    public void sendRescheduleRequest(String toEmail, String customerName,
+                                       String bookingId, String vehicleName,
+                                       Instant startDate, Instant endDate,
+                                       String customNote) {
+        String shortId = shortId(bookingId);
+        String noteHtml = (customNote != null && !customNote.isBlank())
+            ? "<div style='background:#e3f2fd;padding:14px;border-radius:8px;margin:16px 0;border-left:4px solid #1976d2;'>" +
+              "<p style='margin:0;color:#333;'>" + customNote + "</p></div>"
+            : "";
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:32px;background:#f9f9f9;">
+                <h2 style="color:#1565C0;margin-top:0;">📅 Let's Find You New Dates</h2>
+                <p>Hi %s,</p>
+                <p>We're sorry, but we're unable to accommodate your booking for
+                   <strong>%s</strong> on the requested dates of
+                   <strong>%s – %s</strong> (Booking #%s).</p>
+                %s
+                <p>We'd love to keep your business! Please visit our site to pick new available dates.</p>
+                <div style="text-align:center;margin:24px 0;">
+                  <a href="https://drivemcr.com"
+                     style="background:#1565C0;color:white;padding:14px 32px;text-decoration:none;
+                            border-radius:8px;font-weight:bold;font-size:15px;display:inline-block;">
+                    Choose New Dates →
+                  </a>
+                </div>
+                <p style="color:#666;font-size:13px;">
+                  Need help? Call us at <a href="tel:+14692155413">(469) 215-5413</a>
+                  or email <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>
+                </p>
+              </div>
+              <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">© 2026 MCR Car Rental</div>
+            </div>
+            """.formatted(customerName, vehicleName, FMT.format(startDate), FMT.format(endDate), shortId, noteHtml);
+
+        sendEmail(toEmail, "Let's Find You New Dates — MCR Car Rental #" + shortId, html, null, null);
+        sendEmail(supportEmail, "📅 Reschedule — Booking #" + shortId + " (" + customerName + ")",
+            simpleAdminHtml("📅 Reschedule Requested", toEmail, bookingId, vehicleName,
+                FMT.format(startDate) + " → " + FMT.format(endDate)), null, null);
+    }
+
+    // ── Referral Credit ───────────────────────────────────────────────────
+    public void sendReferralCredit(String toEmail, String referrerName,
+                                    String creditCode, double creditAmount,
+                                    String newUserEmail) {
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#2e7d32;margin-top:0;">&#x1F389; You earned a referral credit!</h2>
+                <p>Hi %s,</p>
+                <p>Someone you referred just completed a booking on MCR Car Rental.</p>
+                <div style="background:#e8f5e9;padding:20px;border-radius:8px;margin:20px 0;
+                            border-left:4px solid #2e7d32;text-align:center;">
+                  <p style="margin:0;font-size:14px;color:#555;">Your referral credit</p>
+                  <p style="margin:8px 0;font-size:32px;font-weight:800;color:#2e7d32;">$%.2f OFF</p>
+                  <p style="margin:0;font-size:20px;font-weight:700;letter-spacing:2px;
+                            background:white;padding:8px 16px;border-radius:4px;
+                            border:2px dashed #2e7d32;display:inline-block;">%s</p>
+                </div>
+                <a href="https://drivemcr.com"
+                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
+                          text-decoration:none;border-radius:8px;font-weight:700;margin:8px 0;">
+                  Book Now &#x2192;
+                </a>
+              </div>
+            </div>
+            """.formatted(referrerName, creditAmount, creditCode);
+
+        sendEmail(toEmail, "🎉 You earned $" + String.format("%.0f", creditAmount) +
+            " referral credit — MCR Car Rental", html, null, null);
+    }
+
+    // ── Referral Welcome ──────────────────────────────────────────────────
+    public void sendReferralWelcome(String toEmail, String newUserName,
+                                     String referrerName, double discountAmount) {
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#1565C0;margin-top:0;">Welcome to MCR Car Rental!</h2>
+                <p>Hi %s,</p>
+                <p>%s referred you to MCR Car Rental and you saved
+                   <strong style="color:#2e7d32;">$%.2f</strong> on your booking!</p>
+                <a href="https://drivemcr.com"
+                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
+                          text-decoration:none;border-radius:8px;font-weight:700;margin:8px 0;">
+                  View Our Fleet &#x2192;
+                </a>
+              </div>
+            </div>
+            """.formatted(newUserName, referrerName, discountAmount);
+
+        sendEmail(toEmail, "Welcome to MCR Car Rental — referred by " + referrerName, html, null, null);
+    }
+
+    // ── Review Request ────────────────────────────────────────────────────
+    public void sendReviewRequest(String toEmail, String customerName,
+                                   String bookingId, String vehicleName,
+                                   String vehicleId) {
+        String shortId   = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String reviewUrl = "https://drivemcr.com/review/" + vehicleId + "/" + bookingId;
+        String googleUrl = "https://share.google/bjzQzS5yVprDHJA0U";
+
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#1565C0;margin-top:0;">⭐ How was your rental?</h2>
+                <p>Hi %s,</p>
+                <p>Thank you for choosing MCR Car Rental for your recent trip in the
+                   <strong>%s</strong> (Booking #%s).</p>
+                <table style="width:100%%;border-spacing:0 8px;">
+                  <tr><td style="padding:4px;">
+                    <a href="%s" style="display:block;background:#1565C0;color:white;padding:14px 20px;
+                       text-decoration:none;border-radius:8px;font-weight:700;text-align:center;">
+                      ⭐ Review on MCR Car Rental
+                    </a>
+                  </td></tr>
+                  <tr><td style="padding:4px;">
+                    <a href="%s" style="display:block;background:#EA4335;color:white;padding:14px 20px;
+                       text-decoration:none;border-radius:8px;font-weight:700;text-align:center;">
+                      📍 Review on Google
+                    </a>
+                  </td></tr>
+                </table>
+              </div>
+            </div>
+            """.formatted(customerName, vehicleName, shortId, reviewUrl, googleUrl);
+
+        sendEmail(toEmail, "How was your " + vehicleName + " rental? Leave a review ⭐", html, null, null);
+    }
+
+    // ── Deposit Refunded + Review Request ────────────────────────────────
+    public void sendDepositRefundedWithReview(String toEmail, String customerName,
+                                               String bookingId, String vehicleName,
+                                               String vehicleId, double depositAmount) {
+        String shortId   = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        String reviewUrl = "https://drivemcr.com/review/" + vehicleId + "/" + bookingId;
+        String googleUrl = "https://share.google/bjzQzS5yVprDHJA0U";
+
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#2e7d32;margin-top:0;">✅ Security Deposit Released</h2>
+                <p>Hi %s,</p>
+                <p>Your security deposit of <strong>$%.2f</strong> for booking <strong>#%s</strong>
+                   (%s) has been released. Funds typically appear within 5-7 business days.</p>
+                <hr style="border:none;border-top:1px solid #eee;margin:24px 0;"/>
+                <h2 style="color:#1565C0;margin-top:0;">⭐ How was your rental?</h2>
+                <table style="width:100%%;border-spacing:0 8px;">
+                  <tr><td style="padding:4px;">
+                    <a href="%s" style="display:block;background:#1565C0;color:white;padding:14px 20px;
+                       text-decoration:none;border-radius:8px;font-weight:700;text-align:center;">
+                      ⭐ Review on MCR Car Rental
+                    </a>
+                  </td></tr>
+                  <tr><td style="padding:4px;">
+                    <a href="%s" style="display:block;background:#EA4335;color:white;padding:14px 20px;
+                       text-decoration:none;border-radius:8px;font-weight:700;text-align:center;">
+                      📍 Review on Google
+                    </a>
+                  </td></tr>
+                </table>
+              </div>
+            </div>
+            """.formatted(customerName, depositAmount, shortId, vehicleName, reviewUrl, googleUrl);
+
+        sendEmail(toEmail, "Your security deposit has been released ✅ — How was your rental?", html, null, null);
+    }
+
+    // ── Additional Charge ─────────────────────────────────────────────────
+    public void sendAdditionalCharge(String toEmail, String customerName,
+                                      String bookingId, String vehicleName,
+                                      String chargeType, String description,
+                                      double amount, String paymentLinkUrl) {
+        String shortId  = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+        boolean hasLink = paymentLinkUrl != null && !paymentLinkUrl.isBlank();
+
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1565C0;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:24px;">
+                <h2 style="color:#d32f2f;margin-top:0;">⚠️ Additional Charge — Booking #%s</h2>
+                <p>Hi %s,</p>
+                <p>An additional charge has been applied to your recent rental of the <strong>%s</strong>.</p>
+                <table style="width:100%%;border-collapse:collapse;margin:16px 0;">
+                  <tr style="background:#f5f5f5;">
+                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Charge Type</td>
+                    <td style="padding:10px;border:1px solid #ddd;">%s</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Description</td>
+                    <td style="padding:10px;border:1px solid #ddd;">%s</td>
+                  </tr>
+                  <tr style="background:#f5f5f5;">
+                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Amount Due</td>
+                    <td style="padding:10px;border:1px solid #ddd;color:#d32f2f;font-weight:bold;">$%.2f</td>
+                  </tr>
+                </table>
+                %s
+              </div>
+            </div>
+            """.formatted(
+                shortId, customerName, vehicleName,
+                chargeType.replace("_", " "), description, amount,
+                hasLink
+                    ? "<a href=\"" + paymentLinkUrl + "\" style=\"display:block;background:#d32f2f;color:white;padding:14px 20px;text-decoration:none;border-radius:8px;font-weight:700;text-align:center;margin:16px 0;\">Pay $" + String.format("%.2f", amount) + " Now</a>"
+                    : "<p style=\"color:#2e7d32;font-weight:600;\">✅ This charge has been automatically applied to your card on file.</p>"
+            );
+
+        sendEmail(toEmail,
+            "Additional charge for your MCR rental #" + shortId + " — $" + String.format("%.2f", amount),
+            html, null, null);
+    }
+
+    // ── Raw Email ─────────────────────────────────────────────────────────
+    public void sendRawEmail(String toEmail, String subject, String htmlBody) {
+        String recipient = (toEmail != null && !toEmail.isBlank()) ? toEmail : supportEmail;
+        sendEmail(recipient, subject, htmlBody, null, null);
+    }
+
+    // ── Extension Payment Request ─────────────────────────────────────────
+    public void sendExtensionPaymentRequest(String toEmail, String bookingId,
+                                             String vehicleName, Instant newEndDate,
+                                             double totalCost, double extensionCost, double taxAmount,
+                                             String customerName, String customerPhone,
+                                             String vehicleMake, String vehicleModel, int vehicleYear,
+                                             com.mcr.rental.booking.model.Booking booking) {
+        String shortId    = shortId(bookingId);
+        String paymentUrl = "https://drivemcr.com/pay-extension/" + bookingId;
+        String html = """
+            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
+              <div style="background:#1976d2;padding:24px;text-align:center;">
+                <h1 style="color:white;margin:0;">MCR Car Rental</h1>
+              </div>
+              <div style="padding:32px;background:#f9f9f9;">
+                <h2 style="color:#1976d2;">📅 Trip Extension Available</h2>
+                <p style="color:#555;">Your trip extension has been approved. Please choose your payment method to confirm.</p>
+                <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
+                  <table style="width:100%%;border-collapse:collapse;">
+                    <tr><td style="padding:8px;color:#888;">Booking ID</td>
+                        <td style="padding:8px;font-weight:bold;">#%s</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Vehicle</td>
+                        <td style="padding:8px;">%s</td></tr>
+                    <tr><td style="padding:8px;color:#888;">New Return Date</td>
+                        <td style="padding:8px;font-weight:bold;color:#1976d2;">%s</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Extension Cost</td>
+                        <td style="padding:8px;">$%.2f</td></tr>
+                    <tr><td style="padding:8px;color:#888;">Tax (8.25%%)</td>
+                        <td style="padding:8px;">$%.2f</td></tr>
+                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;"><strong>Total Due</strong></td>
+                        <td style="padding:8px;font-weight:bold;color:#2e7d32;font-size:16px;">$%.2f</td></tr>
+                  </table>
+                </div>
+                <div style="background:#fff3cd;border-radius:8px;padding:16px;margin:16px 0;border-left:4px solid #ffc107;">
+                  <strong>⚠️ Action Required</strong><br/>
+                  <span style="color:#555;">Please complete payment within 24 hours to confirm your extension.</span>
+                </div>
+                <div style="text-align:center;margin:28px 0;">
+                  <a href="%s" style="background:#1976d2;color:white;padding:16px 40px;
+                    border-radius:8px;text-decoration:none;font-weight:bold;font-size:16px;display:inline-block;">
+                    Choose Payment Method →
+                  </a>
+                </div>
+              </div>
+              <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">
+                © 2026 MCR Car Rental · support@drivemcr.com
+              </div>
+            </div>""".formatted(shortId, vehicleName, FMT.format(newEndDate),
+                extensionCost, taxAmount, totalCost, paymentUrl);
+
+        sendEmail(toEmail, "📅 Trip Extension Payment Required — MCR #" + shortId, html, null, null);
+        sendEmail(supportEmail, "📅 Extension Payment Requested #" + shortId + " — " + vehicleName,
+            simpleAdminHtml("📅 Extension Payment Sent", toEmail, bookingId, vehicleName,
+                "New return: " + FMT.format(newEndDate) + " | Due: $" + String.format("%.2f", totalCost)),
+            null, null);
+    }
+
+    // ── Private Helpers ───────────────────────────────────────────────────
 
     private String shortId(String id) {
         return id.substring(Math.max(0, id.length() - 8)).toUpperCase();
@@ -360,282 +875,6 @@ public class BookingEmailService {
             </div>""".formatted(eventType, shortId, customerEmail, vehicleName, details, baseUrl);
     }
 
-
-    // ── DL Review Required — notifies admin + confirms to customer ────────
-    public void sendDlReviewRequired(String customerEmail, String customerName,
-                                      String bookingId, String vehicleName,
-                                      String dlPhotoUrl,
-                                      Instant startDate, Instant endDate) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy")
-            .withZone(ZoneId.of("America/Chicago"));
-
-        // Admin notification
-        String adminHtml = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-                <p style="color:rgba(255,255,255,0.85);margin:6px 0 0;">Driver License Review Required</p>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#f57c00;margin-top:0;">&#x1FAA9; New DL Review &mdash; Booking #%s</h2>
-                <p><strong>Customer:</strong> %s (%s)</p>
-                <p><strong>Vehicle:</strong> %s</p>
-                <p><strong>Dates:</strong> %s &mdash; %s</p>
-                <div style="margin:20px 0;padding:16px;background:#fff8e1;border-left:4px solid #f57c00;border-radius:4px;">
-                  <p style="margin:0;font-weight:700;">Driver License Photo:</p>
-                  <a href="%s" target="_blank" style="color:#1565C0;">&#x1F517; View Driver License</a>
-                </div>
-                <a href="https://drivemcr.com/admin"
-                   style="display:inline-block;background:#2e7d32;color:white;padding:12px 24px;
-                          text-decoration:none;border-radius:6px;font-weight:700;margin-top:8px;">
-                  Review in Admin Dashboard &#x2192;
-                </a>
-                <p style="color:#666;font-size:13px;margin-top:16px;">
-                  Find booking #%s and click <strong>Approve DL</strong> or <strong>Reject DL</strong>.
-                </p>
-              </div>
-            </div>
-            """.formatted(shortId, customerName, customerEmail, vehicleName,
-                fmt.format(startDate), fmt.format(endDate), dlPhotoUrl, shortId);
-
-        sendEmail(supportEmail,
-            "🪪 DL Review Required — Booking #" + shortId + " — " + customerName,
-            adminHtml, null, null);
-
-        // Customer confirmation
-        String customerHtml = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#f57c00;margin-top:0;">&#x1FAA9; Driver License Received &mdash; Under Review</h2>
-                <p>Hi %s,</p>
-                <p>Thank you for uploading your driver license for booking <strong>#%s</strong>.</p>
-                <p>Our team will review it shortly. Once approved, you&#x27;ll receive an email
-                   with instructions to pay the security deposit and confirm your booking.</p>
-                <div style="background:#f5f5f5;padding:16px;border-radius:8px;margin:16px 0;">
-                  <p style="margin:0;"><strong>Vehicle:</strong> %s</p>
-                  <p style="margin:8px 0 0;"><strong>Dates:</strong> %s &mdash; %s</p>
-                </div>
-                <p style="color:#666;font-size:13px;">
-                  Questions? Contact us at <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>
-                </p>
-              </div>
-            </div>
-            """.formatted(customerName, shortId, vehicleName,
-                fmt.format(startDate), fmt.format(endDate));
-
-        sendEmail(customerEmail,
-            "&#x2705; Driver License Received &mdash; MCR Car Rental #" + shortId,
-            customerHtml, null, null);
-    }
-
-    // ── DL Approved — customer notified to pay deposit ───────────────────
-    public void sendDlApproved(String toEmail, String customerName,
-                                String bookingId, Instant startDate,
-                                Instant endDate, double depositAmount) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MMM dd, yyyy")
-            .withZone(ZoneId.of("America/Chicago"));
-
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#2e7d32;margin-top:0;">&#x2705; Driver License Approved!</h2>
-                <p>Hi %s,</p>
-                <p>Your driver license for booking <strong>#%s</strong> has been
-                   <strong style="color:#2e7d32;">approved</strong>.</p>
-                <p>To confirm your booking, please log in and pay the security deposit:</p>
-                <div style="background:#e8f5e9;padding:16px;border-radius:8px;margin:16px 0;border-left:4px solid #2e7d32;">
-                  <p style="margin:0;font-size:20px;font-weight:800;color:#2e7d32;">
-                    Security Deposit: $%.2f
-                  </p>
-                  <p style="margin:8px 0 0;color:#555;">Dates: %s &mdash; %s</p>
-                </div>
-                <a href="https://drivemcr.com/profile"
-                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
-                          text-decoration:none;border-radius:8px;font-weight:700;margin:16px 0;">
-                  Pay Deposit &amp; Confirm Booking &#x2192;
-                </a>
-                <p style="color:#666;font-size:13px;">Your booking will be confirmed once the deposit is received.</p>
-              </div>
-            </div>
-            """.formatted(customerName, shortId, depositAmount,
-                fmt.format(startDate), fmt.format(endDate));
-
-        sendEmail(toEmail,
-            "&#x2705; DL Approved &mdash; Pay Deposit to Confirm Booking #" + shortId,
-            html, null, null);
-    }
-
-    // ── DL Rejected — customer notified ──────────────────────────────────
-    public void sendDlRejected(String toEmail, String customerName,
-                                String bookingId, String reason) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#c62828;margin-top:0;">&#x274C; Driver License Not Accepted</h2>
-                <p>Hi %s,</p>
-                <p>Unfortunately we were unable to accept the driver license submitted for booking
-                   <strong>#%s</strong>.</p>
-                <div style="background:#ffebee;padding:16px;border-radius:8px;margin:16px 0;border-left:4px solid #c62828;">
-                  <p style="margin:0;font-weight:700;">Reason:</p>
-                  <p style="margin:8px 0 0;">%s</p>
-                </div>
-                <p>Please contact us at
-                   <a href="mailto:support@drivemcr.com">support@drivemcr.com</a>
-                   or make a new booking with an updated driver license.</p>
-              </div>
-            </div>
-            """.formatted(customerName, shortId, reason);
-
-        sendEmail(toEmail,
-            "&#x274C; Driver License Not Accepted &mdash; MCR Car Rental #" + shortId,
-            html, null, null);
-    }
-
-
-    // ── Referral Credit — sent to referrer when friend books ─────────────
-    public void sendReferralCredit(String toEmail, String referrerName,
-                                    String creditCode, double creditAmount,
-                                    String newUserEmail) {
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#2e7d32;margin-top:0;">&#x1F389; You earned a referral credit!</h2>
-                <p>Hi %s,</p>
-                <p>Great news! Someone you referred just completed a booking on MCR Car Rental.</p>
-                <div style="background:#e8f5e9;padding:20px;border-radius:8px;margin:20px 0;
-                            border-left:4px solid #2e7d32;text-align:center;">
-                  <p style="margin:0;font-size:14px;color:#555;">Your referral credit</p>
-                  <p style="margin:8px 0;font-size:32px;font-weight:800;color:#2e7d32;">$%.2f OFF</p>
-                  <p style="margin:0;font-size:20px;font-weight:700;letter-spacing:2px;
-                            background:white;padding:8px 16px;border-radius:4px;
-                            border:2px dashed #2e7d32;display:inline-block;">%s</p>
-                </div>
-                <p>Use this code on your next booking at MCR Car Rental. Valid for 1 year.</p>
-                <a href="https://drivemcr.com"
-                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
-                          text-decoration:none;border-radius:8px;font-weight:700;margin:8px 0;">
-                  Book Now &#x2192;
-                </a>
-                <p style="color:#666;font-size:13px;margin-top:16px;">
-                  Keep sharing your referral link to earn more credits!
-                  Every friend who books earns you a reward.
-                </p>
-              </div>
-            </div>
-            """.formatted(referrerName, creditAmount, creditCode);
-
-        sendEmail(toEmail, "&#x1F389; You earned $" + String.format("%.0f", creditAmount) +
-            " referral credit — MCR Car Rental", html, null, null);
-    }
-
-    // ── Referral Welcome — sent to new customer who used a referral code ──
-    public void sendReferralWelcome(String toEmail, String newUserName,
-                                     String referrerName, double discountAmount) {
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#1565C0;margin-top:0;">Welcome to MCR Car Rental!</h2>
-                <p>Hi %s,</p>
-                <p>%s referred you to MCR Car Rental and you saved
-                   <strong style="color:#2e7d32;">$%.2f</strong> on your booking!</p>
-                <p>After your trip, you&#x27;ll get your own referral link to share with friends
-                   and earn credits for future bookings.</p>
-                <a href="https://drivemcr.com"
-                   style="display:inline-block;background:#1565C0;color:white;padding:14px 28px;
-                          text-decoration:none;border-radius:8px;font-weight:700;margin:8px 0;">
-                  View Our Fleet &#x2192;
-                </a>
-              </div>
-            </div>
-            """.formatted(newUserName, referrerName, discountAmount);
-
-        sendEmail(toEmail, "Welcome to MCR Car Rental — referred by " + referrerName, html, null, null);
-    }
-
-
-    // ── Review Request — sent after booking is confirmed ─────────────────
-    public void sendReviewRequest(String toEmail, String customerName,
-                                   String bookingId, String vehicleName,
-                                   String vehicleId) {
-        String shortId    = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-        String reviewUrl  = "https://drivemcr.com/review/" + vehicleId + "/" + bookingId;
-        String googleUrl  = "https://share.google/bjzQzS5yVprDHJA0U";
-
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#1565C0;margin-top:0;">&#x2B50; How was your rental?</h2>
-                <p>Hi %s,</p>
-                <p>Thank you for choosing MCR Car Rental for your recent trip in the
-                   <strong>%s</strong> (Booking #%s).</p>
-                <p>We hope you had a great experience! Your feedback helps us improve and
-                   helps other customers make informed decisions.</p>
-
-                <div style="margin:24px 0;">
-                  <p style="font-weight:700;margin-bottom:12px;">Please take 1 minute to leave a review:</p>
-
-                  <table style="width:100%%;border-spacing:0 8px;">
-                    <tr>
-                      <td style="padding:4px;">
-                        <a href="%s"
-                           style="display:block;background:#1565C0;color:white;padding:14px 20px;
-                                  text-decoration:none;border-radius:8px;font-weight:700;
-                                  text-align:center;">
-                          &#x2B50; Review on MCR Car Rental
-                        </a>
-                      </td>
-                    </tr>
-                    <tr>
-                      <td style="padding:4px;">
-                        <a href="%s"
-                           style="display:block;background:#EA4335;color:white;padding:14px 20px;
-                                  text-decoration:none;border-radius:8px;font-weight:700;
-                                  text-align:center;">
-                          &#x1F4CD; Review on Google
-                        </a>
-                      </td>
-                    </tr>
-                  </table>
-                </div>
-
-                <p style="color:#666;font-size:13px;">
-                  Both reviews take less than a minute and make a huge difference for our small business.
-                  Thank you for your support!
-                </p>
-                <p style="color:#666;font-size:13px;">
-                  Questions or concerns about your rental? Reply to this email or
-                  reach us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a>.
-                </p>
-              </div>
-            </div>
-            """.formatted(customerName, vehicleName, shortId, reviewUrl, googleUrl);
-
-        sendEmail(toEmail, "How was your " + vehicleName + " rental? Leave a review &#x2B50;",
-            html, null, null);
-    }
-
     private byte[] htmlToPdf(String html) {
         try {
             ByteArrayOutputStream os = new ByteArrayOutputStream();
@@ -660,7 +899,6 @@ public class BookingEmailService {
         if (supportEmail != null && !supportEmail.isBlank() && !supportEmail.equalsIgnoreCase(toEmail)) {
             mail.personalization.get(0).addBcc(new Email(supportEmail));
         }
-
         if (attachmentBase64 != null && attachmentFilename != null) {
             Attachments attachment = new Attachments();
             attachment.setContent(attachmentBase64);
@@ -669,7 +907,6 @@ public class BookingEmailService {
             attachment.setDisposition("attachment");
             mail.addAttachments(attachment);
         }
-
         SendGrid sg     = new SendGrid(sendGridApiKey);
         Request request = new Request();
         try {
@@ -683,191 +920,4 @@ public class BookingEmailService {
             System.err.println("Failed to send booking email: " + e.getMessage());
         }
     }
-
-    public void sendDepositRefundedWithReview(String toEmail, String customerName,
-                                               String bookingId, String vehicleName,
-                                               String vehicleId, double depositAmount) {
-        String shortId   = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-        String reviewUrl = "https://drivemcr.com/review/" + vehicleId + "/" + bookingId;
-        String googleUrl = "https://share.google/bjzQzS5yVprDHJA0U";
-
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#2e7d32;margin-top:0;">&#x2705; Security Deposit Released</h2>
-                <p>Hi %s,</p>
-                <p>Your security deposit of <strong>$%.2f</strong> for booking <strong>#%s</strong>
-                   (%s) has been released. Depending on your bank, funds typically appear
-                   within 5-7 business days.</p>
-                <p>Thank you for taking great care of the vehicle!</p>
-
-                <hr style="border:none;border-top:1px solid #eee;margin:24px 0;"/>
-
-                <h2 style="color:#1565C0;margin-top:0;">&#x2B50; How was your rental?</h2>
-                <p>We hope you had a great experience. Your feedback helps us improve and
-                   helps other customers make informed decisions.</p>
-
-                <table style="width:100%%;border-spacing:0 8px;">
-                  <tr>
-                    <td style="padding:4px;">
-                      <a href="%s"
-                         style="display:block;background:#1565C0;color:white;padding:14px 20px;
-                                text-decoration:none;border-radius:8px;font-weight:700;text-align:center;">
-                        &#x2B50; Review on MCR Car Rental
-                      </a>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td style="padding:4px;">
-                      <a href="%s"
-                         style="display:block;background:#EA4335;color:white;padding:14px 20px;
-                                text-decoration:none;border-radius:8px;font-weight:700;text-align:center;">
-                        &#x1F4CD; Review on Google
-                      </a>
-                    </td>
-                  </tr>
-                </table>
-
-                <p style="color:#666;font-size:13px;margin-top:20px;">
-                  Both reviews take less than a minute and make a huge difference for our small business.
-                  Thank you for your support!
-                </p>
-                <p style="color:#666;font-size:13px;">
-                  Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a>.
-                </p>
-              </div>
-            </div>
-            """.formatted(customerName, depositAmount, shortId, vehicleName, reviewUrl, googleUrl);
-
-        sendEmail(toEmail,
-            "Your security deposit has been released ✅ — How was your rental?",
-            html, null, null);
-    }
-
-    public void sendAdditionalCharge(String toEmail, String customerName,
-                                      String bookingId, String vehicleName,
-                                      String chargeType, String description,
-                                      double amount, String paymentLinkUrl) {
-        String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
-        boolean hasLink = paymentLinkUrl != null && !paymentLinkUrl.isBlank();
-
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1565C0;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;font-size:22px;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:24px;">
-                <h2 style="color:#d32f2f;margin-top:0;">&#x26A0;&#xFE0F; Additional Charge — Booking #%s</h2>
-                <p>Hi %s,</p>
-                <p>An additional charge has been applied to your recent rental of the <strong>%s</strong>.</p>
-                <table style="width:100%%;border-collapse:collapse;margin:16px 0;">
-                  <tr style="background:#f5f5f5;">
-                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Charge Type</td>
-                    <td style="padding:10px;border:1px solid #ddd;">%s</td>
-                  </tr>
-                  <tr>
-                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Description</td>
-                    <td style="padding:10px;border:1px solid #ddd;">%s</td>
-                  </tr>
-                  <tr style="background:#f5f5f5;">
-                    <td style="padding:10px;font-weight:bold;border:1px solid #ddd;">Amount Due</td>
-                    <td style="padding:10px;border:1px solid #ddd;color:#d32f2f;font-weight:bold;">$%.2f</td>
-                  </tr>
-                </table>
-                %s
-                <p style="color:#666;font-size:13px;margin-top:20px;">
-                  Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a>.
-                </p>
-              </div>
-            </div>
-            """.formatted(
-                shortId, customerName, vehicleName,
-                chargeType.replace("_", " "),
-                description,
-                amount,
-                hasLink
-                    ? "<a href=\"" + paymentLinkUrl + "\" style=\"display:block;background:#d32f2f;color:white;padding:14px 20px;text-decoration:none;border-radius:8px;font-weight:700;text-align:center;margin:16px 0;\">Pay $" + String.format("%.2f", amount) + " Now</a>"
-                    : "<p style=\"color:#2e7d32;font-weight:600;\">&#x2705; This charge has been automatically applied to your card on file.</p>"
-            );
-
-        sendEmail(toEmail,
-            "Additional charge for your MCR rental #" + shortId + " — $" + String.format("%.2f", amount),
-            html, null, null);
-    }
-
-    public void sendRawEmail(String toEmail, String subject, String htmlBody) {
-        String recipient = (toEmail != null && !toEmail.isBlank()) ? toEmail : supportEmail;
-        sendEmail(recipient, subject, htmlBody, null, null);
-    }
-
-
-    public void sendExtensionPaymentRequest(String toEmail, String bookingId,
-                                             String vehicleName, java.time.Instant newEndDate,
-                                             double totalCost, double extensionCost, double taxAmount,
-                                             String customerName, String customerPhone,
-                                             String vehicleMake, String vehicleModel, int vehicleYear,
-                                             com.mcr.rental.booking.model.Booking booking) {
-        String shortId    = shortId(bookingId);
-        String paymentUrl = "https://drivemcr.com/pay-extension/" + bookingId;
-        String html = """
-            <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
-              <div style="background:#1976d2;padding:24px;text-align:center;">
-                <h1 style="color:white;margin:0;">MCR Car Rental</h1>
-              </div>
-              <div style="padding:32px;background:#f9f9f9;">
-                <h2 style="color:#1976d2;">📅 Trip Extension Available</h2>
-                <p style="color:#555;">Good news! Your trip extension has been approved.
-                Please review the details below and choose your payment method to confirm.</p>
-
-                <div style="background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #ddd;">
-                  <table style="width:100%%;border-collapse:collapse;">
-                    <tr><td style="padding:8px;color:#888;">Booking ID</td>
-                        <td style="padding:8px;font-weight:bold;">#%s</td></tr>
-                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Vehicle</td>
-                        <td style="padding:8px;">%s</td></tr>
-                    <tr><td style="padding:8px;color:#888;">New Return Date</td>
-                        <td style="padding:8px;font-weight:bold;color:#1976d2;">%s</td></tr>
-                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;">Extension Cost</td>
-                        <td style="padding:8px;">$%.2f</td></tr>
-                    <tr><td style="padding:8px;color:#888;">Tax (8.25%%)</td>
-                        <td style="padding:8px;">$%.2f</td></tr>
-                    <tr style="background:#f5f5f5;"><td style="padding:8px;color:#888;"><strong>Total Due</strong></td>
-                        <td style="padding:8px;font-weight:bold;color:#2e7d32;font-size:16px;">$%.2f</td></tr>
-                  </table>
-                </div>
-
-                <div style="background:#fff3cd;border-radius:8px;padding:16px;margin:16px 0;border-left:4px solid #ffc107;">
-                  <strong>⚠️ Action Required</strong><br/>
-                  <span style="color:#555;">Please complete payment within 24 hours to confirm your extension.
-                  Your return date will be updated once payment is received.</span>
-                </div>
-
-                <div style="text-align:center;margin:28px 0;">
-                  <a href="%s" style="background:#1976d2;color:white;padding:16px 40px;
-                    border-radius:8px;text-decoration:none;font-weight:bold;font-size:16px;display:inline-block;">
-                    Choose Payment Method →
-                  </a>
-                </div>
-
-                <p style="color:#888;font-size:13px;text-align:center;">
-                  Pay by credit card, use your security deposit, or pay cash to MCR agent.<br/>
-                  An updated rental contract will be sent upon payment confirmation.
-                </p>
-              </div>
-              <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">
-                © 2026 MCR Car Rental · support@drivemcr.com
-              </div>
-            </div>""".formatted(shortId, vehicleName, FMT.format(newEndDate),
-                extensionCost, taxAmount, totalCost, paymentUrl);
-
-        sendEmail(toEmail, "📅 Trip Extension Payment Required — MCR #" + shortId, html, null, null);
-        sendEmail(supportEmail, "📅 Extension Payment Requested #" + shortId + " — " + vehicleName,
-            simpleAdminHtml("📅 Extension Payment Sent", toEmail, bookingId, vehicleName,
-                "New return: " + FMT.format(newEndDate) + " | Due: $" + String.format("%.2f", totalCost)),
-            null, null);
-    }
-
 }
