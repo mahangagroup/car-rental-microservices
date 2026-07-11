@@ -22,11 +22,16 @@ import java.util.Optional;
  *
  * Flow:
  *   1. Customer picks dates → POST /api/bookings/{id}/dl-upload (multipart photo)
- *      → photo saved to S3, booking status → LICENSE_REVIEW
- *      → admin notified with DL photo
+ *      → if user already has a valid DL on file (dlValid=true, not expired):
+ *           booking status → REQUESTED (skips review — repeat customer)
+ *      → otherwise: photo saved to S3, booking status → LICENSE_REVIEW
+ *           → admin notified with DL photo
  *   2. Admin reviews → POST /api/bookings/{id}/dl-approve or /dl-reject
- *      → if approved: booking status → REQUESTED, customer notified to pay deposit
+ *      → if approved: booking status → REQUESTED, dlExpiresAt set to now+1year
+ *                     customer notified to pay deposit
  *      → if rejected: booking status → REJECTED, customer notified with reason
+ *
+ * DL approval is valid for 365 days. After that, customer must re-upload.
  */
 @RestController
 @RequestMapping("/api/bookings")
@@ -44,12 +49,12 @@ public class BookingDlController {
                                 BookingEmailService emailService,
                                 UserClient userClient,
                                 @Value("${auth.service.url:http://auth-service.railway.internal:80}") String authUrl,
-                @Value("${vehicle.service.url:http://vehicle-service.railway.internal:80}") String vehicleUrl) {
-        this.repo         = repo;
-        this.s3           = s3;
-        this.emailService = emailService;
-        this.userClient   = userClient;
-        this.authClient   = WebClient.builder().baseUrl(authUrl).build();
+                                @Value("${vehicle.service.url:http://vehicle-service.railway.internal:80}") String vehicleUrl) {
+        this.repo          = repo;
+        this.s3            = s3;
+        this.emailService  = emailService;
+        this.userClient    = userClient;
+        this.authClient    = WebClient.builder().baseUrl(authUrl).build();
         this.vehicleClient = WebClient.builder().baseUrl(vehicleUrl).build();
     }
 
@@ -87,6 +92,55 @@ public class BookingDlController {
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         Booking booking = opt.get();
 
+        // ── Check if user already has a valid DL on file ─────────────────
+        // If so, skip LICENSE_REVIEW and go straight to REQUESTED
+        try {
+            Map userProfile = authClient.get()
+                .uri("/api/auth/admin/users/" + userId)
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block();
+
+            if (userProfile != null) {
+                boolean dlValid = Boolean.parseBoolean(
+                    userProfile.getOrDefault("dlValid", false).toString());
+                String dlExpiresAtStr = userProfile.getOrDefault("dlExpiresAt", "").toString();
+
+                if (dlValid) {
+                    // Repeat customer with valid DL — skip review
+                    booking.setStatus("REQUESTED");
+                    booking.setDlApprovedAt(Instant.now());
+                    repo.save(booking);
+
+                    String expiryMsg = dlExpiresAtStr.isBlank() ? "" :
+                        " (DL valid until " + dlExpiresAtStr.substring(0, 10) + ")";
+                    System.out.println("[DL Upload] User " + userId
+                        + " has valid DL on file — skipping LICENSE_REVIEW for booking "
+                        + bookingId + expiryMsg);
+
+                    // Notify customer to proceed
+                    try {
+                        String userEmail = userClient.getUserEmail(booking.getUserId());
+                        String userName  = userClient.getUserName(booking.getUserId());
+                        emailService.sendDlApproved(userEmail, userName, bookingId,
+                            booking.getStartDate(), booking.getEndDate(), booking.getDepositAmount());
+                    } catch (Exception e) {
+                        System.err.println("[DL Upload] Failed to send auto-approve email: " + e.getMessage());
+                    }
+
+                    return ResponseEntity.ok(Map.of(
+                        "status",   "REQUESTED",
+                        "dlValid",  true,
+                        "message",  "Driver license on file is valid. Booking approved — proceed to deposit."
+                    ));
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("[DL Upload] Could not check user DL status: " + e.getMessage());
+            // Fall through to normal upload flow
+        }
+
+        // ── New or expired DL — upload and queue for review ───────────────
         try {
             // Upload to S3
             String dlUrl = s3.upload(file, "driver-licenses/" + userId);
@@ -108,7 +162,7 @@ public class BookingDlController {
                     .bodyToMono(Map.class)
                     .block();
             } catch (Exception e) {
-                System.err.println("Failed to save DL to user profile: " + e.getMessage());
+                System.err.println("[DL Upload] Failed to save DL to user profile: " + e.getMessage());
             }
 
             // Notify admin
@@ -120,23 +174,25 @@ public class BookingDlController {
                     .uri("/api/vehicles/" + booking.getVehicleId())
                     .retrieve().bodyToMono(java.util.Map.class).block();
                 if (vMap != null) {
-                    vehicleName = vMap.getOrDefault("year","") + " " + vMap.getOrDefault("make","") + " " + vMap.getOrDefault("model","");
+                    vehicleName = vMap.getOrDefault("year","") + " "
+                        + vMap.getOrDefault("make","") + " "
+                        + vMap.getOrDefault("model","");
                     vehicleName = vehicleName.trim();
                 }
             } catch (Exception ve) {
-                System.err.println("Could not fetch vehicle name: " + ve.getMessage());
+                System.err.println("[DL Upload] Could not fetch vehicle name: " + ve.getMessage());
             }
             try {
                 emailService.sendDlReviewRequired(userEmail, userName, bookingId, vehicleName, dlUrl,
                     booking.getStartDate(), booking.getEndDate());
             } catch (Exception e) {
-                System.err.println("Failed to send DL review email: " + e.getMessage());
+                System.err.println("[DL Upload] Failed to send DL review email: " + e.getMessage());
             }
 
             return ResponseEntity.ok(Map.of(
-                "status", "LICENSE_REVIEW",
+                "status",   "LICENSE_REVIEW",
                 "dlPhotoUrl", dlUrl,
-                "message", "Driver license submitted. An admin will review it shortly."
+                "message",  "Driver license submitted. An admin will review it shortly."
             ));
         } catch (Exception e) {
             return ResponseEntity.internalServerError()
@@ -161,7 +217,7 @@ public class BookingDlController {
         booking.setDlApprovedBy(adminId);
         repo.save(booking);
 
-        // Approve DL in user profile too
+        // Approve DL in user profile — sets dlStatus=APPROVED, dlExpiresAt=now+1year
         try {
             authClient.post()
                 .uri("/api/auth/admin/users/" + booking.getUserId() + "/dl-approve")
@@ -169,22 +225,26 @@ public class BookingDlController {
                 .retrieve()
                 .bodyToMono(Map.class)
                 .block();
+            System.out.println("[DL Approve] User " + booking.getUserId()
+                + " DL approved — will skip LICENSE_REVIEW for 365 days");
         } catch (Exception e) {
-            System.err.println("Failed to approve DL in user profile: " + e.getMessage());
+            System.err.println("[DL Approve] Failed to approve DL in user profile: " + e.getMessage());
         }
 
         // Notify customer to proceed with deposit
         try {
-            String userEmail   = userClient.getUserEmail(booking.getUserId());
-            String userName    = userClient.getUserName(booking.getUserId());
+            String userEmail = userClient.getUserEmail(booking.getUserId());
+            String userName  = userClient.getUserName(booking.getUserId());
             emailService.sendDlApproved(userEmail, userName, bookingId,
                 booking.getStartDate(), booking.getEndDate(), booking.getDepositAmount());
         } catch (Exception e) {
-            System.err.println("Failed to send DL approved email: " + e.getMessage());
+            System.err.println("[DL Approve] Failed to send DL approved email: " + e.getMessage());
         }
 
-        return ResponseEntity.ok(Map.of("status", "REQUESTED",
-            "message", "DL approved. Customer notified to pay deposit."));
+        return ResponseEntity.ok(Map.of(
+            "status",  "REQUESTED",
+            "message", "DL approved. Customer notified to pay deposit. DL valid for 365 days."
+        ));
     }
 
     // ── POST /api/bookings/{id}/dl-reject — admin rejects DL ────────────
@@ -197,9 +257,12 @@ public class BookingDlController {
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         Booking booking = opt.get();
 
-        String reason = body != null ? body.getOrDefault("reason", "Driver license not accepted") : "Driver license not accepted";
+        String reason = body != null
+            ? body.getOrDefault("reason", "Driver license not accepted")
+            : "Driver license not accepted";
+
         booking.setStatus("REJECTED");
-        booking.setDlRejectionReason(reason);  // internal notes — not shown to customer
+        booking.setDlRejectionReason(reason);
         booking.setDlRejectedBy(adminId);
         booking.setDlRejectedAt(Instant.now());
 
@@ -216,9 +279,11 @@ public class BookingDlController {
         try {
             String userEmail = userClient.getUserEmail(booking.getUserId());
             String userName  = userClient.getUserName(booking.getUserId());
-            emailService.sendDlRejected(userEmail, userName, bookingId, "Your application did not meet our rental requirements. Please contact us at support@drivemcr.com if you have questions.");
+            emailService.sendDlRejected(userEmail, userName, bookingId,
+                "Your application did not meet our rental requirements. " +
+                "Please contact us at support@drivemcr.com if you have questions.");
         } catch (Exception e) {
-            System.err.println("Failed to send DL rejected email: " + e.getMessage());
+            System.err.println("[DL Reject] Failed to send DL rejected email: " + e.getMessage());
         }
 
         return ResponseEntity.ok(Map.of("status", "REJECTED", "reason", reason));

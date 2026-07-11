@@ -7,6 +7,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,6 +19,9 @@ import java.util.Optional;
 public class AdminUsersController {
 
     private final UserRepository userRepository;
+
+    // DL approval is valid for 1 year from approval date
+    private static final int DL_VALID_DAYS = 365;
 
     public AdminUsersController(UserRepository userRepository) {
         this.userRepository = userRepository;
@@ -104,42 +108,53 @@ public class AdminUsersController {
     }
 
     // ── POST /api/auth/admin/users/{id}/dl-approve ────────────────────────
+    // Sets dlStatus=APPROVED, dlApprovedAt=now, dlExpiresAt=now+1year
+    // After this, isDlValid() returns true and repeat bookings skip LICENSE_REVIEW
     @PostMapping("/{id}/dl-approve")
     public ResponseEntity<?> approveDl(
             @PathVariable("id") String userId,
             @RequestHeader(value = "X-User-Id", required = false) String adminId) {
         return userRepository.findById(userId).map(u -> {
+            Instant now       = Instant.now();
+            Instant expiresAt = now.plus(DL_VALID_DAYS, ChronoUnit.DAYS);
             u.setDlStatus("APPROVED");
             u.setDlApprovedBy(adminId);
-            u.setDlApprovedAt(Instant.now());
+            u.setDlApprovedAt(now);
+            u.setDlExpiresAt(expiresAt);
             u.setDlRejectionReason(null);
             userRepository.save(u);
-            return ResponseEntity.ok(Map.of("status", "APPROVED"));
+            System.out.println("[DL Approve] User " + userId
+                + " DL approved by " + adminId
+                + " — valid until " + expiresAt);
+            return ResponseEntity.ok(Map.of(
+                "status",      "APPROVED",
+                "dlApprovedAt", now.toString(),
+                "dlExpiresAt",  expiresAt.toString(),
+                "dlValidDays",  DL_VALID_DAYS
+            ));
         }).orElse(ResponseEntity.notFound().build());
     }
 
     /**
      * POST /api/auth/admin/users/dl-cleanup
-     * One-time fix: sets all PENDING_REVIEW users with old uploads to APPROVED.
+     * One-time fix: resets stale PENDING_REVIEW users to NONE.
      * Safe to call multiple times.
      */
     @PostMapping("/dl-cleanup")
     @PreAuthorize("hasAuthority('ADMIN')")
     public ResponseEntity<?> dlCleanup(
             @RequestHeader(value = "X-User-Id", required = false) String adminId) {
-        // Safety: only reset users stuck in PENDING_REVIEW back to NONE
-        // so they are prompted to re-upload. Never auto-approve.
         List<User> stale = userRepository.findByDlStatus("PENDING_REVIEW").stream()
             .filter(u -> u.getDlUploadedAt() != null &&
-                u.getDlUploadedAt().isBefore(java.time.Instant.now().minus(72, java.time.temporal.ChronoUnit.HOURS)))
+                u.getDlUploadedAt().isBefore(Instant.now().minus(72, ChronoUnit.HOURS)))
             .collect(java.util.stream.Collectors.toList());
         int fixed = 0;
         for (User u : stale) {
-            u.setDlStatus("NONE");  // reset to NONE — admin must manually approve
+            u.setDlStatus("NONE");
             userRepository.save(u);
             fixed++;
         }
-        return ResponseEntity.ok(java.util.Map.of("fixed", fixed,
+        return ResponseEntity.ok(Map.of("fixed", fixed,
             "message", fixed + " stale PENDING_REVIEW user(s) reset to NONE (not auto-approved)"));
     }
 
@@ -157,6 +172,7 @@ public class AdminUsersController {
             u.setDlStatus("REJECTED");
             u.setDlRejectionReason(reason);
             u.setDlApprovedAt(null);
+            u.setDlExpiresAt(null);
             userRepository.save(u);
             return ResponseEntity.ok(Map.of("status", "REJECTED", "reason", reason));
         }).orElse(ResponseEntity.notFound().build());
@@ -164,17 +180,17 @@ public class AdminUsersController {
 
     @PatchMapping("/{id}/flag")
     public ResponseEntity<?> flagUser(@PathVariable("id") String id,
-            @RequestBody java.util.Map<String, Object> body) {
+            @RequestBody Map<String, Object> body) {
         return userRepository.findById(id).map(u -> {
             if (body.containsKey("flagged"))
                 u.setFlagged(Boolean.parseBoolean(body.get("flagged").toString()));
             if (body.containsKey("bookingRestricted"))
                 u.setBookingRestricted(Boolean.parseBoolean(body.get("bookingRestricted").toString()));
-            if (body.containsKey("flagReason") && u instanceof Object) {
+            if (body.containsKey("flagReason")) {
                 System.out.println("[Flag] User " + id + " flagged: " + body.get("flagReason"));
             }
             userRepository.save(u);
-            return ResponseEntity.ok(java.util.Map.of("flagged", u.isFlagged(),
+            return ResponseEntity.ok(Map.of("flagged", u.isFlagged(),
                 "bookingRestricted", u.isBookingRestricted()));
         }).orElse(ResponseEntity.notFound().build());
     }
