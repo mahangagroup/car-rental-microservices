@@ -240,7 +240,7 @@ public class AdminBookingController {
             if (!nextDateStr.isBlank()) {
                 try {
                     java.time.Instant nextEnd = java.time.Instant.parse(nextDateStr);
-                    b.setPendingExtensionEndDate(nextEnd);
+                    b.setPendingExtensionEndDate(nextEnd.toString());
                     b.setPendingExtensionTotal(amount);
                     b.setPendingExtensionCost(amount / 1.0825);
                     b.setPendingExtensionTax(amount - (amount / 1.0825));
