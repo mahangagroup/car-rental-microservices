@@ -970,6 +970,122 @@ const AdminBookingDetail: React.FC = () => {
       {tab === 1 && (
         <Stack spacing={2.5}>
 
+          {/* Payment Ledger */}
+          <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
+            <Box sx={{ p: 2, backgroundColor: "grey.50", borderBottom: "1px solid", borderColor: "divider" }}>
+              <Typography variant="subtitle1" fontWeight={700}>💰 Payment Ledger</Typography>
+              <Typography variant="caption" color="text.secondary">All charges and payments for this booking</Typography>
+            </Box>
+            <Box sx={{ p: 0 }}>
+              {/* Original rental */}
+              <Box sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider",
+                display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <Box>
+                  <Typography variant="body2" fontWeight={600}>Original rental</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {new Date(booking.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} →{" "}
+                    {booking.extensions?.length > 0
+                      ? new Date(booking.extensions[0].originalEndDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })
+                      : new Date(booking.endDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    {" · "}{booking.rentalType}
+                  </Typography>
+                </Box>
+                <Box textAlign="right">
+                  <Typography variant="body2" fontWeight={700} color="success.main">
+                    ✅ ${((booking.rentalCardPaid || 0) + (booking.rentalCashPaid || 0) - 
+                      (booking.extensions?.reduce((s: number, e: any) => s + (e.totalCost || 0), 0) || 0)
+                    ).toFixed(2)}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {booking.rentalCardPaid > 0 ? "Card" : ""}{booking.rentalCashPaid > 0 ? " + Cash" : ""}
+                  </Typography>
+                </Box>
+              </Box>
+
+              {/* Extensions */}
+              {(booking.extensions || []).map((ext: any, i: number) => {
+                const isPaid = booking.extensionPaymentStatus === "PAID" ||
+                  i < (booking.extensions?.length - 1);
+                return (
+                  <Box key={i} sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider",
+                    display: "flex", justifyContent: "space-between", alignItems: "center",
+                    backgroundColor: isPaid ? "transparent" : "#fff8e1" }}>
+                    <Box>
+                      <Typography variant="body2" fontWeight={600}>
+                        Extension +{ext.additionalDays} day{ext.additionalDays !== 1 ? "s" : ""}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {new Date(ext.originalEndDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} →{" "}
+                        {new Date(ext.newEndDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                        {ext.paymentMethod ? ` · ${ext.paymentMethod}` : ""}
+                      </Typography>
+                    </Box>
+                    <Box textAlign="right">
+                      <Typography variant="body2" fontWeight={700}
+                        color={isPaid ? "success.main" : "warning.dark"}>
+                        {isPaid ? "✅" : "⏳"} ${ext.totalCost?.toFixed(2)}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {isPaid ? "Paid" : "Pending"}
+                      </Typography>
+                    </Box>
+                  </Box>
+                );
+              })}
+
+              {/* Pending extension not yet in array */}
+              {booking.extensionPaymentStatus === "PENDING_PAYMENT" && booking.pendingExtensionTotal > 0 && (
+                <Box sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider",
+                  display: "flex", justifyContent: "space-between", alignItems: "center",
+                  backgroundColor: "#fff8e1" }}>
+                  <Box>
+                    <Typography variant="body2" fontWeight={600}>Extension (awaiting payment)</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      Due: ${booking.pendingExtensionTotal?.toFixed(2)}
+                    </Typography>
+                  </Box>
+                  <Box textAlign="right">
+                    <Typography variant="body2" fontWeight={700} color="warning.dark">
+                      ⏳ ${booking.pendingExtensionTotal?.toFixed(2)}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">Pending</Typography>
+                  </Box>
+                </Box>
+              )}
+
+              {/* Totals */}
+              <Box sx={{ p: 2, backgroundColor: "grey.50" }}>
+                <Stack direction="row" justifyContent="space-between" mb={0.5}>
+                  <Typography variant="body2" color="text.secondary">Total charged</Typography>
+                  <Typography variant="body2" fontWeight={600}>${booking.grandTotal?.toFixed(2)}</Typography>
+                </Stack>
+                <Stack direction="row" justifyContent="space-between" mb={0.5}>
+                  <Typography variant="body2" color="text.secondary">Card payments</Typography>
+                  <Typography variant="body2" color="primary.main">${(booking.rentalCardPaid || 0).toFixed(2)}</Typography>
+                </Stack>
+                <Stack direction="row" justifyContent="space-between" mb={0.5}>
+                  <Typography variant="body2" color="text.secondary">Cash payments</Typography>
+                  <Typography variant="body2" color="success.main">${(booking.rentalCashPaid || 0).toFixed(2)}</Typography>
+                </Stack>
+                <Divider sx={{ my: 1 }}/>
+                {(() => {
+                  const totalPaid = (booking.rentalCardPaid || 0) + (booking.rentalCashPaid || 0);
+                  const outstanding = Math.max(0, booking.grandTotal - totalPaid);
+                  return (
+                    <Stack direction="row" justifyContent="space-between">
+                      <Typography fontWeight={700} color={outstanding > 0.01 ? "error.main" : "success.main"}>
+                        {outstanding > 0.01 ? "Outstanding" : "Fully paid"}
+                      </Typography>
+                      <Typography fontWeight={700} color={outstanding > 0.01 ? "error.main" : "success.main"}>
+                        {outstanding > 0.01 ? `$${outstanding.toFixed(2)}` : "✅ $0.00"}
+                      </Typography>
+                    </Stack>
+                  );
+                })()}
+              </Box>
+            </Box>
+          </Paper>
+
           {/* Extension Pending Payment — resend email */}
           {booking?.extensionPaymentStatus === "PENDING_PAYMENT" && (
             <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, border: "2px solid", borderColor: "info.main" }}>
