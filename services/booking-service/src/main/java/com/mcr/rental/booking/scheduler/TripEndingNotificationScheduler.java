@@ -66,25 +66,6 @@ public class TripEndingNotificationScheduler {
                 long minsOverdue = java.time.temporal.ChronoUnit.MINUTES.between(
                     b.getEndDate(), now);
 
-                // Notify admin
-                emailService.sendRawEmail("support@drivemcr.com",
-                    "⚠️ Overdue Trip — Booking #" + shortId + " (" + minsOverdue + " mins)",
-                    "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
-                    "<h2 style='color:#c62828;'>⚠️ Trip Overdue — Action Required</h2>" +
-                    "<table style='width:100%;border-collapse:collapse;'>" +
-                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
-                    "<tr><td style='padding:8px;color:#666;'>Customer</td><td style='padding:8px;'>" + (userName != null ? userName : "N/A") + "</td></tr>" +
-                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Phone</td><td style='padding:8px;'><a href='tel:" + (userPhone != null ? userPhone : "") + "'>" + (userPhone != null ? userPhone : "N/A") + "</a></td></tr>" +
-                    "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + vehicleName + "</td></tr>" +
-                    "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Was Due</td><td style='padding:8px;color:#c62828;font-weight:bold;'>" + b.getEndDate().toString().substring(0,16).replace("T"," ") + " UTC</td></tr>" +
-                    "<tr><td style='padding:8px;color:#666;'>Overdue By</td><td style='padding:8px;font-weight:bold;color:#c62828;'>" + minsOverdue + " minutes</td></tr>" +
-                    "</table>" +
-                    "<div style='margin-top:16px;padding:12px;background:#ffebee;border-radius:6px;border:1px solid #ffcdd2;'>" +
-                    "<p style='margin:0;color:#c62828;'><strong>Action needed:</strong> Contact the customer immediately to confirm return or arrange extension.</p>" +
-                    "</div>" +
-                    "<div style='margin-top:16px;'><a href='https://drivemcr.com/admin/bookings/" + b.getId() + "' style='background:#c62828;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Booking</a></div>" +
-                    "</div>");
-
                 // Notify customer
                 if (userEmail != null && !userEmail.isBlank()) {
                     String displayName = userName != null ? userName.split(" ")[0] : "there";

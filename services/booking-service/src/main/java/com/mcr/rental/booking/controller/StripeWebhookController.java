@@ -111,15 +111,6 @@ public class StripeWebhookController {
                     String bookingLine = bookingId != null
                         ? "<p>Booking <strong>#" + shortId + "</strong></p>"
                         : "<p>⚠️ No bookingId in metadata — check Stripe dashboard for intent: <strong>" + intent.getId() + "</strong></p>";
-                    emailService.sendRawEmail("support@drivemcr.com",
-                        "✅ Payment Received — " + (bookingId != null ? "Booking #" + shortId : "Unknown Booking") + " ($" + String.format("%.2f", amount) + ")",
-                        "<div style='font-family:Arial;padding:20px;'>" +
-                        "<h2 style='color:#2e7d32;'>✅ Payment Received via Stripe</h2>" +
-                        bookingLine +
-                        "<p>Amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
-                        "<p>Payment Intent: " + intent.getId() + "</p>" +
-                        "<p>Payment method: Card (Stripe)</p>" +
-                        "</div>");
                     System.out.println("[StripeWebhook] PaymentIntent succeeded: " + intent.getId() + " booking=" + bookingId);
 
                     // In-app notifications for payment
