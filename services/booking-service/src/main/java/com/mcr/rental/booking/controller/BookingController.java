@@ -222,7 +222,6 @@ public class BookingController {
         Instant startDate, endDate;
         try {
             java.time.ZoneId cst = java.time.ZoneId.of("America/Chicago");
-            // Anchor to CST: pickup at 10am, return at 6pm so scheduler reminders fire at correct local times
             startDate = java.time.LocalDate.parse(start.substring(0, 10))
                 .atTime(10, 0).atZone(cst).toInstant();
             endDate = java.time.LocalDate.parse(end.substring(0, 10))
@@ -301,7 +300,7 @@ public class BookingController {
             default        -> { rate = vehicle.getDailyRate(); basePrice = rate*days; }
         }
         if (rideshare) mileageOption = "UNLIMITED";
-        double discountPercent = 0.0; // No automatic discounts — weekly/monthly rates are set per vehicle
+        double discountPercent = 0.0;
         double totalPrice  = basePrice - (basePrice * discountPercent / 100.0);
         double taxAmount   = totalPrice * (TAX_RATE / 100.0);
         double grandTotal  = totalPrice + taxAmount;
@@ -337,7 +336,6 @@ public class BookingController {
             String userName    = userClient.getUserName(userId);
             String userPhone   = userClient.getUserPhone(userId);
             String vehicleName = vehicle.getMake() + " " + vehicle.getModel();
-            // In-app notifications
             notificationService.notifyCustomer(userId,
                 "Booking request received",
                 "Your booking for " + vehicleName + " is pending approval.",
@@ -349,7 +347,6 @@ public class BookingController {
             emailService.sendBookingRequested(userEmail, b.getId(), vehicleName,
                 startDate, endDate, grandTotal, deposit);
 
-            // Notify admin
             String shortId = b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase();
             emailService.sendRawEmail("support@drivemcr.com",
                 "🚗 New Booking Request — #" + shortId,
@@ -377,7 +374,7 @@ public class BookingController {
     }
 
     // -----------------------------------------------------------------------
-    // POST /api/bookings/{id}/approve — confirms + sends contract
+    // POST /api/bookings/{id}/approve
     // -----------------------------------------------------------------------
     @PostMapping("/{id}/approve")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
@@ -396,7 +393,6 @@ public class BookingController {
             String     userPhone   = userClient.getUserPhone(b.getUserId());
             VehicleDto vehicle     = vehicleClient.getVehicleById(b.getVehicleId());
             String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
-            // getYear() returns primitive int — no null check needed
             int        vehicleYear = vehicle != null ? vehicle.getYear() : 0;
 
             notificationService.notifyCustomer(b.getUserId(),
@@ -474,11 +470,8 @@ public class BookingController {
     }
 
     // -----------------------------------------------------------------------
-
-    /**
-     * POST /api/bookings/{id}/extend-preview
-     * Customer previews extension cost — checks availability without committing.
-     */
+    // POST /api/bookings/{id}/extend-preview
+    // -----------------------------------------------------------------------
     @PostMapping("/{id}/extend-preview")
     public ResponseEntity<?> previewExtension(@PathVariable("id") String id,
                                                @RequestBody Map<String, Object> body) {
@@ -502,7 +495,6 @@ public class BookingController {
         if (!newEndDate.isAfter(b.getEndDate()))
             return ResponseEntity.badRequest().body(Map.of("error", "New end date must be after current end date"));
 
-        // Block extension if previous extension payment is overdue
         if ("PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()) ||
             "BALANCE_DUE".equals(b.getExtensionPaymentStatus())) {
             return ResponseEntity.badRequest().body(Map.of(
@@ -511,7 +503,6 @@ public class BookingController {
                 " that must be paid before extending further. Please pay your balance first."));
         }
 
-        // Check availability
         RentalSettings extSettings = settingsRepo.findById("global").orElse(new RentalSettings());
         int bufferHours = extSettings.getDropoffBufferHours();
         Instant bufferedNewEnd = newEndDate.plusSeconds(bufferHours * 3600L);
@@ -557,10 +548,9 @@ public class BookingController {
         ));
     }
 
-    /**
-     * POST /api/bookings/{id}/extend-customer
-     * Customer extends booking after payment — no admin required.
-     */
+    // -----------------------------------------------------------------------
+    // POST /api/bookings/{id}/extend-customer
+    // -----------------------------------------------------------------------
     @PostMapping("/{id}/extend-customer")
     public ResponseEntity<?> customerExtend(@PathVariable("id") String id,
                                              @RequestHeader(value = "X-User-Id", required = false) String userId,
@@ -602,7 +592,6 @@ public class BookingController {
         // ── Check $500 threshold — create renewal booking instead ──────────
         double projectedTotal = b.getGrandTotal() + totalCost;
         if (projectedTotal > 500.0) {
-            // Create a new REQUESTED renewal booking
             Booking renewal = new Booking();
             renewal.setUserId(b.getUserId());
             renewal.setVehicleId(b.getVehicleId());
@@ -617,7 +606,7 @@ public class BookingController {
             renewal.setTaxRate(TAX_RATE);
             renewal.setTaxAmount(taxAmount);
             renewal.setGrandTotal(totalCost);
-            renewal.setDepositAmount(0.0);  // deposit waived for renewals
+            renewal.setDepositAmount(0.0);
             renewal.setPickupTime(b.getPickupTime());
             renewal.setDropoffTime(b.getDropoffTime());
             renewal.setMileageOption(b.getMileageOption());
@@ -630,15 +619,13 @@ public class BookingController {
             renewal.setRiskScore(b.getRiskScore());
             renewal.setRiskBucket(b.getRiskBucket());
             renewal.setInsuranceCheckInStatus("WAIVED");
-            renewal.setRenewalFromBookingId(b.getId()); // link to parent
+            renewal.setRenewalFromBookingId(b.getId());
             repo.save(renewal);
 
-            // Close the parent booking so customer can't extend it further
             b.setStatus("COMPLETED");
             b.setExtensionPaymentStatus("PAID");
             repo.save(b);
 
-            // Notify admin
             try {
                 String shortId    = renewal.getId().substring(Math.max(0, renewal.getId().length()-8)).toUpperCase();
                 String parentId   = b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase();
@@ -671,7 +658,6 @@ public class BookingController {
                 System.err.println("[ExtendCustomer] Failed to notify admin of renewal: " + e.getMessage());
             }
 
-            // Notify customer
             try {
                 String userEmail = userClient.getUserEmail(userId);
                 String userName  = userClient.getUserName(userId);
@@ -708,7 +694,6 @@ public class BookingController {
             currentEnd, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, userId, "Customer extension"));
         b.setEndDate(newEndDate);
         b.setRentalDays(b.getRentalDays() + additionalDays);
-        // Reset trip ending notification flags so scheduler fires again for new end date
         b.setTripEndingNotificationSent(false);
         b.setTripEnding4HrSent(false);
         b.setTripEnding1HrSent(false);
@@ -717,7 +702,6 @@ public class BookingController {
         b.setGrandTotal(b.getGrandTotal() + totalCost);
         repo.save(b);
 
-        // In-app notifications for extension
         notificationService.notifyCustomer(userId,
             "Trip extended",
             "Your trip has been extended by " + additionalDays + " day" + (additionalDays > 1 ? "s" : "") + ".",
@@ -727,12 +711,10 @@ public class BookingController {
             "Customer extended booking by " + additionalDays + " day" + (additionalDays > 1 ? "s" : "") + ".",
             "EXTENSION", b.getId());
 
-        // Send notifications
         try {
             String shortId     = b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase();
             String userEmail   = userClient.getUserEmail(userId);
             String userName    = userClient.getUserName(userId);
-            String userPhone   = userClient.getUserPhone(userId);
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null
                 ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
@@ -740,7 +722,6 @@ public class BookingController {
             String displayName = userName != null ? userName.split(" ")[0] : "there";
             String newEndStr   = newEndDate.toString().substring(0, 10);
 
-            // Notify customer
             if (userEmail != null && !userEmail.isBlank()) {
                 emailService.sendRawEmail(userEmail,
                     "Trip Extended — Booking #" + shortId + " | MCR Car Rental",
@@ -766,7 +747,6 @@ public class BookingController {
                     "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental · <a href='https://drivemcr.com' style='color:#aaa;'>drivemcr.com</a></div>" +
                     "</div>");
             }
-
         } catch (Exception e) {
             System.err.println("[ExtendCustomer] Failed to send extension emails: " + e.getMessage());
         }
@@ -778,10 +758,10 @@ public class BookingController {
             "totalCost", totalCost
         ));
     }
-    /**
-     * PATCH /api/bookings/{id}/stripe-customer
-     * Saves Stripe customer and payment method IDs for future off-session charges.
-     */
+
+    // -----------------------------------------------------------------------
+    // PATCH /api/bookings/{id}/stripe-customer
+    // -----------------------------------------------------------------------
     @PatchMapping("/{id}/stripe-customer")
     public ResponseEntity<?> saveStripeCustomer(@PathVariable("id") String id,
                                                  @RequestBody Map<String, Object> body) {
@@ -796,10 +776,9 @@ public class BookingController {
         return ResponseEntity.ok(Map.of("status", "saved"));
     }
 
-    /**
-     * PATCH /api/bookings/{id}/deposit-intent
-     * Saves the Stripe PaymentIntent ID for the deposit payment on the booking.
-     */
+    // -----------------------------------------------------------------------
+    // PATCH /api/bookings/{id}/deposit-intent
+    // -----------------------------------------------------------------------
     @PatchMapping("/{id}/deposit-intent")
     public ResponseEntity<?> saveDepositIntent(@PathVariable("id") String id,
                                                 @RequestBody Map<String, Object> body) {
@@ -814,7 +793,8 @@ public class BookingController {
         return ResponseEntity.ok(Map.of("status", "saved"));
     }
 
-    // POST /api/bookings/{id}/extend — extends trip + sends updated contract
+    // -----------------------------------------------------------------------
+    // POST /api/bookings/{id}/extend — admin-initiated extension
     // -----------------------------------------------------------------------
     @PostMapping("/{id}/extend")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER', 'DELEGATE_FINANCIAL')")
@@ -838,7 +818,6 @@ public class BookingController {
         if (!newEndDate.isAfter(b.getEndDate()))
             return ResponseEntity.badRequest().body(Map.of("error", "newEndDate must be after current end date"));
 
-        // Block extension if there's already a pending payment
         if ("PENDING_PAYMENT".equals(b.getExtensionPaymentStatus())
                 || "PENDING_CASH".equals(b.getExtensionPaymentStatus())) {
             return ResponseEntity.badRequest().body(Map.of(
@@ -846,7 +825,6 @@ public class BookingController {
         }
 
         Instant currentEnd = b.getEndDate();
-        // Apply dropoff buffer from settings
         RentalSettings extSettings = settingsRepo.findById("global").orElse(new RentalSettings());
         int bufferHours = extSettings.getDropoffBufferHours();
         Instant bufferedNewEnd = newEndDate.plusSeconds(bufferHours * 3600L);
@@ -867,8 +845,7 @@ public class BookingController {
             ));
         }
 
-        // Compare dates only (ignore time) to avoid timezone issues
-        java.time.LocalDate currentEndDate = currentEnd.atZone(java.time.ZoneId.of("America/Chicago")).toLocalDate();
+        java.time.LocalDate currentEndDate  = currentEnd.atZone(java.time.ZoneId.of("America/Chicago")).toLocalDate();
         java.time.LocalDate newEndLocalDate = newEndDate.atZone(java.time.ZoneId.of("America/Chicago")).toLocalDate();
         int    additionalDays = (int) (newEndLocalDate.toEpochDay() - currentEndDate.toEpochDay());
         double extensionCost  = additionalDays * b.getDailyRate();
@@ -890,7 +867,7 @@ public class BookingController {
         b.setExtensionReminder1Sent(false);
         b.setExtensionReminder2Sent(false);
 
-        // Save extension as pending payment — customer must pay before dates update
+        // Save extension as pending payment
         b.setExtensionPaymentStatus("PENDING_PAYMENT");
         b.setPendingExtensionEndDate(newEndDate.toString());
         b.setPendingExtensionCost(extensionCost);
@@ -907,7 +884,6 @@ public class BookingController {
             String     vehicleName = vehicle != null ? vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
             int        vehicleYear = vehicle != null ? vehicle.getYear() : 0;
 
-            // Send payment request email with updated contract preview
             System.out.println("[EXTENSION DEBUG] additionalDays=" + additionalDays
                 + " dailyRate=" + b.getDailyRate()
                 + " extensionCost=" + extensionCost
@@ -921,7 +897,6 @@ public class BookingController {
                 vehicle != null ? vehicle.getModel() : "",
                 vehicleYear, b);
 
-            // Admin notification
             emailService.sendRawEmail("support@drivemcr.com",
                 "📅 Trip Extension Requested #" + b.getId().substring(Math.max(0,b.getId().length()-8)).toUpperCase() + " — " + vehicleName,
                 "<div style='font-family:Arial;padding:20px;'>" +
@@ -949,6 +924,8 @@ public class BookingController {
         Optional<Booking> opt = repo.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         Booking b = opt.get();
+
+        // Core booking fields
         if (body.containsKey("status"))    b.setStatus(body.get("status").toString());
         if (body.containsKey("startDate")) b.setStartDate(Instant.parse(body.get("startDate").toString()));
         if (body.containsKey("endDate"))   b.setEndDate(Instant.parse(body.get("endDate").toString()));
@@ -960,6 +937,7 @@ public class BookingController {
             b.setTaxAmount(tax);      b.setGrandTotal(base + tax);
             b.setTotalPrice(base);
         }
+
         // Notification flags
         if (body.containsKey("tripEndingNotificationSent"))
             b.setTripEndingNotificationSent(Boolean.parseBoolean(body.get("tripEndingNotificationSent").toString()));
@@ -969,6 +947,9 @@ public class BookingController {
             b.setTripEnding1HrSent(Boolean.parseBoolean(body.get("tripEnding1HrSent").toString()));
         if (body.containsKey("reviewRequestSent"))
             b.setReviewRequestSent(Boolean.parseBoolean(body.get("reviewRequestSent").toString()));
+        if (body.containsKey("overdueNoticeSent"))
+            b.setOverdueNoticeSent(Boolean.parseBoolean(body.get("overdueNoticeSent").toString()));
+
         // Payment fields
         if (body.containsKey("rentalCardPaid"))
             b.setRentalCardPaid(Double.parseDouble(body.get("rentalCardPaid").toString()));
@@ -982,6 +963,25 @@ public class BookingController {
             b.setGrandTotal(Double.parseDouble(body.get("grandTotal").toString()));
         if (body.containsKey("extensionPaymentStatus"))
             b.setExtensionPaymentStatus(body.get("extensionPaymentStatus").toString());
+
+        // Extension fields
+        if (body.containsKey("extensionAmountDue"))
+            b.setExtensionAmountDue(Double.parseDouble(body.get("extensionAmountDue").toString()));
+        if (body.containsKey("extensionReminder1Sent"))
+            b.setExtensionReminder1Sent(Boolean.parseBoolean(body.get("extensionReminder1Sent").toString()));
+        if (body.containsKey("extensionReminder2Sent"))
+            b.setExtensionReminder2Sent(Boolean.parseBoolean(body.get("extensionReminder2Sent").toString()));
+        if (body.containsKey("pendingExtensionEndDate")) {
+            Object v = body.get("pendingExtensionEndDate");
+            b.setPendingExtensionEndDate(v == null ? null : v.toString());
+        }
+        if (body.containsKey("pendingExtensionTotal"))
+            b.setPendingExtensionTotal(Double.parseDouble(body.get("pendingExtensionTotal").toString()));
+        if (body.containsKey("pendingExtensionCost"))
+            b.setPendingExtensionCost(Double.parseDouble(body.get("pendingExtensionCost").toString()));
+        if (body.containsKey("pendingExtensionTax"))
+            b.setPendingExtensionTax(Double.parseDouble(body.get("pendingExtensionTax").toString()));
+
         // Auto-compute collected flags
         double totalRentalPaid  = b.getRentalCardPaid() + b.getRentalCashPaid();
         double totalDepositPaid = b.getDepositCardPaid() + b.getDepositCashPaid();
@@ -989,6 +989,7 @@ public class BookingController {
             b.setRentalFeeCollected(true);
         if (b.getDepositAmount() <= 0.01 || totalDepositPaid >= b.getDepositAmount() - 0.01)
             b.setDepositCollected(true);
+
         repo.save(b);
         return ResponseEntity.ok(b);
     }
@@ -1076,13 +1077,8 @@ public class BookingController {
         };
     }
 
-    /**
-     * GET /api/bookings/host/{hostId}
-     * Returns all bookings for vehicles owned by a host.
-     */
     @GetMapping("/host/{hostId}")
     public ResponseEntity<?> getBookingsByHost(@PathVariable("hostId") String hostId) {
-        // Get all vehicle IDs for this host from vehicle service
         try {
             List<com.mcr.rental.booking.client.VehicleDto> hostVehicles =
                 vehicleClient.getVehiclesByHost(hostId);
