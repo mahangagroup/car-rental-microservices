@@ -11,7 +11,7 @@ import CloseIcon        from "@mui/icons-material/Close";
 import CancelIcon       from "@mui/icons-material/Cancel";
 import DescriptionIcon  from "@mui/icons-material/Description";
 import ExtensionIcon    from "@mui/icons-material/Extension";
-import DirectionsCarOffIcon from "@mui/icons-material/DirectionsCarOff";
+import BlockIcon from "@mui/icons-material/Block";
 import ScheduleIcon     from "@mui/icons-material/Schedule";
 import CalendarMonthIcon from "@mui/icons-material/CalendarMonth";
 import api from "../api/client";
@@ -524,7 +524,7 @@ const AdminBookings: React.FC = () => {
                                   sx={{ color: "error.main" }}
                                   disabled={!!actionLoading}
                                   onClick={() => { setNoVehicleId(b.id); setNoVehicleNote(""); }}>
-                                  <DirectionsCarOffIcon fontSize="small" />
+                                  <BlockIcon fontSize="small" />
                                 </IconButton>
                               </Tooltip>
                             )}
