@@ -97,10 +97,8 @@ public class AdminBookingController {
         this.vehicleClient   = vehicleClient;
     }
 
-
     /**
      * POST /api/admin/bookings/{id}/send-ending-notification
-     * Admin manually sends the "trip ending soon" email with drop-off details.
      */
     @PostMapping("/api/admin/bookings/{id}/send-ending-notification")
     public ResponseEntity<?> sendEndingNotification(@PathVariable("id") String id,
@@ -132,8 +130,7 @@ public class AdminBookingController {
 
             emailService.sendTripEndingSoon(
                 userEmail, b.getId(), vehicleName, b.getEndDate(),
-                dropoffLocation, dropoffTime
-            );
+                dropoffLocation, dropoffTime);
 
             b.setTripEndingNotificationSent(true);
             bookingRepo.save(b);
@@ -145,20 +142,11 @@ public class AdminBookingController {
     }
 
     /**
-     * POST /api/admin/bookings/{id}/send-review-request
-     * Admin manually sends a review-request email (MCR vehicle page + Google review link).
-     */
-    /**
-     * POST /api/admin/bookings/{id}/send-checkout-receipt
-     * Sends a trip summary receipt to the customer after checkout.
-     */
-    /**
-     * POST /api/admin/bookings/{id}/send-custom-receipt
-     * Sends a custom receipt for any manual payment or refund.
-     */
-    /**
      * POST /api/admin/bookings/{id}/generate-invoice
      * Creates and sends a Stripe invoice to the customer.
+     * Always sets pendingExtensionEndDate before creating the invoice so the
+     * invoice.payment_succeeded webhook can auto-extend the booking on payment.
+     * If nextEndDate is not provided, defaults to current endDate + 1 day at 6pm CST.
      */
     @PostMapping("/api/admin/bookings/{id}/generate-invoice")
     public ResponseEntity<?> generateInvoice(
@@ -223,33 +211,59 @@ public class AdminBookingController {
 
             for (com.stripe.model.Invoice existing : existingInvoices.getData()) {
                 if (bookingId.equals(existing.getMetadata().get("bookingId"))) {
-                    // Return existing invoice instead of creating duplicate
                     return ResponseEntity.ok(Map.of(
-                        "status", "existing",
-                        "invoiceId", existing.getId(),
+                        "status",     "existing",
+                        "invoiceId",  existing.getId(),
                         "invoiceUrl", existing.getHostedInvoiceUrl() != null ? existing.getHostedInvoiceUrl() : "",
-                        "to", userEmail,
-                        "amount", amount,
-                        "message", "An open invoice already exists for this booking. Returning existing invoice."
+                        "to",         userEmail,
+                        "amount",     amount,
+                        "message",    "An open invoice already exists for this booking. Returning existing invoice."
                     ));
                 }
             }
 
-            // Set pending extension on booking so webhook can auto-extend
+            // ── Set pending extension on booking so webhook can auto-extend ──────
+            // If nextEndDate is not provided by admin, default to endDate + 1 day at 6pm CST.
+            // This guarantees pendingExtensionEndDate is ALWAYS set before the invoice is sent,
+            // so invoice.payment_succeeded webhook can always advance the booking date on payment.
             String nextDateStr = body.getOrDefault("nextEndDate", "").toString();
+            java.time.Instant nextEnd;
             if (!nextDateStr.isBlank()) {
                 try {
-                    java.time.Instant nextEnd = java.time.Instant.parse(nextDateStr);
-                    b.setPendingExtensionEndDate(nextEnd.toString());
-                    b.setPendingExtensionTotal(amount);
-                    b.setPendingExtensionCost(amount / 1.0825);
-                    b.setPendingExtensionTax(amount - (amount / 1.0825));
-                    b.setExtensionPaymentStatus("PENDING_PAYMENT");
-                    bookingRepo.save(b);
-                } catch (Exception ignored) {}
+                    nextEnd = java.time.Instant.parse(nextDateStr);
+                } catch (Exception e) {
+                    System.err.println("[GenerateInvoice] Could not parse nextEndDate '"
+                        + nextDateStr + "': " + e.getMessage() + " — falling back to endDate+1day");
+                    nextEnd = b.getEndDate()
+                        .atZone(java.time.ZoneId.of("America/Chicago"))
+                        .toLocalDate().plusDays(1)
+                        .atTime(18, 0)
+                        .atZone(java.time.ZoneId.of("America/Chicago"))
+                        .toInstant();
+                }
+            } else {
+                // No date provided — default to current endDate + 1 day at 6pm CST
+                nextEnd = b.getEndDate()
+                    .atZone(java.time.ZoneId.of("America/Chicago"))
+                    .toLocalDate().plusDays(1)
+                    .atTime(18, 0)
+                    .atZone(java.time.ZoneId.of("America/Chicago"))
+                    .toInstant();
+                System.out.println("[GenerateInvoice] No nextEndDate provided — defaulting to " + nextEnd
+                    + " for booking " + bookingId);
             }
+            b.setPendingExtensionEndDate(nextEnd.toString());
+            b.setPendingExtensionTotal(amount);
+            b.setPendingExtensionCost(amount / 1.0825);
+            b.setPendingExtensionTax(amount - (amount / 1.0825));
+            b.setExtensionPaymentStatus("PENDING_PAYMENT");
+            b.setExtensionReminder1Sent(false);
+            b.setExtensionReminder2Sent(false);
+            bookingRepo.save(b);
+            System.out.println("[GenerateInvoice] pendingExtensionEndDate=" + nextEnd
+                + " amount=$" + amount + " booking=" + bookingId);
 
-            // Create invoice first
+            // ── Create Stripe invoice ─────────────────────────────────────────────
             com.stripe.param.InvoiceCreateParams invoiceParams =
                 com.stripe.param.InvoiceCreateParams.builder()
                     .setCustomer(stripeCustomerId)
@@ -262,7 +276,7 @@ public class AdminBookingController {
             com.stripe.model.Invoice invoice =
                 com.stripe.model.Invoice.create(invoiceParams);
 
-            // Add item to the invoice
+            // Add line item
             com.stripe.param.InvoiceItemCreateParams itemParams =
                 com.stripe.param.InvoiceItemCreateParams.builder()
                     .setCustomer(stripeCustomerId)
@@ -278,8 +292,9 @@ public class AdminBookingController {
             // Send the invoice
             invoice = invoice.sendInvoice();
 
-            // Send copy to admin
             String invoiceUrl = invoice.getHostedInvoiceUrl() != null ? invoice.getHostedInvoiceUrl() : "";
+
+            // Notify admin
             emailService.sendRawEmail("support@drivemcr.com",
                 "📄 Invoice Sent — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
                 "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
@@ -290,18 +305,20 @@ public class AdminBookingController {
                 "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Email</td><td style='padding:8px;'>" + userEmail + "</td></tr>" +
                 "<tr><td style='padding:8px;color:#666;'>Amount</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$" + String.format("%.2f", amount) + "</td></tr>" +
                 "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Due In</td><td style='padding:8px;'>" + daysUntilDue + " day(s)</td></tr>" +
-                "<tr><td style='padding:8px;color:#666;'>Description</td><td style='padding:8px;'>" + description + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Auto-Extends To</td><td style='padding:8px;font-weight:bold;color:#1976d2;'>" + nextEnd.toString().substring(0,10) + " 6pm CST</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Description</td><td style='padding:8px;'>" + description + "</td></tr>" +
                 "</table>" +
                 (invoiceUrl.isBlank() ? "" :
                 "<div style='margin-top:16px;'><a href='" + invoiceUrl + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Invoice →</a></div>") +
                 "</div>");
 
             return ResponseEntity.ok(Map.of(
-                "status", "sent",
-                "invoiceId", invoice.getId(),
+                "status",     "sent",
+                "invoiceId",  invoice.getId(),
                 "invoiceUrl", invoiceUrl,
-                "to", userEmail,
-                "amount", amount
+                "to",         userEmail,
+                "amount",     amount,
+                "autoExtendsTo", nextEnd.toString()
             ));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
@@ -356,7 +373,7 @@ public class AdminBookingController {
                 "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Date</td><td style='padding:8px;'>" + java.time.LocalDate.now().toString() + "</td></tr>" +
                 (note.isBlank() ? "" : "<tr><td style='padding:8px;color:#666;'>Note</td><td style='padding:8px;'>" + note + "</td></tr>") +
                 "</table></div>" +
-                "<p>Please keep this email as your receipt. If you have any questions, contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a>.</p>" +
+                "<p>Please keep this email as your receipt. Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> with any questions.</p>" +
                 "<p>Thank you for choosing MCR Car Rental!</p>" +
                 "</div>" +
                 "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental · <a href='https://drivemcr.com' style='color:#aaa;'>drivemcr.com</a></div>" +
@@ -387,33 +404,31 @@ public class AdminBookingController {
             if (userEmail == null || userEmail.isBlank())
                 return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
 
-            String depositAction      = body.getOrDefault("depositAction", "release").toString();
-            double partialRefund      = Double.parseDouble(body.getOrDefault("partialRefundAmount", "0").toString());
-            double additionalCharge   = Double.parseDouble(body.getOrDefault("additionalCharge", "0").toString());
+            String depositAction        = body.getOrDefault("depositAction", "release").toString();
+            double partialRefund        = Double.parseDouble(body.getOrDefault("partialRefundAmount", "0").toString());
+            double additionalCharge     = Double.parseDouble(body.getOrDefault("additionalCharge", "0").toString());
             String additionalChargeDesc = body.getOrDefault("additionalChargeDesc", "").toString();
-            String notes              = body.getOrDefault("notes", "").toString();
+            String notes                = body.getOrDefault("notes", "").toString();
 
-            VehicleDto vehicle   = vehicleClient.getVehicleById(b.getVehicleId());
-            String vehicleName   = vehicle != null
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null
                 ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
                 : "your vehicle";
 
-            String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+            String shortId     = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
             String displayName = userName != null ? userName.split(" ")[0] : "there";
 
-            // Build deposit summary
-            String depositSummary;
-            String depositColor;
+            String depositSummary, depositColor;
             if ("release".equals(depositAction)) {
                 depositSummary = "✅ Released — $" + String.format("%.2f", b.getDepositAmount()) + " returned to your payment method";
-                depositColor = "#2e7d32";
+                depositColor   = "#2e7d32";
             } else if ("partial".equals(depositAction)) {
-                double kept = b.getDepositAmount() - partialRefund;
+                double kept  = b.getDepositAmount() - partialRefund;
                 depositSummary = "⚡ Partial — $" + String.format("%.2f", partialRefund) + " returned · $" + String.format("%.2f", kept) + " retained for damages";
-                depositColor = "#e65100";
+                depositColor   = "#e65100";
             } else {
                 depositSummary = "🔒 Retained — $" + String.format("%.2f", b.getDepositAmount()) + " retained for damages";
-                depositColor = "#c62828";
+                depositColor   = "#c62828";
             }
 
             String additionalSection = additionalCharge > 0
@@ -429,7 +444,7 @@ public class AdminBookingController {
                 "<div style='padding:32px;background:#f9f9f9;'>" +
                 "<h2 style='color:#1565C0;margin-top:0;'>🚗 Trip Complete — Thank You!</h2>" +
                 "<p>Hi " + displayName + ",</p>" +
-                "<p>Your rental has been successfully checked out. Here's a summary of your trip:</p>" +
+                "<p>Your rental has been successfully checked out. Here's a summary:</p>" +
                 "<div style='background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #e0e0e0;'>" +
                 "<table style='width:100%;border-collapse:collapse;'>" +
                 "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
@@ -443,8 +458,7 @@ public class AdminBookingController {
                 (notes.isBlank() ? "" :
                 "<div style='background:#fff8e1;border-radius:8px;padding:16px;margin:16px 0;border:1px solid #ffe082;'>" +
                 "<p style='margin:0;color:#666;font-size:14px;'><strong>Note from MCR:</strong> " + notes + "</p></div>") +
-                "<p>We hope you enjoyed your rental! Please don't hesitate to reach out if you have any questions about your receipt.</p>" +
-                "<p style='color:#666;font-size:14px;'>Questions? <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> · <a href='tel:+14692155413'>(469) 215-5413</a></p>" +
+                "<p>We hope you enjoyed your rental! Questions? <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> · <a href='tel:+14692155413'>(469) 215-5413</a></p>" +
                 "</div>" +
                 "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental · <a href='https://drivemcr.com' style='color:#aaa;'>drivemcr.com</a></div>" +
                 "</div>";
@@ -460,7 +474,6 @@ public class AdminBookingController {
 
     /**
      * POST /api/admin/bookings/{id}/notify-vehicle-swap
-     * Notifies customer that their vehicle has been swapped.
      */
     @PostMapping("/api/admin/bookings/{id}/notify-vehicle-swap")
     public ResponseEntity<?> notifyVehicleSwap(
@@ -490,7 +503,6 @@ public class AdminBookingController {
             String newVehicleName = newVehicle != null
                 ? newVehicle.getYear() + " " + newVehicle.getMake() + " " + newVehicle.getModel()
                 : "a replacement vehicle";
-
             String displayName = userName != null ? userName.split(" ")[0] : "there";
 
             emailService.sendRawEmail(userEmail,
@@ -509,18 +521,19 @@ public class AdminBookingController {
                 "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Dates</td><td style='padding:8px;'>" + b.getStartDate().toString().substring(0,10) + " → " + b.getEndDate().toString().substring(0,10) + "</td></tr>" +
                 (reason.isBlank() ? "" : "<tr><td style='padding:8px;color:#666;'>Reason</td><td style='padding:8px;'>" + reason + "</td></tr>") +
                 "</table></div>" +
-                "<p>All other booking details remain the same. We apologize for any inconvenience and appreciate your understanding.</p>" + (priceDiff > 0.01 ? "<p style='color:#e65100;'>Note: There is a price difference of <strong>$" + String.format(".2f", priceDiff) + "</strong>. Our team will contact you to arrange payment.</p>" : priceDiff < -0.01 ? "<p style='color:#2e7d32;'>Note: The new vehicle is less expensive. We will process a refund of <strong>$" + String.format(".2f", Math.abs(priceDiff)) + "</strong> to your original payment method.</p>" : "") + "" +
-                "<p>Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
+                "<p>All other booking details remain the same. We apologize for any inconvenience.</p>" +
+                (priceDiff > 0.01 ? "<p style='color:#e65100;'>Note: There is a price difference of <strong>$" + String.format("%.2f", priceDiff) + "</strong>. Our team will contact you to arrange payment.</p>" :
+                 priceDiff < -0.01 ? "<p style='color:#2e7d32;'>Note: The new vehicle is less expensive. We will process a refund of <strong>$" + String.format("%.2f", Math.abs(priceDiff)) + "</strong>.</p>" : "") +
+                "<p>Questions? <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
                 "</div>" +
                 "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental</div>" +
                 "</div>");
 
-            // Also notify admin
             emailService.sendRawEmail("support@drivemcr.com",
                 "🔄 Vehicle Swapped — Booking #" + shortId,
                 "<div style='font-family:Arial;padding:20px;'>" +
                 "<h2 style='color:#e65100;'>🔄 Vehicle Swap Completed</h2>" +
-                "<p>Booking <strong>#" + shortId + "</strong> has been reassigned to <strong>" + newVehicleName + "</strong>.</p>" +
+                "<p>Booking <strong>#" + shortId + "</strong> reassigned to <strong>" + newVehicleName + "</strong>.</p>" +
                 (reason.isBlank() ? "" : "<p>Reason: " + reason + "</p>") +
                 "<p>Customer has been notified by email.</p>" +
                 "</div>");
@@ -545,18 +558,12 @@ public class AdminBookingController {
             String userEmail = userClient.getUserEmail(b.getUserId());
             if (userEmail == null || userEmail.isBlank())
                 return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
-
             String userName = userClient.getUserName(b.getUserId());
-
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             String vehicleName = vehicle != null
                 ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
                 : "your vehicle";
-
-            emailService.sendReviewRequest(
-                userEmail, userName, b.getId(), vehicleName, b.getVehicleId()
-            );
-
+            emailService.sendReviewRequest(userEmail, userName, b.getId(), vehicleName, b.getVehicleId());
             return ResponseEntity.ok(Map.of("status", "sent", "to", userEmail));
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
@@ -568,35 +575,27 @@ public class AdminBookingController {
         return id.substring(id.length() - 8).toUpperCase();
     }
 
-
     /**
      * GET /api/admin/bookings/{id}/contracts/debug
-     * Lists all contracts for a booking with tokens and statuses (for debugging signing link issues).
      */
     @GetMapping("/api/admin/bookings/{id}/contracts/debug")
     public ResponseEntity<?> debugContracts(@PathVariable("id") String bookingId) {
         List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
         List<Map<String, Object>> result = contracts.stream().map(c -> {
             Map<String, Object> m = new java.util.HashMap<>();
-            m.put("contractId", c.getId());
-            m.put("status", c.getStatus());
+            m.put("contractId",  c.getId());
+            m.put("status",      c.getStatus());
             m.put("signingToken", c.getSigningToken());
-            m.put("signingUrl", c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : null);
-            m.put("sentAt", c.getSentAt());
+            m.put("signingUrl",  c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : null);
+            m.put("sentAt",      c.getSentAt());
             m.put("renterEmail", c.getRenterEmail());
             return m;
         }).collect(Collectors.toList());
         return ResponseEntity.ok(result);
     }
 
-    // ── Manual booking ────────────────────────────────────────────────────────
-
     /**
      * POST /api/admin/bookings/manual
-     * Admin creates a booking on behalf of a customer.
-     * Body: { userId, vehicleId, startDate, endDate, pickupTime, dropoffTime,
-     *         rentalType, mileageOption, rideshareBooking, totalPrice,
-     *         depositAmount, dailyRate, notes }
      */
     @PostMapping("/api/admin/bookings/manual")
     public ResponseEntity<?> createManualBooking(
@@ -613,7 +612,6 @@ public class AdminBookingController {
             b.setVehicleId(body.getOrDefault("vehicleId", "").toString());
             String startStr = body.get("startDate").toString();
             String endStr   = body.get("endDate").toString();
-            // Use noon CDT (17:00 UTC) to avoid date rollback in Central Time
             if (!startStr.contains("T")) startStr = startStr + "T17:00:00Z";
             if (!endStr.contains("T"))   endStr   = endStr   + "T17:00:00Z";
             b.setStartDate(Instant.parse(startStr));
@@ -623,16 +621,13 @@ public class AdminBookingController {
             b.setRentalType(body.getOrDefault("rentalType", "DAILY").toString());
             b.setMileageOption(body.getOrDefault("mileageOption", "UNLIMITED").toString());
             b.setRideshareBooking(Boolean.parseBoolean(body.getOrDefault("rideshareBooking","false").toString()));
-            b.setStatus("CONFIRMED"); // admin bookings are auto-confirmed
+            b.setStatus("CONFIRMED");
             b.setRiskScore(0);
             b.setRiskBucket("LOW");
 
-            if (body.containsKey("dailyRate"))
-                b.setDailyRate(Double.parseDouble(body.get("dailyRate").toString()));
-            if (body.containsKey("totalPrice"))
-                b.setTotalPrice(Double.parseDouble(body.get("totalPrice").toString()));
-            if (body.containsKey("depositAmount"))
-                b.setDepositAmount(Double.parseDouble(body.get("depositAmount").toString()));
+            if (body.containsKey("dailyRate"))    b.setDailyRate(Double.parseDouble(body.get("dailyRate").toString()));
+            if (body.containsKey("totalPrice"))   b.setTotalPrice(Double.parseDouble(body.get("totalPrice").toString()));
+            if (body.containsKey("depositAmount")) b.setDepositAmount(Double.parseDouble(body.get("depositAmount").toString()));
 
             long days = java.time.Duration.between(b.getStartDate(), b.getEndDate()).toDays();
             b.setRentalDays((int) Math.max(1, days));
@@ -649,7 +644,6 @@ public class AdminBookingController {
                 b.setDepositAmount(Math.max(100.0, b.getGrandTotal() * 0.20));
 
             b.setInsuranceCheckInStatus("INSURANCE_PENDING");
-
             bookingRepo.save(b);
             System.out.println("[AdminBooking] Manual booking created by " + adminId + " for user " + b.getUserId());
 
@@ -663,13 +657,8 @@ public class AdminBookingController {
         }
     }
 
-    // ── Contract ──────────────────────────────────────────────────────────────
-
     /**
      * POST /api/admin/bookings/{id}/contract/generate
-     * Generates a rental contract and returns the signing URL.
-     * Body: { renterName, renterEmail, renterPhone, renterLicenseNumber,
-     *         renterLicenseState, cashPaid, cardPaid, specialTerms }
      */
     @PostMapping("/api/admin/bookings/{id}/contract/generate")
     public ResponseEntity<?> generateContract(
@@ -682,9 +671,7 @@ public class AdminBookingController {
             return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
 
         Optional<Booking> bookingOpt = bookingRepo.findById(bookingId);
-        if (bookingOpt.isEmpty())
-            return ResponseEntity.notFound().build();
-
+        if (bookingOpt.isEmpty()) return ResponseEntity.notFound().build();
         Booking b = bookingOpt.get();
 
         RentalContract c = new RentalContract();
@@ -702,12 +689,12 @@ public class AdminBookingController {
         c.setPickupTime(b.getPickupTime());
         c.setDropoffTime(b.getDropoffTime());
         c.setDailyRate(b.getDailyRate());
+
         double customTotal = body.containsKey("customTotal") && Double.parseDouble(body.get("customTotal").toString()) > 0
             ? Double.parseDouble(body.get("customTotal").toString())
             : b.getGrandTotal();
         c.setTotalAmount(customTotal);
 
-        // Sync booking grandTotal with contract custom total
         double syncCash = body.containsKey("cashPaid") ? Double.parseDouble(body.getOrDefault("cashPaid","0").toString()) : 0;
         double syncCard = body.containsKey("cardPaid") ? Double.parseDouble(body.getOrDefault("cardPaid","0").toString()) : 0;
         if (body.containsKey("customTotal") && Double.parseDouble(body.get("customTotal").toString()) > 0) {
@@ -716,6 +703,7 @@ public class AdminBookingController {
             b.setRentalCardPaid(syncCard);
             bookingRepo.save(b);
         }
+
         c.setDepositAmount(b.getDepositAmount());
         c.setMileageOption(b.getMileageOption());
         c.setMilesPerDay(b.getMilesPerDay());
@@ -731,9 +719,7 @@ public class AdminBookingController {
         c.setBalanceDue(Math.max(0, customTotal - cashPaid - cardPaid));
 
         contractRepo.save(c);
-        System.out.println("[AdminBooking] Contract saved with id=" + c.getId() + " bookingId=" + bookingId);
         String signingUrl = contractService.generateSigningToken(c);
-        System.out.println("[AdminBooking] Signing URL generated: " + signingUrl);
 
         return ResponseEntity.ok(Map.of(
             "contractId", c.getId(),
@@ -745,23 +731,18 @@ public class AdminBookingController {
 
     /**
      * GET /api/admin/bookings/{id}/contract
-     * Get all contracts for a booking.
      */
     @GetMapping("/api/admin/bookings/{id}/contract")
     public ResponseEntity<?> getContract(
             @PathVariable("id") String bookingId,
             @RequestHeader(value = "X-User-Role", required = false) String role) {
-
         if (!isAdmin(role))
             return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
-
-        List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
-        return ResponseEntity.ok(contracts);
+        return ResponseEntity.ok(contractRepo.findByBookingId(bookingId));
     }
 
     /**
-     * GET /api/contracts/sign/{token}
-     * PUBLIC — get contract details for signing page.
+     * GET /api/contracts/sign/{token} — PUBLIC
      */
     @GetMapping("/api/contracts/sign/{token}")
     public ResponseEntity<?> getContractForSigning(@PathVariable("token") String token) {
@@ -776,9 +757,7 @@ public class AdminBookingController {
     }
 
     /**
-     * POST /api/contracts/sign/{token}
-     * PUBLIC — submit signature.
-     * Body: { signedName, signatureData (base64 PNG) }
+     * POST /api/contracts/sign/{token} — PUBLIC
      */
     @PostMapping("/api/contracts/sign/{token}")
     public ResponseEntity<?> submitSignature(
@@ -802,12 +781,10 @@ public class AdminBookingController {
 
                 System.out.println("[Contract] Signed by " + c.getSignedName() + " for booking " + c.getBookingId());
 
-                // Send signed contract emails
                 try {
-                    String shortId = c.getBookingId().substring(Math.max(0, c.getBookingId().length()-8)).toUpperCase();
+                    String shortId  = c.getBookingId().substring(Math.max(0, c.getBookingId().length()-8)).toUpperCase();
                     String signedAt = c.getSignedAt().toString().substring(0, 19).replace("T", " ") + " UTC";
 
-                    // Email admin
                     emailService.sendRawEmail("support@drivemcr.com",
                         "✅ Contract Signed — Booking #" + shortId,
                         "<div style='font-family:Arial;padding:20px;max-width:600px;'>" +
@@ -824,7 +801,6 @@ public class AdminBookingController {
                         "<a href='https://drivemcr.com/admin/bookings/" + c.getBookingId() + "' style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;'>View Booking</a>" +
                         "</div></div>");
 
-                    // Email customer confirmation
                     String customerEmail = userClient.getUserEmail(c.getUserId());
                     if (customerEmail != null) {
                         emailService.sendRawEmail(customerEmail,
@@ -840,7 +816,7 @@ public class AdminBookingController {
                             "<tr><td style='padding:8px;color:#666;'>Total</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", c.getTotalAmount()) + "</td></tr>" +
                             "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Signed At</td><td style='padding:8px;'>" + signedAt + "</td></tr>" +
                             "</table>" +
-                            "<p>Please keep this email as confirmation of your signed agreement. If you have any questions, contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> or call us.</p>" +
+                            "<p>Please keep this email as confirmation of your signed agreement. Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> with any questions.</p>" +
                             "<p>Thank you for choosing MCR Car Rental!</p>" +
                             "</div>");
                     }
@@ -849,20 +825,16 @@ public class AdminBookingController {
                 }
 
                 return ResponseEntity.ok(Map.of(
-                    "status",  "signed",
-                    "message", "Contract signed successfully. You will receive a copy by email.",
+                    "status",   "signed",
+                    "message",  "Contract signed successfully. You will receive a copy by email.",
                     "signedAt", c.getSignedAt().toString()
                 ));
             })
             .orElse(ResponseEntity.notFound().build());
     }
 
-    // ── Payment recording ─────────────────────────────────────────────────────
-
     /**
      * POST /api/admin/bookings/{id}/payments/record
-     * Record a manual payment (cash or card).
-     * Body: { type: CASH|CARD|STRIPE, amount, reference, notes }
      */
     @PostMapping("/api/admin/bookings/{id}/payments/record")
     public ResponseEntity<?> recordPayment(
@@ -873,7 +845,6 @@ public class AdminBookingController {
         if (!isAdmin(role))
             return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
 
-        // Update the most recent contract payment amounts
         List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
         if (!contracts.isEmpty()) {
             RentalContract c = contracts.get(contracts.size() - 1);
@@ -886,7 +857,8 @@ public class AdminBookingController {
             c.setBalanceDue(Math.max(0, c.getTotalAmount() - c.getCashPaid() - c.getCardPaid()));
 
             List<String> notes = c.getPaymentNotes() != null ? new ArrayList<>(c.getPaymentNotes()) : new ArrayList<>();
-            notes.add(type + " $" + amount + (body.containsKey("reference") ? " ref:" + body.get("reference") : "")
+            notes.add(type + " $" + amount
+                + (body.containsKey("reference") ? " ref:" + body.get("reference") : "")
                 + (body.containsKey("notes") ? " — " + body.get("notes") : "")
                 + " [" + Instant.now() + "]");
             c.setPaymentNotes(notes);
@@ -894,20 +866,13 @@ public class AdminBookingController {
             contractRepo.save(c);
         }
 
-        return ResponseEntity.ok(Map.of(
-            "status",  "recorded",
-            "message", "Payment recorded successfully"
-        ));
+        return ResponseEntity.ok(Map.of("status", "recorded", "message", "Payment recorded successfully"));
     }
-
-    // ── Pre-trip photos ───────────────────────────────────────────────────────
 
     /**
      * POST /api/admin/bookings/{id}/photos
-     * Upload pre-trip vehicle condition photos.
      */
-    @PostMapping(value = "/api/admin/bookings/{id}/photos",
-                 consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/api/admin/bookings/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> uploadPhotos(
             @PathVariable("id") String bookingId,
             @RequestHeader(value = "X-User-Role", required = false) String role,
@@ -924,7 +889,6 @@ public class AdminBookingController {
                 urls.add(url);
             }
 
-            // Store in contract
             List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
             if (!contracts.isEmpty()) {
                 RentalContract c = contracts.get(contracts.size() - 1);
@@ -959,19 +923,15 @@ public class AdminBookingController {
         if (contracts.isEmpty()) return ResponseEntity.ok(Map.of("photos", List.of()));
 
         RentalContract c = contracts.get(contracts.size() - 1);
-        java.util.Map<String, Object> result = new java.util.HashMap<>();
-        result.put("photos", c.getPreTripPhotoUrls() != null ? c.getPreTripPhotoUrls() : List.of());
-        result.put("notes", c.getPreTripNotes() != null ? c.getPreTripNotes() : "");
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("photos",      c.getPreTripPhotoUrls() != null ? c.getPreTripPhotoUrls() : List.of());
+        result.put("notes",       c.getPreTripNotes() != null ? c.getPreTripNotes() : "");
         result.put("completedAt", c.getPreTripCompletedAt() != null ? c.getPreTripCompletedAt().toString() : "");
         return ResponseEntity.ok(result);
     }
 
-    // ── ID Verification ───────────────────────────────────────────────────────
-
     /**
      * POST /api/admin/bookings/{id}/id-verify
-     * Link Stripe Identity verification session to booking.
-     * Body: { sessionId, status }
      */
     @PostMapping("/api/admin/bookings/{id}/id-verify")
     public ResponseEntity<?> linkIdVerification(
@@ -993,7 +953,6 @@ public class AdminBookingController {
         c.setUpdatedAt(Instant.now());
         contractRepo.save(c);
 
-        // Also sync to TripAudit so Audit Monitor reflects verified status
         String verifStatus = body.getOrDefault("status", "verified").toString().toUpperCase();
         TripAudit audit = tripAuditRepo.findByBookingId(bookingId).orElseGet(() -> {
             TripAudit a = new TripAudit();
@@ -1006,8 +965,6 @@ public class AdminBookingController {
 
         return ResponseEntity.ok(Map.of("status", "linked", "verificationStatus", c.getStripeVerificationStatus()));
     }
-
-    // ── GET contract HTML (for preview) ──────────────────────────────────────
 
     @GetMapping(value = "/api/admin/bookings/{id}/contract/html", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> getContractHtml(
@@ -1024,11 +981,8 @@ public class AdminBookingController {
         return ResponseEntity.ok(contractService.generateContractHtml(c));
     }
 
-
     /**
      * POST /api/admin/bookings/{id}/contract/send
-     * Send contract to customer via email.
-     * Body: { alreadySigned: boolean, renterEmail: string }
      */
     @PostMapping("/api/admin/bookings/{id}/contract/send")
     public ResponseEntity<?> sendContract(
@@ -1043,21 +997,14 @@ public class AdminBookingController {
         if (contracts.isEmpty())
             return ResponseEntity.badRequest().body(Map.of("error", "No contract found"));
 
-        RentalContract c = contracts.get(contracts.size() - 1);
+        RentalContract c    = contracts.get(contracts.size() - 1);
         boolean alreadySigned = Boolean.parseBoolean(body.getOrDefault("alreadySigned", "false").toString());
-        String email = body.getOrDefault("renterEmail", c.getRenterEmail()).toString();
-
-        String html = contractService.generateContractHtml(c);
-        String subject = alreadySigned
+        String email          = body.getOrDefault("renterEmail", c.getRenterEmail()).toString();
+        String contractHtml   = contractService.generateContractHtml(c);
+        String signingLink    = c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : "";
+        String subject        = alreadySigned
             ? "MCR Car Rental — Your Rental Agreement (Receipt)"
             : "MCR Car Rental — Please Sign Your Rental Agreement";
-
-        String emailBody = alreadySigned
-            ? "<p>Dear " + c.getRenterName() + ",</p><p>Please find your rental agreement for reference. This is an informational copy as you have already signed the agreement.</p>"
-            : "<p>Dear " + c.getRenterName() + ",</p><p>Please review and sign your rental agreement using the link below:</p><p><a href='" + baseUrl + "/sign-contract/" + c.getSigningToken() + "'>Click here to sign your rental agreement</a></p>";
-
-        String contractHtml = contractService.generateContractHtml(c);
-        String signingLink  = c.getSigningToken() != null ? baseUrl + "/sign-contract/" + c.getSigningToken() : "";
 
         String customerBody = alreadySigned
             ? "<p>Dear " + c.getRenterName() + ",</p><p>Please find your rental agreement for <strong>" + c.getVehicleName() + "</strong> for informational reference. You have already signed this agreement.</p><p>Total: $" + String.format("%.2f", c.getTotalAmount()) + " | Deposit: $" + String.format("%.2f", c.getDepositAmount()) + "</p><p>Thank you for choosing MCR Car Rental!</p><hr/>" + contractHtml
@@ -1065,18 +1012,17 @@ public class AdminBookingController {
 
         String adminBody = "<p>Contract " + (alreadySigned ? "receipt" : "signing link") + " sent to: " + email + "</p><p>Booking: #" + shortId(bookingId) + " | Vehicle: " + c.getVehicleName() + " | Renter: " + c.getRenterName() + " | Total: $" + String.format("%.2f", c.getTotalAmount()) + "</p>" + (alreadySigned ? "<p>Customer signed offline.</p>" : "<p>Signing link: " + signingLink + "</p>");
 
-        // Mark as signed offline if applicable
         if (alreadySigned) {
             c.setStatus("SIGNED_OFFLINE");
             c.setSignedName(c.getRenterName());
             c.setSignedAt(Instant.now());
             c.setUpdatedAt(Instant.now());
             contractRepo.save(c);
-            // Regenerate HTML with updated status
-            contractHtml = contractService.generateContractHtml(c);
-            customerBody = "<p>Dear " + c.getRenterName() + ",</p><p>Please find your rental agreement for <strong>" + c.getVehicleName() + "</strong> for informational reference. You have already signed this agreement.</p><p>Total: $" + String.format("%.2f", c.getTotalAmount()) + " | Deposit: $" + String.format("%.2f", c.getDepositAmount()) + "</p><p>Thank you for choosing MCR Car Rental!</p><hr/>" + contractHtml;
-            adminBody = "<p>Contract receipt sent to: " + email + "</p><p>Booking: #" + shortId(bookingId) + " | Vehicle: " + c.getVehicleName() + " | Renter: " + c.getRenterName() + " | Total: $" + String.format("%.2f", c.getTotalAmount()) + "</p><p>Customer signed offline (DocuSign).</p><hr/>" + contractHtml;
+            contractHtml  = contractService.generateContractHtml(c);
+            customerBody  = "<p>Dear " + c.getRenterName() + ",</p><p>Please find your rental agreement for <strong>" + c.getVehicleName() + "</strong> for informational reference. You have already signed this agreement.</p><p>Total: $" + String.format("%.2f", c.getTotalAmount()) + " | Deposit: $" + String.format("%.2f", c.getDepositAmount()) + "</p><p>Thank you for choosing MCR Car Rental!</p><hr/>" + contractHtml;
+            adminBody     = "<p>Contract receipt sent to: " + email + "</p><p>Booking: #" + shortId(bookingId) + " | Vehicle: " + c.getVehicleName() + " | Renter: " + c.getRenterName() + " | Total: $" + String.format("%.2f", c.getTotalAmount()) + "</p><p>Customer signed offline (DocuSign).</p><hr/>" + contractHtml;
         }
+
         try {
             emailService.sendRawEmail(email, subject, customerBody);
             emailService.sendRawEmail(null, "[MCR Admin] " + subject, adminBody);
@@ -1090,7 +1036,6 @@ public class AdminBookingController {
 
     /**
      * PUT /api/admin/bookings/{id}/dates
-     * Update booking dates without cancelling.
      */
     @PutMapping("/api/admin/bookings/{id}/dates")
     public ResponseEntity<?> updateBookingDates(
@@ -1118,8 +1063,9 @@ public class AdminBookingController {
                 long days = java.time.Duration.between(b.getStartDate(), b.getEndDate()).toDays();
                 b.setRentalDays((int) Math.max(1, days));
                 bookingRepo.save(b);
-                System.out.println("[AdminBooking] Dates updated for booking " + bookingId);
-                return ResponseEntity.ok(Map.of("status", "updated", "startDate", b.getStartDate().toString(), "endDate", b.getEndDate().toString()));
+                return ResponseEntity.ok(Map.of("status", "updated",
+                    "startDate", b.getStartDate().toString(),
+                    "endDate",   b.getEndDate().toString()));
             } catch (Exception e) {
                 return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
             }
@@ -1128,7 +1074,6 @@ public class AdminBookingController {
 
     /**
      * POST /api/bookings/{id}/cash-payment
-     * Customer declares intent to pay by cash.
      */
     @PostMapping("/api/bookings/{id}/cash-payment")
     public ResponseEntity<?> cashPaymentIntent(
@@ -1137,18 +1082,12 @@ public class AdminBookingController {
         double amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
         String method = body.getOrDefault("method", "CASH").toString();
         System.out.println("[Booking] Cash payment intent: $" + amount + " method=" + method + " booking=" + bookingId);
-        // Cash payment recorded — admin will confirm receipt and update booking manually
         return ResponseEntity.ok(Map.of("status", "recorded", "amount", amount, "method", method,
             "message", "Cash payment intent recorded. Admin will confirm receipt."));
-    }
-    private boolean isAdmin(String role) {
-        return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
     }
 
     /**
      * POST /api/admin/bookings/{id}/additional-charges
-     * Creates an additional charge for a booking.
-     * Auto-charges card on file if available, otherwise generates a Stripe Payment Link.
      */
     @PostMapping("/api/admin/bookings/{id}/additional-charges")
     public ResponseEntity<?> addAdditionalCharge(
@@ -1156,6 +1095,7 @@ public class AdminBookingController {
             @RequestHeader(value = "X-User-Role", required = false) String role,
             @RequestHeader(value = "X-User-Id",   required = false) String adminId,
             @RequestBody Map<String, Object> body) {
+
         if (!isAdmin(role))
             return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
 
@@ -1163,8 +1103,8 @@ public class AdminBookingController {
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         Booking b = opt.get();
 
-        String chargeType   = body.getOrDefault("chargeType", "OTHER").toString();
-        String description  = body.getOrDefault("description", "").toString();
+        String chargeType  = body.getOrDefault("chargeType", "OTHER").toString();
+        String description = body.getOrDefault("description", "").toString();
         double amount;
         try {
             amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
@@ -1197,13 +1137,11 @@ public class AdminBookingController {
                 ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
                 : "your vehicle";
 
-            // Check for card on file (stripePaymentMethodId on booking)
             String paymentMethodId = b.getStripePaymentMethodId();
             String customerId      = b.getStripeCustomerId();
 
             if (paymentMethodId != null && !paymentMethodId.isBlank()
                     && customerId != null && !customerId.isBlank()) {
-                // Auto-charge card on file
                 com.stripe.param.PaymentIntentCreateParams params =
                     com.stripe.param.PaymentIntentCreateParams.builder()
                         .setAmount((long)(amount * 100))
@@ -1225,41 +1163,31 @@ public class AdminBookingController {
 
                 if (userEmail != null)
                     emailService.sendAdditionalCharge(
-                        userEmail, userName, id, vehicleName,
-                        chargeType, description, amount, null);
+                        userEmail, userName, id, vehicleName, chargeType, description, amount, null);
 
                 return ResponseEntity.ok(Map.of(
-                    "status", "auto_charged",
+                    "status",          "auto_charged",
                     "paymentIntentId", intent.getId(),
-                    "amount", amount
-                ));
+                    "amount",          amount));
             } else {
-                // Generate Stripe Payment Link
                 Product product = Product.create(
                     ProductCreateParams.builder()
                         .setName("MCR Rental Charge — " + chargeType.replace("_", " ") +
                                  " (Booking #" + id.substring(Math.max(0, id.length()-8)).toUpperCase() + ")")
-                        .build()
-                );
+                        .build());
                 Price price = Price.create(
                     PriceCreateParams.builder()
                         .setProduct(product.getId())
                         .setUnitAmount((long)(amount * 100))
                         .setCurrency("usd")
-                        .build()
-                );
+                        .build());
                 PaymentLink link = PaymentLink.create(
                     PaymentLinkCreateParams.builder()
-                        .addLineItem(
-                            PaymentLinkCreateParams.LineItem.builder()
-                                .setPrice(price.getId())
-                                .setQuantity(1L)
-                                .build()
-                        )
+                        .addLineItem(PaymentLinkCreateParams.LineItem.builder()
+                            .setPrice(price.getId()).setQuantity(1L).build())
                         .putMetadata("bookingId", id)
                         .putMetadata("chargeType", chargeType)
-                        .build()
-                );
+                        .build());
 
                 charge.setStatus("PENDING");
                 charge.setPaymentLinkUrl(link.getUrl());
@@ -1268,14 +1196,12 @@ public class AdminBookingController {
 
                 if (userEmail != null)
                     emailService.sendAdditionalCharge(
-                        userEmail, userName, id, vehicleName,
-                        chargeType, description, amount, link.getUrl());
+                        userEmail, userName, id, vehicleName, chargeType, description, amount, link.getUrl());
 
                 return ResponseEntity.ok(Map.of(
-                    "status", "payment_link_sent",
+                    "status",         "payment_link_sent",
                     "paymentLinkUrl", link.getUrl(),
-                    "amount", amount
-                ));
+                    "amount",         amount));
             }
         } catch (Exception e) {
             return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
@@ -1284,7 +1210,6 @@ public class AdminBookingController {
 
     /**
      * GET /api/admin/bookings/{id}/additional-charges
-     * Lists all additional charges for a booking.
      */
     @GetMapping("/api/admin/bookings/{id}/additional-charges")
     public ResponseEntity<?> getAdditionalCharges(
@@ -1295,46 +1220,40 @@ public class AdminBookingController {
         return ResponseEntity.ok(additionalChargeRepo.findByBookingId(id));
     }
 
-
     /**
      * PATCH /api/admin/bookings/{id}/deposit
-     * Updates the deposit amount on a booking.
      */
     @PatchMapping("/api/admin/bookings/{id}/deposit")
     public ResponseEntity<?> updateDeposit(
             @PathVariable("id") String id,
             @RequestHeader(value = "X-User-Role", required = false) String role,
             @RequestBody Map<String, Object> body) {
+
         if (!isAdmin(role))
             return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
 
         Optional<Booking> opt = bookingRepo.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
-
         Booking b = opt.get();
+
         try {
             double newDeposit = Double.parseDouble(body.getOrDefault("depositAmount", "100").toString());
             b.setDepositAmount(newDeposit);
             bookingRepo.save(b);
-            return ResponseEntity.ok(Map.of(
-                "status", "updated",
-                "bookingId", id,
-                "depositAmount", newDeposit
-            ));
+            return ResponseEntity.ok(Map.of("status", "updated", "bookingId", id, "depositAmount", newDeposit));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("error", "Invalid deposit amount"));
         }
     }
 
-
     /**
      * POST /api/admin/bookings/{id}/resend-confirmation
-     * Resends the booking confirmation email with PDF contract attached.
      */
     @PostMapping("/api/admin/bookings/{id}/resend-confirmation")
     public ResponseEntity<?> resendConfirmation(
             @PathVariable("id") String id,
             @RequestHeader(value = "X-User-Role", required = false) String role) {
+
         if (!isAdmin(role))
             return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
 
@@ -1352,14 +1271,12 @@ public class AdminBookingController {
             String vehicleMake  = vehicle != null ? vehicle.getMake()  : "";
             String vehicleModel = vehicle != null ? vehicle.getModel() : "";
             int    vehicleYear  = vehicle != null ? vehicle.getYear()  : 0;
-            String phone = "";
 
             emailService.sendBookingConfirmed(
                 userEmail, id, vehicleName,
                 b.getStartDate(), b.getEndDate(),
                 b.getGrandTotal(), b.getDepositAmount(),
-                userName, phone, vehicleMake, vehicleModel, vehicleYear, b
-            );
+                userName, "", vehicleMake, vehicleModel, vehicleYear, b);
 
             return ResponseEntity.ok(Map.of("status", "sent", "email", userEmail));
         } catch (Exception e) {
@@ -1367,13 +1284,14 @@ public class AdminBookingController {
         }
     }
 
-
-    // POST /api/admin/bookings/{id}/resend-extension-email
+    /**
+     * POST /api/admin/bookings/{id}/resend-extension-email
+     */
     @PostMapping("/{id}/resend-extension-email")
     public ResponseEntity<?> resendExtensionEmail(@PathVariable("id") String id) {
         return bookingRepo.findById(id).map(b -> {
             if (!"PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()))
-                return ResponseEntity.badRequest().body(Map.of("error","No pending payment extension"));
+                return ResponseEntity.badRequest().body(Map.of("error", "No pending payment extension"));
             try {
                 String userEmail   = userClient.getUserEmail(b.getUserId());
                 String userName    = userClient.getUserName(b.getUserId());
@@ -1389,11 +1307,14 @@ public class AdminBookingController {
                     vehicle != null ? vehicle.getMake()  : "",
                     vehicle != null ? vehicle.getModel() : "",
                     vehicleYear, b);
-                return ResponseEntity.ok(Map.of("status","sent"));
+                return ResponseEntity.ok(Map.of("status", "sent"));
             } catch (Exception e) {
                 return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
             }
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    private boolean isAdmin(String role) {
+        return "ADMIN".equals(role) || "DELEGATE_MANAGER".equals(role) || "DELEGATE_FINANCIAL".equals(role);
+    }
 }
