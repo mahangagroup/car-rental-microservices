@@ -146,7 +146,6 @@ const AdminBookingDetail: React.FC = () => {
         api.get(`/api/auth/admin/users/${bRes.data.userId}`)
           .then(r => {
             setCustomerUser(r.data);
-            // Auto-populate renter name from registration if not already set
             setRenterName(prev => prev || r.data.name || r.data.fullName || r.data.email || "");
             setRenterEmail(prev => prev || r.data.email || "");
             setRenterPhone(prev => prev || r.data.phone || "");
@@ -245,6 +244,14 @@ const AdminBookingDetail: React.FC = () => {
     setSuccess("Copied to clipboard!");
   };
 
+  // Convert admin-picked date (yyyy-MM-dd) to 6pm CST = midnight UTC next calendar day
+  // e.g. "2026-07-11" → "2026-07-12T00:00:00Z" = Jul 11 6pm CST
+  const toSixPmCST = (dateStr: string): string => {
+    const d = new Date(dateStr + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + 1);
+    return d.toISOString();
+  };
+
   if (loading) return <Box display="flex" justifyContent="center" pt={8}><CircularProgress/></Box>;
   if (!booking) return <Alert severity="error">Booking not found</Alert>;
 
@@ -266,11 +273,10 @@ const AdminBookingDetail: React.FC = () => {
     finally { setMsgSending(false); }
   };
 
-
   return (
     <Box sx={{ maxWidth: 1100, mx: "auto", px: { xs: 1, md: 3 }, py: 3 }}>
 
-      {/* Header — responsive */}
+      {/* Header */}
       <Stack spacing={1.5} mb={2}>
         <Stack direction="row" alignItems="center" spacing={1}>
           <IconButton onClick={() => navigate("/admin")} size="small"
@@ -313,11 +319,11 @@ const AdminBookingDetail: React.FC = () => {
                   .filter((v: any) => v.id !== booking.vehicleId && v.status === "AVAILABLE");
                 setSwapVehicles(available);
               } catch { setSwapVehicles([]); }
-            finally { setSwapLoading(false); }
-          }}
-          sx={{ textTransform: "none", fontSize: "0.8rem" }}>
-          🔄 Swap vehicle
-        </Button>
+              finally { setSwapLoading(false); }
+            }}
+            sx={{ textTransform: "none", fontSize: "0.8rem" }}>
+            🔄 Swap vehicle
+          </Button>
         </Stack>
       </Stack>
       <Button variant="outlined" size="small" color="info"
@@ -329,6 +335,7 @@ const AdminBookingDetail: React.FC = () => {
         onClick={() => {
           setInvoiceAmount(booking.grandTotal?.toFixed(2) || "");
           setInvoiceDesc(`MCR Car Rental — Booking #${booking.id?.slice(-8).toUpperCase()}`);
+          setInvoiceNextDate("");
           setInvoiceOpen(true);
         }}
         sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}>
@@ -342,6 +349,7 @@ const AdminBookingDetail: React.FC = () => {
           <Stack spacing={2} mt={1}>
             <Alert severity="info">
               Creates a Stripe invoice and emails it to the customer with a Pay Now button.
+              The booking will auto-extend when payment is received.
             </Alert>
             <TextField label="Amount ($)" type="number" fullWidth size="small"
               value={invoiceAmount} onChange={e => setInvoiceAmount(e.target.value)} />
@@ -350,10 +358,20 @@ const AdminBookingDetail: React.FC = () => {
             <TextField label="Days until due" type="number" fullWidth size="small"
               value={invoiceDays} onChange={e => setInvoiceDays(e.target.value)}
               helperText="1 = due tomorrow, 0 = due immediately" />
-            <TextField label="New end date after payment (optional)" type="date" fullWidth size="small"
-              value={invoiceNextDate} onChange={e => setInvoiceNextDate(e.target.value)}
+            <TextField
+              label="New end date after payment (optional)"
+              type="date"
+              fullWidth
+              size="small"
+              value={invoiceNextDate}
+              onChange={e => setInvoiceNextDate(e.target.value)}
               InputLabelProps={{ shrink: true }}
-              helperText="If set, booking will auto-extend to this date when invoice is paid" />
+              helperText={
+                invoiceNextDate
+                  ? `Booking will auto-extend to ${invoiceNextDate} at 6:00 PM CST when paid`
+                  : "If left blank, defaults to current end date + 1 day at 6pm CST"
+              }
+            />
           </Stack>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -364,17 +382,24 @@ const AdminBookingDetail: React.FC = () => {
               setInvoiceSending(true);
               try {
                 const r = await api.post(`/api/admin/bookings/${booking.id}/generate-invoice`, {
-                  amount: parseFloat(invoiceAmount),
-                  description: invoiceDesc,
+                  amount:       parseFloat(invoiceAmount),
+                  description:  invoiceDesc,
                   daysUntilDue: parseInt(invoiceDays) || 1,
-                  nextEndDate: invoiceNextDate ? new Date(invoiceNextDate + "T23:00:00Z").toISOString() : ""
+                  // Convert picked date to 6pm CST (= midnight UTC next day)
+                  // If blank, backend defaults to endDate + 1 day at 6pm CST
+                  nextEndDate: invoiceNextDate ? toSixPmCST(invoiceNextDate) : ""
                 });
                 setInvoiceOpen(false);
+                setInvoiceNextDate("");
                 if (r.data.status === "existing") {
-                  setSuccess(`An open invoice already exists for this booking. Invoice ID: ${r.data.invoiceId}${r.data.invoiceUrl ? " — " + r.data.invoiceUrl : ""}`);
+                  setSuccess(`Open invoice already exists. ID: ${r.data.invoiceId}${r.data.invoiceUrl ? " — " + r.data.invoiceUrl : ""}`);
                 } else {
-                  setSuccess(`Invoice sent to customer for $${invoiceAmount}. Invoice ID: ${r.data.invoiceId}`);
+                  setSuccess(
+                    `Invoice sent to customer for $${invoiceAmount}. ` +
+                    `Auto-extends to: ${r.data.autoExtendsTo ? new Date(r.data.autoExtendsTo).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" }) + " 6pm CST" : "endDate+1day"}`
+                  );
                 }
+                load();
               } catch (e: any) {
                 setError(e?.response?.data?.error || "Failed to generate invoice.");
               } finally { setInvoiceSending(false); }
@@ -421,12 +446,10 @@ const AdminBookingDetail: React.FC = () => {
                 await api.post(`/api/admin/bookings/${booking.id}/send-custom-receipt`, {
                   amount: parseFloat(receiptAmount),
                   method: receiptMethod,
-                  note: receiptNote
+                  note:   receiptNote
                 });
                 if (receiptReview) {
-                  try {
-                    await api.post(`/api/admin/bookings/${booking.id}/send-review-request`);
-                  } catch { /* non-blocking */ }
+                  try { await api.post(`/api/admin/bookings/${booking.id}/send-review-request`); } catch {}
                 }
                 setReceiptOpen(false);
                 setReceiptAmount(""); setReceiptMethod("CashApp"); setReceiptNote("");
@@ -467,48 +490,32 @@ const AdminBookingDetail: React.FC = () => {
             <Typography variant="caption" color="text.secondary">
               Deposit: ${booking.depositAmount?.toFixed(2)}
             </Typography>
-            <Button
-              size="small"
-              variant="outlined"
-              color="success"
+            <Button size="small" variant="outlined" color="success"
               disabled={depositLoading || depositDone}
               sx={{ mt: 1, textTransform: "none", fontSize: "0.75rem" }}
               onClick={async () => {
-                if (!window.confirm(`Release $${booking.depositAmount?.toFixed(2)} deposit for this booking? Customer will receive an email confirmation.`)) return;
-                setDepositLoading(true);
-                setError(null);
+                if (!window.confirm(`Release $${booking.depositAmount?.toFixed(2)} deposit for this booking?`)) return;
+                setDepositLoading(true); setError(null);
                 try {
                   const r = await api.post(`/api/payments/deposit-refund/${booking.id}`);
                   setDepositDone(true);
                   setSuccess(`Deposit ${r.data.status} successfully. Customer email sent.`);
                 } catch (e: any) {
                   setError(e?.response?.data?.error || "Failed to release deposit.");
-                } finally {
-                  setDepositLoading(false);
-                }
-              }}
-            >
+                } finally { setDepositLoading(false); }
+              }}>
               {depositLoading ? "Releasing..." : depositDone ? "✅ Deposit Released" : "Release Deposit"}
             </Button>
-            <Button
-              size="small"
-              variant="outlined"
-              color="warning"
+            <Button size="small" variant="outlined" color="warning"
               sx={{ mt: 1, ml: 1, textTransform: "none", fontSize: "0.75rem" }}
-              onClick={() => { setNewDepositAmount(booking.depositAmount?.toFixed(2) || "100"); setEditDepositOpen(true); }}
-            >
+              onClick={() => { setNewDepositAmount(booking.depositAmount?.toFixed(2) || "100"); setEditDepositOpen(true); }}>
               ✏️ Edit Deposit
             </Button>
 
-            {/* Check Out Button */}
             {(booking.status === "CONFIRMED" || booking.status === "ACTIVE") && (
-              <Button
-                size="small"
-                variant="contained"
-                color="success"
+              <Button size="small" variant="contained" color="success"
                 sx={{ mt: 1, ml: 1, textTransform: "none", fontSize: "0.75rem", fontWeight: 700 }}
-                onClick={() => { setDepositAction("release"); setPartialRefund(""); setCheckoutCharge(""); setCheckoutChargeDesc(""); setCheckoutNotes(""); setCheckoutOpen(true); }}
-              >
+                onClick={() => { setDepositAction("release"); setPartialRefund(""); setCheckoutCharge(""); setCheckoutChargeDesc(""); setCheckoutNotes(""); setCheckoutOpen(true); }}>
                 🚗 Check Out
               </Button>
             )}
@@ -521,17 +528,14 @@ const AdminBookingDetail: React.FC = () => {
                   <Alert severity="info">
                     Booking <strong>#{booking?.id?.slice(-8).toUpperCase()}</strong> · Deposit: <strong>${booking?.depositAmount?.toFixed(2)}</strong>
                   </Alert>
-
-                  {/* Deposit Action */}
                   <Stack spacing={1}>
                     <Typography variant="subtitle2" fontWeight={700}>Deposit Action</Typography>
                     {[
-                      { value: "release", label: "✅ Release Deposit — No issues, return full deposit to customer" },
+                      { value: "release", label: "✅ Release Deposit — No issues, return full deposit" },
                       { value: "keep",    label: "🔒 Keep Deposit — Vehicle damaged, keep full deposit" },
                       { value: "partial", label: "⚡ Partial Refund — Return part of deposit" },
                     ].map(opt => (
-                      <Box key={opt.value}
-                        onClick={() => setDepositAction(opt.value as any)}
+                      <Box key={opt.value} onClick={() => setDepositAction(opt.value as any)}
                         sx={{ p: 1.5, borderRadius: 2, border: "2px solid",
                           borderColor: depositAction === opt.value ? "primary.main" : "divider",
                           cursor: "pointer", backgroundColor: depositAction === opt.value ? "primary.50" : "transparent" }}>
@@ -539,24 +543,18 @@ const AdminBookingDetail: React.FC = () => {
                       </Box>
                     ))}
                   </Stack>
-
                   {depositAction === "partial" && (
                     <Stack spacing={1.5}>
                       <TextField label="Refund Amount ($)" type="number" fullWidth size="small"
                         value={partialRefund} onChange={e => setPartialRefund(e.target.value)}
-                        helperText={`Max: $${booking?.depositAmount?.toFixed(2)} · Remaining $${((booking?.depositAmount || 0) - (parseFloat(partialRefund) || 0)).toFixed(2)} will be retained`} />
+                        helperText={`Max: $${booking?.depositAmount?.toFixed(2)}`} />
                       <TextField label="Reason for partial refund" fullWidth size="small" multiline rows={2}
                         value={partialRefundNote} onChange={e => setPartialRefundNote(e.target.value)}
-                        placeholder="e.g. Minor cleaning fee deducted, fuel not refilled, small scratch on bumper..." />
+                        placeholder="e.g. Minor cleaning fee deducted..." />
                     </Stack>
                   )}
-
-                  {/* Additional Charge */}
                   <Stack spacing={1}>
                     <Typography variant="subtitle2" fontWeight={700}>Additional Charge (optional)</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Charge customer beyond deposit — for damages, fuel, late return, etc.
-                    </Typography>
                     <Stack direction="row" spacing={1}>
                       <TextField label="Amount ($)" type="number" size="small" sx={{ flex: 1 }}
                         value={checkoutCharge} onChange={e => setCheckoutCharge(e.target.value)} />
@@ -565,11 +563,9 @@ const AdminBookingDetail: React.FC = () => {
                         placeholder="e.g. Fuel charge, late fee" />
                     </Stack>
                   </Stack>
-
-                  {/* Notes */}
                   <TextField label="Internal Notes (optional)" multiline rows={2} fullWidth size="small"
                     value={checkoutNotes} onChange={e => setCheckoutNotes(e.target.value)}
-                    placeholder="Vehicle condition, mileage out, anything to note..." />
+                    placeholder="Vehicle condition, mileage out..." />
                 </Stack>
               </DialogContent>
               <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -579,18 +575,12 @@ const AdminBookingDetail: React.FC = () => {
                   onClick={async () => {
                     setCheckoutLoading(true);
                     try {
-                      // 1. Mark completed
                       await api.put(`/api/bookings/${booking.id}`, { status: "COMPLETED" });
-
-                      // 2. Handle deposit
                       if (depositAction === "release") {
                         try { await api.post(`/api/payments/deposit-refund/${booking.id}`); } catch {}
                       } else if (depositAction === "partial" && parseFloat(partialRefund) > 0) {
                         try { await api.post(`/api/payments/deposit-refund/${booking.id}`, { amount: parseFloat(partialRefund) }); } catch {}
                       }
-                      // "keep" = do nothing, deposit stays
-
-                      // 3. Add additional charge if any
                       if (parseFloat(checkoutCharge) > 0 && checkoutChargeDesc.trim()) {
                         try {
                           await api.post(`/api/admin/bookings/${booking.id}/charges`, {
@@ -599,26 +589,18 @@ const AdminBookingDetail: React.FC = () => {
                           });
                         } catch {}
                       }
-
-                      // 4. Send checkout receipt to customer
                       try {
                         await api.post(`/api/admin/bookings/${booking.id}/send-checkout-receipt`, {
-                          depositAction,
-                          partialRefundAmount: parseFloat(partialRefund) || 0,
-                          partialRefundNote,
-                          additionalCharge: parseFloat(checkoutCharge) || 0,
-                          additionalChargeDesc: checkoutChargeDesc,
-                          notes: checkoutNotes
+                          depositAction, partialRefundAmount: parseFloat(partialRefund) || 0,
+                          partialRefundNote, additionalCharge: parseFloat(checkoutCharge) || 0,
+                          additionalChargeDesc: checkoutChargeDesc, notes: checkoutNotes
                         });
                       } catch {}
-
-                      // 5. Send review request
                       try { await api.post(`/api/admin/bookings/${booking.id}/send-review-request`); } catch {}
-
                       setBooking((b: any) => ({ ...b, status: "COMPLETED" }));
                       setDepositDone(depositAction === "release" || depositAction === "partial");
                       setCheckoutOpen(false);
-                      setSuccess(`✅ Check out complete. Deposit: ${depositAction}${parseFloat(checkoutCharge) > 0 ? ` · Additional charge $${checkoutCharge} sent to customer.` : ""}`);
+                      setSuccess(`✅ Check out complete. Deposit: ${depositAction}${parseFloat(checkoutCharge) > 0 ? ` · Additional charge $${checkoutCharge} sent.` : ""}`);
                     } catch (e: any) {
                       setError(e?.response?.data?.error || "Checkout failed.");
                     } finally { setCheckoutLoading(false); }
@@ -636,13 +618,9 @@ const AdminBookingDetail: React.FC = () => {
                   <Alert severity="warning">
                     This will reassign the booking to a different vehicle. The customer will be notified by email.
                   </Alert>
-                  <TextField
-                    label="Reason for swap"
-                    fullWidth size="small" multiline rows={2}
-                    value={swapReason}
-                    onChange={e => setSwapReason(e.target.value)}
-                    placeholder="e.g. Vehicle breakdown, maintenance required, customer preference..."
-                  />
+                  <TextField label="Reason for swap" fullWidth size="small" multiline rows={2}
+                    value={swapReason} onChange={e => setSwapReason(e.target.value)}
+                    placeholder="e.g. Vehicle breakdown, maintenance required..."/>
                   <Typography variant="subtitle2" fontWeight={700}>Select replacement vehicle:</Typography>
                   {swapLoading ? (
                     <Box display="flex" justifyContent="center" py={2}><CircularProgress size={24}/></Box>
@@ -651,77 +629,36 @@ const AdminBookingDetail: React.FC = () => {
                   ) : (
                     <Stack spacing={1}>
                       {swapVehicles.map((v: any) => {
-                        const currentRate = booking.dailyRate || 0;
-                        const newRate = v.dailyRate || 0;
-                        const days = booking.rentalDays || 1;
-                        const priceDiff = (newRate - currentRate) * days;
-                        const newTotal = booking.grandTotal + priceDiff * (1 + 8.25/100);
+                        const priceDiff = ((v.dailyRate || 0) - (booking.dailyRate || 0)) * (booking.rentalDays || 1);
                         const isSelected = selectedSwapId === v.id;
                         return (
-                          <Box key={v.id}
-                            onClick={() => setSelectedSwapId(v.id)}
-                            sx={{
-                              p: 1.5, borderRadius: 2, border: "2px solid",
+                          <Box key={v.id} onClick={() => setSelectedSwapId(v.id)}
+                            sx={{ p: 1.5, borderRadius: 2, border: "2px solid",
                               borderColor: isSelected ? "primary.main" : "divider",
-                              cursor: "pointer",
-                              backgroundColor: isSelected ? "primary.50" : "transparent"
-                            }}>
+                              cursor: "pointer", backgroundColor: isSelected ? "primary.50" : "transparent" }}>
                             <Stack direction="row" justifyContent="space-between" alignItems="center">
                               <Box>
-                                <Typography variant="body2" fontWeight={700}>
-                                  {v.year} {v.make} {v.model}
-                                </Typography>
-                                <Typography variant="caption" color="text.secondary">
-                                  ${v.dailyRate}/day · {v.location || "No location"}
-                                </Typography>
+                                <Typography variant="body2" fontWeight={700}>{v.year} {v.make} {v.model}</Typography>
+                                <Typography variant="caption" color="text.secondary">${v.dailyRate}/day</Typography>
                               </Box>
                               <Stack alignItems="flex-end" spacing={0.5}>
-                                {priceDiff > 0.01 && (
-                                  <Chip label={`+$${priceDiff.toFixed(2)}`} size="small" color="warning"/>
-                                )}
-                                {priceDiff < -0.01 && (
-                                  <Chip label={`-$${Math.abs(priceDiff).toFixed(2)}`} size="small" color="success"/>
-                                )}
-                                {Math.abs(priceDiff) <= 0.01 && (
-                                  <Chip label="Same price" size="small" color="default"/>
-                                )}
+                                {priceDiff > 0.01 && <Chip label={`+$${priceDiff.toFixed(2)}`} size="small" color="warning"/>}
+                                {priceDiff < -0.01 && <Chip label={`-$${Math.abs(priceDiff).toFixed(2)}`} size="small" color="success"/>}
+                                {Math.abs(priceDiff) <= 0.01 && <Chip label="Same price" size="small" color="default"/>}
                                 {isSelected && <Chip label="Selected" size="small" color="primary"/>}
                               </Stack>
                             </Stack>
-                            {isSelected && Math.abs(priceDiff) > 0.01 && (
-                              <Box sx={{ mt: 1.5, p: 1, backgroundColor: "grey.50", borderRadius: 1 }}>
-                                <Typography variant="caption" color="text.secondary">
-                                  Current total: <strong>${booking.grandTotal?.toFixed(2)}</strong>
-                                  {" → "}New total: <strong>${newTotal.toFixed(2)}</strong>
-                                  {priceDiff > 0 ? " (customer owes more)" : " (customer is owed a refund)"}
-                                </Typography>
-                              </Box>
-                            )}
                           </Box>
                         );
                       })}
                     </Stack>
                   )}
-                  {selectedSwapId && (() => {
-                    const sv = swapVehicles.find((v: any) => v.id === selectedSwapId);
-                    if (!sv) return null;
-                    const priceDiff = ((sv.dailyRate || 0) - (booking.dailyRate || 0)) * (booking.rentalDays || 1);
-                    if (Math.abs(priceDiff) <= 0.01) return null;
-                    return (
-                      <Alert severity={priceDiff > 0 ? "warning" : "info"} sx={{ mt: 1 }}>
-                        {priceDiff > 0
-                          ? `The new vehicle costs $${priceDiff.toFixed(2)} more. You'll need to collect the difference from the customer.`
-                          : `The new vehicle costs $${Math.abs(priceDiff).toFixed(2)} less. You should refund the difference to the customer.`}
-                      </Alert>
-                    );
-                  })()}
                 </Stack>
               </DialogContent>
               <DialogActions sx={{ px: 3, pb: 2 }}>
                 <Button onClick={() => { setSwapOpen(false); setSelectedSwapId(""); setSwapReason(""); }}
                   sx={{ textTransform: "none" }}>Cancel</Button>
-                <Button variant="contained" color="warning"
-                  disabled={!selectedSwapId || swapLoading}
+                <Button variant="contained" color="warning" disabled={!selectedSwapId || swapLoading}
                   sx={{ textTransform: "none", fontWeight: 700 }}
                   onClick={async () => {
                     if (!selectedSwapId) return;
@@ -729,12 +666,9 @@ const AdminBookingDetail: React.FC = () => {
                     try {
                       await api.put(`/api/bookings/${booking.id}`, { vehicleId: selectedSwapId });
                       await api.post(`/api/admin/bookings/${booking.id}/notify-vehicle-swap`, {
-                        newVehicleId: selectedSwapId,
-                        reason: swapReason
+                        newVehicleId: selectedSwapId, reason: swapReason
                       });
-                      setSwapOpen(false);
-                      setSelectedSwapId("");
-                      setSwapReason("");
+                      setSwapOpen(false); setSelectedSwapId(""); setSwapReason("");
                       setSuccess("Vehicle swapped successfully. Customer has been notified.");
                       load();
                     } catch (e: any) {
@@ -754,12 +688,9 @@ const AdminBookingDetail: React.FC = () => {
                   <Typography variant="body2" color="text.secondary">
                     Current deposit: <strong>${booking.depositAmount?.toFixed(2)}</strong>
                   </Typography>
-                  <TextField
-                    fullWidth type="number" label="New Deposit Amount ($)"
-                    value={newDepositAmount}
-                    onChange={e => setNewDepositAmount(e.target.value)}
-                    helperText="Standard deposit is $100"
-                  />
+                  <TextField fullWidth type="number" label="New Deposit Amount ($)"
+                    value={newDepositAmount} onChange={e => setNewDepositAmount(e.target.value)}
+                    helperText="Standard deposit is $100"/>
                 </Stack>
               </DialogContent>
               <DialogActions>
@@ -774,7 +705,6 @@ const AdminBookingDetail: React.FC = () => {
                       });
                       setSuccess(`Deposit updated to $${parseFloat(newDepositAmount).toFixed(2)}`);
                       setEditDepositOpen(false);
-                      // Refresh booking
                       const r = await api.get(`/api/admin/bookings/${booking.id}`);
                       setBooking(r.data);
                     } catch (e: any) {
@@ -792,17 +722,17 @@ const AdminBookingDetail: React.FC = () => {
       {/* Tabs */}
       <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
         <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="scrollable">
-          <Tab icon={<DescriptionIcon/>} iconPosition="start" label="Contract"     sx={{ textTransform: "none", minHeight: 40 }}/>
-          <Tab icon={<PaymentsIcon/>}    iconPosition="start" label="Payments"     sx={{ textTransform: "none", minHeight: 40 }}/>
+          <Tab icon={<DescriptionIcon/>} iconPosition="start" label="Contract"        sx={{ textTransform: "none", minHeight: 40 }}/>
+          <Tab icon={<PaymentsIcon/>}    iconPosition="start" label="Payments"        sx={{ textTransform: "none", minHeight: 40 }}/>
           <Tab icon={<PhotoCameraIcon/>} iconPosition="start" label="Pre-Trip Photos" sx={{ textTransform: "none", minHeight: 40 }}/>
-          <Tab icon={<VerifiedUserIcon/>}iconPosition="start" label="ID Verify"    sx={{ textTransform: "none", minHeight: 40 }}/>
-          <Tab icon={<PaymentsIcon/>}    iconPosition="start" label="Charges"      sx={{ textTransform: "none", minHeight: 40 }}
+          <Tab icon={<VerifiedUserIcon/>}iconPosition="start" label="ID Verify"       sx={{ textTransform: "none", minHeight: 40 }}/>
+          <Tab icon={<PaymentsIcon/>}    iconPosition="start" label="Charges"         sx={{ textTransform: "none", minHeight: 40 }}
             onClick={async () => {
               setChargesLoading(true);
               try {
                 const r = await api.get(`/api/admin/bookings/${bookingId}/additional-charges`);
                 setCharges(r.data);
-              } catch { } finally { setChargesLoading(false); }
+              } catch {} finally { setChargesLoading(false); }
             }}/>
           <Tab icon={<ChatIcon/>} iconPosition="start" label="Messages" sx={{ textTransform: "none", minHeight: 40 }}
             onClick={async () => {
@@ -824,16 +754,11 @@ const AdminBookingDetail: React.FC = () => {
             </Alert>
           )}
           {contract && contract.status === "PENDING_SIGNATURE" && (
-            <Alert severity="warning">
-              Contract sent — awaiting customer signature.
-            </Alert>
+            <Alert severity="warning">Contract sent — awaiting customer signature.</Alert>
           )}
-
           {signingUrl && (
             <Paper sx={{ p: 2, backgroundColor: "success.50", border: "1px solid", borderColor: "success.200" }}>
-              <Typography variant="subtitle2" fontWeight={700} mb={1}>
-                📋 Signing Link — Send this to the customer:
-              </Typography>
+              <Typography variant="subtitle2" fontWeight={700} mb={1}>📋 Signing Link — Send this to the customer:</Typography>
               <Stack direction="row" spacing={1} alignItems="center">
                 <TextField value={signingUrl} fullWidth size="small" InputProps={{ readOnly: true }}/>
                 <Button variant="contained" startIcon={<ContentCopyIcon/>}
@@ -847,8 +772,7 @@ const AdminBookingDetail: React.FC = () => {
           <Typography variant="subtitle1" fontWeight={700}>Renter Information</Typography>
           <Grid container spacing={2}>
             <Grid item xs={12} sm={6}>
-              <TextField fullWidth label="Full Name" value={renterName}
-                onChange={e => setRenterName(e.target.value)}
+              <TextField fullWidth label="Full Name" value={renterName} onChange={e => setRenterName(e.target.value)}
                 helperText={customerUser?.name ? `Registered as: ${customerUser.name}` : ""}/>
               {customerUser?.name && renterName !== customerUser.name && (
                 <Typography variant="caption" color="primary" sx={{ cursor: "pointer" }}
@@ -858,20 +782,16 @@ const AdminBookingDetail: React.FC = () => {
               )}
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField fullWidth label="Email" value={renterEmail}
-                onChange={e => setRenterEmail(e.target.value)}/>
+              <TextField fullWidth label="Email" value={renterEmail} onChange={e => setRenterEmail(e.target.value)}/>
             </Grid>
             <Grid item xs={12} sm={4}>
-              <TextField fullWidth label="Phone" value={renterPhone}
-                onChange={e => setRenterPhone(e.target.value)}/>
+              <TextField fullWidth label="Phone" value={renterPhone} onChange={e => setRenterPhone(e.target.value)}/>
             </Grid>
             <Grid item xs={12} sm={4}>
-              <TextField fullWidth label="Driver License #" value={renterLicense}
-                onChange={e => setRenterLicense(e.target.value)}/>
+              <TextField fullWidth label="Driver License #" value={renterLicense} onChange={e => setRenterLicense(e.target.value)}/>
             </Grid>
             <Grid item xs={12} sm={4}>
-              <TextField fullWidth label="License State" value={licenseState}
-                onChange={e => setLicenseState(e.target.value)}/>
+              <TextField fullWidth label="License State" value={licenseState} onChange={e => setLicenseState(e.target.value)}/>
             </Grid>
           </Grid>
 
@@ -880,7 +800,7 @@ const AdminBookingDetail: React.FC = () => {
             <Grid item xs={12} sm={4}>
               <TextField fullWidth label="Custom Total Amount ($)" type="number" value={customTotal}
                 onChange={e => setCustomTotal(e.target.value)}
-                helperText={`Booking total: $${booking.grandTotal?.toFixed(2) || "0"} — override if agreed price differs`}/>
+                helperText={`Booking total: $${booking.grandTotal?.toFixed(2) || "0"}`}/>
             </Grid>
             <Grid item xs={12} sm={4}>
               <TextField fullWidth label="Cash Paid ($)" type="number" value={cashPaid}
@@ -918,8 +838,7 @@ const AdminBookingDetail: React.FC = () => {
                 onClick={async () => {
                   try {
                     const r = await api.get(`/api/admin/bookings/${bookingId}/contract/html`);
-                    setContractHtml(r.data);
-                    setPreviewOpen(true);
+                    setContractHtml(r.data); setPreviewOpen(true);
                   } catch { setError("Failed to load contract preview"); }
                 }}
                 sx={{ textTransform: "none" }}>
@@ -941,7 +860,7 @@ const AdminBookingDetail: React.FC = () => {
                     await api.post(`/api/admin/bookings/${bookingId}/contract/send`, { alreadySigned, renterEmail });
                     setSuccess(alreadySigned ? "Contract receipt sent to customer!" : "Contract sent to customer for signature!");
                   } catch (e: any) {
-                    setError(e?.response?.data?.error || "Failed to send email — check SendGrid config");
+                    setError(e?.response?.data?.error || "Failed to send email");
                   } finally { setSendingEmail(false); }
                 }}
                 sx={{ textTransform: "none", fontWeight: 700 }}>
@@ -958,26 +877,18 @@ const AdminBookingDetail: React.FC = () => {
               </label>
             </Stack>
           )}
-          {contract && signingUrl && (
-            <Alert severity="info" sx={{ mt: 1 }}>
-              Contract ready — preview first, then copy the signing link or send directly to customer.
-            </Alert>
-          )}
         </Stack>
       )}
 
       {/* ── Tab 1: Payments ── */}
       {tab === 1 && (
         <Stack spacing={2.5}>
-
-          {/* Payment Ledger */}
           <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
             <Box sx={{ p: 2, backgroundColor: "grey.50", borderBottom: "1px solid", borderColor: "divider" }}>
               <Typography variant="subtitle1" fontWeight={700}>💰 Payment Ledger</Typography>
               <Typography variant="caption" color="text.secondary">All charges and payments for this booking</Typography>
             </Box>
-            <Box sx={{ p: 0 }}>
-              {/* Original rental */}
+            <Box>
               <Box sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider",
                 display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <Box>
@@ -992,7 +903,7 @@ const AdminBookingDetail: React.FC = () => {
                 </Box>
                 <Box textAlign="right">
                   <Typography variant="body2" fontWeight={700} color="success.main">
-                    ✅ ${((booking.rentalCardPaid || 0) + (booking.rentalCashPaid || 0) - 
+                    ✅ ${((booking.rentalCardPaid || 0) + (booking.rentalCashPaid || 0) -
                       (booking.extensions?.reduce((s: number, e: any) => s + (e.totalCost || 0), 0) || 0)
                     ).toFixed(2)}
                   </Typography>
@@ -1002,10 +913,8 @@ const AdminBookingDetail: React.FC = () => {
                 </Box>
               </Box>
 
-              {/* Extensions */}
               {(booking.extensions || []).map((ext: any, i: number) => {
-                const isPaid = booking.extensionPaymentStatus === "PAID" ||
-                  i < (booking.extensions?.length - 1);
+                const isPaid = booking.extensionPaymentStatus === "PAID" || i < (booking.extensions?.length - 1);
                 return (
                   <Box key={i} sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider",
                     display: "flex", justifyContent: "space-between", alignItems: "center",
@@ -1017,23 +926,18 @@ const AdminBookingDetail: React.FC = () => {
                       <Typography variant="caption" color="text.secondary">
                         {new Date(ext.originalEndDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })} →{" "}
                         {new Date(ext.newEndDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                        {ext.paymentMethod ? ` · ${ext.paymentMethod}` : ""}
                       </Typography>
                     </Box>
                     <Box textAlign="right">
-                      <Typography variant="body2" fontWeight={700}
-                        color={isPaid ? "success.main" : "warning.dark"}>
+                      <Typography variant="body2" fontWeight={700} color={isPaid ? "success.main" : "warning.dark"}>
                         {isPaid ? "✅" : "⏳"} ${ext.totalCost?.toFixed(2)}
                       </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {isPaid ? "Paid" : "Pending"}
-                      </Typography>
+                      <Typography variant="caption" color="text.secondary">{isPaid ? "Paid" : "Pending"}</Typography>
                     </Box>
                   </Box>
                 );
               })}
 
-              {/* Pending extension not yet in array */}
               {booking.extensionPaymentStatus === "PENDING_PAYMENT" && booking.pendingExtensionTotal > 0 && (
                 <Box sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider",
                   display: "flex", justifyContent: "space-between", alignItems: "center",
@@ -1053,7 +957,6 @@ const AdminBookingDetail: React.FC = () => {
                 </Box>
               )}
 
-              {/* Totals */}
               <Box sx={{ p: 2, backgroundColor: "grey.50" }}>
                 <Stack direction="row" justifyContent="space-between" mb={0.5}>
                   <Typography variant="body2" color="text.secondary">Total charged</Typography>
@@ -1069,7 +972,7 @@ const AdminBookingDetail: React.FC = () => {
                 </Stack>
                 <Divider sx={{ my: 1 }}/>
                 {(() => {
-                  const totalPaid = (booking.rentalCardPaid || 0) + (booking.rentalCashPaid || 0);
+                  const totalPaid  = (booking.rentalCardPaid || 0) + (booking.rentalCashPaid || 0);
                   const outstanding = Math.max(0, booking.grandTotal - totalPaid);
                   return (
                     <Stack direction="row" justifyContent="space-between">
@@ -1086,7 +989,6 @@ const AdminBookingDetail: React.FC = () => {
             </Box>
           </Paper>
 
-          {/* Extension Pending Payment — resend email */}
           {booking?.extensionPaymentStatus === "PENDING_PAYMENT" && (
             <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, border: "2px solid", borderColor: "info.main" }}>
               <Typography variant="subtitle1" fontWeight={700} color="info.dark" mb={1}>
@@ -1099,7 +1001,7 @@ const AdminBookingDetail: React.FC = () => {
                 <strong>
                   {booking.pendingExtensionEndDate
                     ? new Date(booking.pendingExtensionEndDate).toLocaleDateString("en-US",
-                        { month: "short", day: "numeric", year: "numeric" })
+                        { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" })
                     : "—"}
                 </strong>
               </Typography>
@@ -1109,9 +1011,7 @@ const AdminBookingDetail: React.FC = () => {
                     try {
                       await api.post(`/api/admin/bookings/${booking.id}/resend-extension-email`);
                       setSuccess("Extension payment email resent to customer.");
-                    } catch (e: any) {
-                      setError(e?.response?.data?.error || "Failed to resend.");
-                    }
+                    } catch (e: any) { setError(e?.response?.data?.error || "Failed to resend."); }
                   }}
                   sx={{ textTransform: "none", fontWeight: 600 }}>
                   Resend Payment Email
@@ -1120,11 +1020,8 @@ const AdminBookingDetail: React.FC = () => {
                   onClick={async () => {
                     try {
                       await api.post("/api/payments/cancel-extension", { bookingId: booking.id });
-                      setSuccess("Extension cancelled.");
-                      fetchBooking();
-                    } catch (e: any) {
-                      setError(e?.response?.data?.error || "Failed to cancel.");
-                    }
+                      setSuccess("Extension cancelled."); load();
+                    } catch (e: any) { setError(e?.response?.data?.error || "Failed to cancel."); }
                   }}
                   sx={{ textTransform: "none" }}>
                   ❌ Cancel Extension
@@ -1133,38 +1030,21 @@ const AdminBookingDetail: React.FC = () => {
             </Paper>
           )}
 
-          {/* Extension Cash Confirmation */}
           {booking?.extensionPaymentStatus === "PENDING_CASH" && (
             <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, border: "2px solid", borderColor: "warning.main" }}>
-              <Stack direction="row" alignItems="center" spacing={1} mb={1.5}>
-                <Typography variant="subtitle1" fontWeight={700} color="warning.dark">
-                  💵 Extension Cash Payment Pending
-                </Typography>
-              </Stack>
-              <Typography variant="body2" color="text.secondary" mb={1.5}>
-                Customer has selected cash payment for their trip extension.
-                Collect <strong>${booking.pendingExtensionTotal?.toFixed(2)}</strong> from the customer
-                then confirm below.
+              <Typography variant="subtitle1" fontWeight={700} color="warning.dark" mb={1}>
+                💵 Extension Cash Payment Pending
               </Typography>
-              <Stack direction="row" spacing={1} alignItems="center" mb={1}>
-                <Typography variant="body2">New return date:</Typography>
-                <Typography variant="body2" fontWeight={700} color="primary.main">
-                  {booking.pendingExtensionEndDate
-                    ? new Date(booking.pendingExtensionEndDate).toLocaleDateString("en-US",
-                        { month: "short", day: "numeric", year: "numeric" })
-                    : "—"}
-                </Typography>
-              </Stack>
+              <Typography variant="body2" color="text.secondary" mb={1.5}>
+                Collect <strong>${booking.pendingExtensionTotal?.toFixed(2)}</strong> then confirm below.
+              </Typography>
               <Stack direction="row" spacing={2} mt={2}>
                 <Button variant="contained" color="success"
                   onClick={async () => {
                     try {
                       await api.post("/api/admin/confirm-extension-cash", { bookingId: booking.id });
-                      setSuccess("Extension confirmed! Updated contract sent to customer.");
-                      fetchBooking();
-                    } catch (e: any) {
-                      setError(e?.response?.data?.error || "Failed to confirm.");
-                    }
+                      setSuccess("Extension confirmed! Updated contract sent to customer."); load();
+                    } catch (e: any) { setError(e?.response?.data?.error || "Failed to confirm."); }
                   }}
                   sx={{ textTransform: "none", fontWeight: 700 }}>
                   ✅ Confirm Cash Collected
@@ -1173,11 +1053,8 @@ const AdminBookingDetail: React.FC = () => {
                   onClick={async () => {
                     try {
                       await api.post("/api/payments/cancel-extension", { bookingId: booking.id });
-                      setSuccess("Extension cancelled.");
-                      fetchBooking();
-                    } catch (e: any) {
-                      setError(e?.response?.data?.error || "Failed to cancel.");
-                    }
+                      setSuccess("Extension cancelled."); load();
+                    } catch (e: any) { setError(e?.response?.data?.error || "Failed to cancel."); }
                   }}
                   sx={{ textTransform: "none" }}>
                   ❌ Cancel Extension
@@ -1238,8 +1115,7 @@ const AdminBookingDetail: React.FC = () => {
                 onChange={e => setPayNotes(e.target.value)}/>
             </Grid>
           </Grid>
-          <Button variant="contained" onClick={recordPayment}
-            disabled={recording || !payAmount}
+          <Button variant="contained" onClick={recordPayment} disabled={recording || !payAmount}
             sx={{ textTransform: "none", fontWeight: 700, alignSelf: "flex-start" }}>
             {recording ? <CircularProgress size={20} color="inherit"/> : "Record Payment"}
           </Button>
@@ -1251,14 +1127,10 @@ const AdminBookingDetail: React.FC = () => {
         <Stack spacing={2.5}>
           <Typography variant="body2" color="text.secondary">
             Upload photos of the vehicle condition before handing over the keys.
-            These protect both you and the customer in case of disputes.
           </Typography>
-
           {photos.length > 0 && (
             <Box>
-              <Typography variant="subtitle2" fontWeight={700} mb={1}>
-                {photos.length} photo(s) uploaded
-              </Typography>
+              <Typography variant="subtitle2" fontWeight={700} mb={1}>{photos.length} photo(s) uploaded</Typography>
               <Grid container spacing={1}>
                 {photos.map((url, i) => (
                   <Grid item xs={6} sm={4} md={3} key={i}>
@@ -1272,27 +1144,20 @@ const AdminBookingDetail: React.FC = () => {
               </Grid>
             </Box>
           )}
-
           <TextField fullWidth label="Photo Notes (optional)" value={photoNotes}
             onChange={e => setPhotoNotes(e.target.value)}
-            placeholder="e.g. Minor scratch on rear bumper noted, existing dent on passenger door..."/>
-
-          <input ref={fileRef} type="file" accept="image/*" multiple
-            style={{ display: "none" }}
-            onChange={e => e.target.files && uploadPhotos(e.target.files)}
-            capture="environment"/>
-
+            placeholder="e.g. Minor scratch on rear bumper noted..."/>
+          <input ref={fileRef} type="file" accept="image/*" multiple style={{ display: "none" }}
+            onChange={e => e.target.files && uploadPhotos(e.target.files)} capture="environment"/>
           <Stack direction="row" spacing={2}>
             <Button variant="contained" startIcon={<PhotoCameraIcon/>}
               onClick={() => { if(fileRef.current) { fileRef.current.setAttribute("capture","environment"); fileRef.current.click(); }}}
-              disabled={uploading}
-              sx={{ textTransform: "none", fontWeight: 700 }}>
+              disabled={uploading} sx={{ textTransform: "none", fontWeight: 700 }}>
               {uploading ? <CircularProgress size={20} color="inherit"/> : "Take Photo (Camera)"}
             </Button>
             <Button variant="outlined" startIcon={<UploadIcon/>}
               onClick={() => { if(fileRef.current) { fileRef.current.removeAttribute("capture"); fileRef.current.click(); }}}
-              disabled={uploading}
-              sx={{ textTransform: "none" }}>
+              disabled={uploading} sx={{ textTransform: "none" }}>
               Upload from Gallery
             </Button>
           </Stack>
@@ -1307,23 +1172,17 @@ const AdminBookingDetail: React.FC = () => {
               icon={<VerifiedUserIcon/>}>
               Stripe Identity: <strong>{contract.stripeVerificationStatus}</strong>
               {contract.stripeVerifiedAt && ` · Verified ${dayjs(contract.stripeVerifiedAt).format("MMM D, YYYY")}`}
-              <Typography variant="caption" display="block">
-                Session: {contract.stripeVerificationSessionId}
-              </Typography>
+              <Typography variant="caption" display="block">Session: {contract.stripeVerificationSessionId}</Typography>
             </Alert>
           )}
-
           <Typography variant="body2" color="text.secondary">
-            If you have already completed ID verification via Stripe Identity, enter the
-            session ID below to link it to this booking.
+            Enter the Stripe Identity session ID to link it to this booking.
           </Typography>
-
           <Grid container spacing={2}>
             <Grid item xs={12} sm={8}>
-              <TextField fullWidth label="Stripe Identity Session ID"
-                value={verifySession} onChange={e => setVerifySession(e.target.value)}
-                placeholder="e.g. vs_1234567890abcdef"
-                helperText="Found in your Stripe Dashboard → Identity → Verification Sessions"/>
+              <TextField fullWidth label="Stripe Identity Session ID" value={verifySession}
+                onChange={e => setVerifySession(e.target.value)} placeholder="e.g. vs_1234567890abcdef"
+                helperText="Found in Stripe Dashboard → Identity → Verification Sessions"/>
             </Grid>
             <Grid item xs={12} sm={4}>
               <TextField select fullWidth label="Status" value={verifyStatus}
@@ -1335,23 +1194,18 @@ const AdminBookingDetail: React.FC = () => {
               </TextField>
             </Grid>
           </Grid>
-
-          <Button variant="contained" startIcon={<VerifiedUserIcon/>}
-            onClick={linkIdVerification}
-            disabled={linking || !verifySession}
-            sx={{ textTransform: "none", fontWeight: 700, alignSelf: "flex-start" }}>
+          <Button variant="contained" startIcon={<VerifiedUserIcon/>} onClick={linkIdVerification}
+            disabled={linking || !verifySession} sx={{ textTransform: "none", fontWeight: 700, alignSelf: "flex-start" }}>
             {linking ? <CircularProgress size={20} color="inherit"/> : "Link ID Verification"}
           </Button>
-
           <Divider/>
           <Typography variant="body2" color="text.secondary">
-            Or create a new Stripe Identity verification session:{" "}
-            <a href="https://dashboard.stripe.com/identity" target="_blank" rel="noreferrer">
-              Open Stripe Dashboard →
-            </a>
+            Or create a new session:{" "}
+            <a href="https://dashboard.stripe.com/identity" target="_blank" rel="noreferrer">Open Stripe Dashboard →</a>
           </Typography>
         </Stack>
       )}
+
       {/* Edit Dates Dialog */}
       <Dialog open={editDatesOpen} onClose={() => setEditDatesOpen(false)} maxWidth="xs" fullWidth>
         <DialogTitle fontWeight={700}>Edit Booking Dates</DialogTitle>
@@ -1370,8 +1224,7 @@ const AdminBookingDetail: React.FC = () => {
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={() => setEditDatesOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
-          <Button variant="contained" disabled={savingDates}
-            sx={{ textTransform: "none", fontWeight: 700 }}
+          <Button variant="contained" disabled={savingDates} sx={{ textTransform: "none", fontWeight: 700 }}
             onClick={async () => {
               setSavingDates(true);
               try {
@@ -1380,8 +1233,7 @@ const AdminBookingDetail: React.FC = () => {
                   pickupTime: editPickup, dropoffTime: editDropoff
                 });
                 setSuccess("Booking dates updated successfully!");
-                setEditDatesOpen(false);
-                load();
+                setEditDatesOpen(false); load();
               } catch (e: any) {
                 setError(e?.response?.data?.error || "Failed to update dates");
               } finally { setSavingDates(false); }
@@ -1391,78 +1243,12 @@ const AdminBookingDetail: React.FC = () => {
         </DialogActions>
       </Dialog>
 
-      {/* ── Tab 5: Messages ── */}
-      {tab === 5 && (
-        <Stack spacing={2}>
-          <Typography variant="subtitle1" fontWeight={700}>
-            💬 Messages with Customer
-          </Typography>
-          <Box sx={{ maxHeight: 400, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1, p: 1,
-            backgroundColor: "grey.50", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
-            {messages.length === 0 ? (
-              <Typography variant="body2" color="text.secondary" textAlign="center" py={4}>
-                No messages yet. Start the conversation below.
-              </Typography>
-            ) : messages.map((msg: any) => (
-              <Box key={msg.id} sx={{
-                alignSelf: msg.senderRole === "ADMIN" ? "flex-end" : "flex-start",
-                maxWidth: "75%"
-              }}>
-                <Box sx={{
-                  p: 1.5, borderRadius: 2,
-                  backgroundColor: msg.senderRole === "ADMIN" ? "primary.main" : "white",
-                  color: msg.senderRole === "ADMIN" ? "white" : "text.primary",
-                  border: msg.senderRole === "ADMIN" ? "none" : "1px solid",
-                  borderColor: "divider",
-                  boxShadow: 1
-                }}>
-                  <Typography variant="body2">{msg.content}</Typography>
-                </Box>
-                <Stack direction="row" spacing={0.5} alignItems="center"
-                  justifyContent={msg.senderRole === "ADMIN" ? "flex-end" : "flex-start"}
-                  sx={{ px: 0.5, mt: 0.3 }}>
-                  <Typography variant="caption" color="text.secondary">
-                    {msg.senderRole === "ADMIN" ? "MCR Support" : "Customer"} ·{" "}
-                    {new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                  </Typography>
-                  {msg.senderRole === "ADMIN" && (
-                    <Typography variant="caption"
-                      color={msg.read ? "primary" : "text.disabled"}
-                      title={msg.readAt ? `Read at ${new Date(msg.readAt).toLocaleString()}` : "Not yet read"}>
-                      {msg.read ? "✓✓" : "✓"}
-                    </Typography>
-                  )}
-                </Stack>
-              </Box>
-            ))}
-          </Box>
-          <Stack direction="row" spacing={1}>
-            <TextField fullWidth size="small" placeholder="Type a message..."
-              value={msgInput} onChange={e => setMsgInput(e.target.value)}
-              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendAdminMessage(); } }}
-              multiline maxRows={3} />
-            <Button variant="contained" disabled={msgSending || !msgInput.trim()}
-              onClick={sendAdminMessage}
-              sx={{ textTransform: "none", fontWeight: 700, minWidth: 80 }}
-              endIcon={<SendIcon />}>
-              {msgSending ? "..." : "Send"}
-            </Button>
-          </Stack>
-          <Typography variant="caption" color="text.secondary">
-            Customer will receive an email notification with a link to reply.
-          </Typography>
-        </Stack>
-      )}
-
       {/* ── Tab 4: Additional Charges ── */}
       {tab === 4 && (
         <Stack spacing={3}>
           <Typography variant="h6" fontWeight={700}>Additional Charges</Typography>
-
           {chargeSuccess && <Alert severity="success" onClose={() => setChargeSuccess(null)}>{chargeSuccess}</Alert>}
           {chargeError   && <Alert severity="error"   onClose={() => setChargeError(null)}>{chargeError}</Alert>}
-
-          {/* Add Charge Form */}
           <Paper sx={{ p: 2.5, borderRadius: 2 }}>
             <Typography variant="subtitle1" fontWeight={700} mb={2}>Add New Charge</Typography>
             <Stack spacing={2}>
@@ -1492,11 +1278,10 @@ const AdminBookingDetail: React.FC = () => {
                       chargeType, amount: parseFloat(chargeAmount),
                       description: chargeDesc, notes: chargeNotes
                     });
-                    const status = r.data.status;
                     setChargeSuccess(
-                      status === "auto_charged"
-                        ? `✅ $${parseFloat(chargeAmount).toFixed(2)} charged to card on file. Email sent.`
-                        : `📧 Payment link sent to customer. Status: ${status}`
+                      r.data.status === "auto_charged"
+                        ? `✅ $${parseFloat(chargeAmount).toFixed(2)} charged to card on file.`
+                        : `📧 Payment link sent to customer.`
                     );
                     setChargeAmount(""); setChargeDesc(""); setChargeNotes("");
                     const updated = await api.get(`/api/admin/bookings/${bookingId}/additional-charges`);
@@ -1509,8 +1294,6 @@ const AdminBookingDetail: React.FC = () => {
               </Button>
             </Stack>
           </Paper>
-
-          {/* Charge History */}
           <Typography variant="subtitle1" fontWeight={700}>Charge History ({charges.length})</Typography>
           {chargesLoading && <CircularProgress size={24}/>}
           {!chargesLoading && charges.length === 0 && (
@@ -1532,14 +1315,64 @@ const AdminBookingDetail: React.FC = () => {
                     </Typography>
                   )}
                 </Stack>
-                <Chip
-                  label={c.status}
-                  size="small"
-                  color={c.status === "PAID" || c.status === "AUTO_CHARGED" ? "success" : c.status === "FAILED" ? "error" : "warning"}
-                />
+                <Chip label={c.status} size="small"
+                  color={c.status === "PAID" || c.status === "AUTO_CHARGED" ? "success" : c.status === "FAILED" ? "error" : "warning"}/>
               </Stack>
             </Paper>
           ))}
+        </Stack>
+      )}
+
+      {/* ── Tab 5: Messages ── */}
+      {tab === 5 && (
+        <Stack spacing={2}>
+          <Typography variant="subtitle1" fontWeight={700}>💬 Messages with Customer</Typography>
+          <Box sx={{ maxHeight: 400, overflowY: "auto", display: "flex", flexDirection: "column", gap: 1, p: 1,
+            backgroundColor: "grey.50", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
+            {messages.length === 0 ? (
+              <Typography variant="body2" color="text.secondary" textAlign="center" py={4}>
+                No messages yet. Start the conversation below.
+              </Typography>
+            ) : messages.map((msg: any) => (
+              <Box key={msg.id} sx={{ alignSelf: msg.senderRole === "ADMIN" ? "flex-end" : "flex-start", maxWidth: "75%" }}>
+                <Box sx={{ p: 1.5, borderRadius: 2,
+                  backgroundColor: msg.senderRole === "ADMIN" ? "primary.main" : "white",
+                  color: msg.senderRole === "ADMIN" ? "white" : "text.primary",
+                  border: msg.senderRole === "ADMIN" ? "none" : "1px solid", borderColor: "divider", boxShadow: 1 }}>
+                  <Typography variant="body2">{msg.content}</Typography>
+                </Box>
+                <Stack direction="row" spacing={0.5} alignItems="center"
+                  justifyContent={msg.senderRole === "ADMIN" ? "flex-end" : "flex-start"}
+                  sx={{ px: 0.5, mt: 0.3 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {msg.senderRole === "ADMIN" ? "MCR Support" : "Customer"} ·{" "}
+                    {new Date(msg.sentAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                  </Typography>
+                  {msg.senderRole === "ADMIN" && (
+                    <Typography variant="caption" color={msg.read ? "primary" : "text.disabled"}
+                      title={msg.readAt ? `Read at ${new Date(msg.readAt).toLocaleString()}` : "Not yet read"}>
+                      {msg.read ? "✓✓" : "✓"}
+                    </Typography>
+                  )}
+                </Stack>
+              </Box>
+            ))}
+          </Box>
+          <Stack direction="row" spacing={1}>
+            <TextField fullWidth size="small" placeholder="Type a message..."
+              value={msgInput} onChange={e => setMsgInput(e.target.value)}
+              onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendAdminMessage(); } }}
+              multiline maxRows={3}/>
+            <Button variant="contained" disabled={msgSending || !msgInput.trim()}
+              onClick={sendAdminMessage}
+              sx={{ textTransform: "none", fontWeight: 700, minWidth: 80 }}
+              endIcon={<SendIcon/>}>
+              {msgSending ? "..." : "Send"}
+            </Button>
+          </Stack>
+          <Typography variant="caption" color="text.secondary">
+            Customer will receive an email notification with a link to reply.
+          </Typography>
         </Stack>
       )}
 
