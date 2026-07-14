@@ -1,4 +1,22 @@
-package com.mcr.rental.booking.controller;
+        // Additional booking fields
+        if (body.containsKey("dailyRate"))
+            b.setDailyRate(Double.parseDouble(body.get("dailyRate").toString()));
+        if (body.containsKey("totalPrice"))
+            b.setTotalPrice(Double.parseDouble(body.get("totalPrice").toString()));
+        if (body.containsKey("basePrice"))
+            b.setBasePrice(Double.parseDouble(body.get("basePrice").toString()));
+        if (body.containsKey("rentalDays"))
+            b.setRentalDays(Integer.parseInt(body.get("rentalDays").toString()));
+
+        // Auto-compute collected flags — set both true AND false so manual updates are reflected
+        double totalRentalPaid  = b.getRentalCardPaid() + b.getRentalCashPaid();
+        double totalDepositPaid = b.getDepositCardPaid() + b.getDepositCashPaid();
+        if (b.getGrandTotal() > 0.01)
+            b.setRentalFeeCollected(totalRentalPaid >= b.getGrandTotal() - 0.01);
+        if (b.getDepositAmount() <= 0.01)
+            b.setDepositCollected(true);
+        else
+            b.setDepositCollected(totalDepositPaid >= b.getDepositAmount() - 0.01);package com.mcr.rental.booking.controller;
 
 import com.mcr.rental.booking.client.UserClient;
 import com.mcr.rental.booking.client.VehicleClient;
@@ -982,13 +1000,25 @@ public class BookingController {
         if (body.containsKey("pendingExtensionTax"))
             b.setPendingExtensionTax(Double.parseDouble(body.get("pendingExtensionTax").toString()));
 
-        // Auto-compute collected flags
+        // Additional booking fields
+        if (body.containsKey("dailyRate"))
+            b.setDailyRate(Double.parseDouble(body.get("dailyRate").toString()));
+        if (body.containsKey("totalPrice"))
+            b.setTotalPrice(Double.parseDouble(body.get("totalPrice").toString()));
+        if (body.containsKey("basePrice"))
+            b.setBasePrice(Double.parseDouble(body.get("basePrice").toString()));
+        if (body.containsKey("rentalDays"))
+            b.setRentalDays(Integer.parseInt(body.get("rentalDays").toString()));
+
+        // Auto-compute collected flags — set both true AND false so manual updates are reflected
         double totalRentalPaid  = b.getRentalCardPaid() + b.getRentalCashPaid();
         double totalDepositPaid = b.getDepositCardPaid() + b.getDepositCashPaid();
-        if (totalRentalPaid >= b.getGrandTotal() - 0.01)
-            b.setRentalFeeCollected(true);
-        if (b.getDepositAmount() <= 0.01 || totalDepositPaid >= b.getDepositAmount() - 0.01)
+        if (b.getGrandTotal() > 0.01)
+            b.setRentalFeeCollected(totalRentalPaid >= b.getGrandTotal() - 0.01);
+        if (b.getDepositAmount() <= 0.01)
             b.setDepositCollected(true);
+        else
+            b.setDepositCollected(totalDepositPaid >= b.getDepositAmount() - 0.01);
 
         repo.save(b);
         return ResponseEntity.ok(b);
