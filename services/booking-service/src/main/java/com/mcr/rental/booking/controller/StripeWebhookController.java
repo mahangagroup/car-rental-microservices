@@ -177,7 +177,16 @@ public class StripeWebhookController {
             try {
                 EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
                 if (deserializer.getObject().isPresent()) {
-                    Invoice invoice  = (Invoice) deserializer.getObject().get();
+                    Invoice invoice = (Invoice) deserializer.getObject().get();
+
+                    // Re-fetch from Stripe API — deserialized webhook objects do NOT carry metadata reliably
+                    try {
+                        invoice = Invoice.retrieve(invoice.getId());
+                        System.out.println("[StripeWebhook] Re-fetched invoice " + invoice.getId() + " metadata=" + invoice.getMetadata());
+                    } catch (Exception fetchEx) {
+                        System.err.println("[StripeWebhook] Could not re-fetch invoice: " + fetchEx.getMessage());
+                    }
+
                     String bookingId = invoice.getMetadata() != null ? invoice.getMetadata().get("bookingId") : null;
                     double amount    = invoice.getAmountPaid() / 100.0;
 
