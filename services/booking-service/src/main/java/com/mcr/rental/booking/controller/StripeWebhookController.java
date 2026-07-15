@@ -27,6 +27,9 @@ public class StripeWebhookController {
     @Value("${stripe.webhook.secret:}")
     private String webhookSecret;
 
+    @Value("${stripe.secret-key:}")
+    private String stripeSecretKey;
+
     public StripeWebhookController(AdditionalChargeRepository chargeRepo,
                                     BookingRepository bookingRepo,
                                     BookingEmailService emailService,
@@ -57,7 +60,7 @@ public class StripeWebhookController {
 
         System.out.println("[StripeWebhook] Received event: " + event.getType() + " id=" + event.getId());
 
-        // ── checkout.session.completed (Payment Link payment) ──────────────────
+        // ── checkout.session.completed ────────────────────────────────────────
         if ("checkout.session.completed".equals(event.getType())) {
             try {
                 EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
@@ -68,7 +71,6 @@ public class StripeWebhookController {
                     double amount     = session.getAmountTotal() / 100.0;
 
                     if (bookingId != null) {
-                        // Mark charge as paid
                         List<AdditionalCharge> charges = chargeRepo.findByBookingId(bookingId);
                         charges.stream()
                             .filter(c -> "PENDING".equals(c.getStatus()))
@@ -86,10 +88,9 @@ public class StripeWebhookController {
                             "<p>Booking <strong>#" + shortId + "</strong></p>" +
                             "<p>Amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
                             "<p>Type: " + (chargeType != null ? chargeType : "N/A") + "</p>" +
-                            "<p>Paid via Stripe Payment Link.</p>" +
                             "</div>");
 
-                        System.out.println("[StripeWebhook] Charge paid for booking " + bookingId + " amount $" + amount);
+                        System.out.println("[StripeWebhook] Charge paid for booking " + bookingId);
                     }
                 }
             } catch (Exception e) {
@@ -97,7 +98,7 @@ public class StripeWebhookController {
             }
         }
 
-        // ── payment_intent.succeeded (extension card payments, pay-balance) ────
+        // ── payment_intent.succeeded ──────────────────────────────────────────
         if ("payment_intent.succeeded".equals(event.getType())) {
             try {
                 EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
@@ -111,7 +112,6 @@ public class StripeWebhookController {
                         : "UNKNOWN";
                     System.out.println("[StripeWebhook] PaymentIntent succeeded: " + intent.getId() + " booking=" + bookingId);
 
-                    // In-app notifications
                     if (bookingId != null) {
                         bookingRepo.findById(bookingId).ifPresent(bk ->
                             notificationService.notifyCustomer(bk.getUserId(),
@@ -125,7 +125,6 @@ public class StripeWebhookController {
                             "PAYMENT", bookingId);
                     }
 
-                    // Auto-record payment on booking
                     if (bookingId != null) {
                         bookingRepo.findById(bookingId).ifPresent(b -> {
                             String type = intent.getMetadata().getOrDefault("type", "rental");
@@ -145,7 +144,7 @@ public class StripeWebhookController {
             }
         }
 
-        // ── payment_intent.amount_capturable_updated (deposit authorized) ──────
+        // ── payment_intent.amount_capturable_updated ──────────────────────────
         if ("payment_intent.amount_capturable_updated".equals(event.getType())) {
             try {
                 EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
@@ -162,7 +161,6 @@ public class StripeWebhookController {
                             "<h2 style='color:#1976d2;'>🔒 Deposit Hold Authorized</h2>" +
                             "<p>Booking <strong>#" + shortId + "</strong></p>" +
                             "<p>Deposit amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
-                            "<p>Funds are on hold — ready to capture or release.</p>" +
                             "</div>");
                         System.out.println("[StripeWebhook] Deposit authorized for booking " + bookingId);
                     }
@@ -172,104 +170,145 @@ public class StripeWebhookController {
             }
         }
 
-        // ── invoice.paid / invoice.payment_succeeded (Stripe invoice payments) ─
+        // ── invoice.paid / invoice.payment_succeeded ──────────────────────────
+        // IMPORTANT: We do NOT use deserializer.getObject() here because it is
+        // unreliable for invoice events — it frequently returns false or returns
+        // an object without metadata populated. Instead we extract the invoice ID
+        // from the raw payload and always retrieve the full invoice from Stripe API.
         if ("invoice.paid".equals(event.getType()) || "invoice.payment_succeeded".equals(event.getType())) {
             try {
-                EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
-                if (deserializer.getObject().isPresent()) {
-                    Invoice invoice = (Invoice) deserializer.getObject().get();
+                // Step 1: Extract invoice ID from raw payload
+                String invoiceId = null;
+                try {
+                    // Try deserializer first
+                    EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+                    if (deserializer.getObject().isPresent()) {
+                        invoiceId = ((Invoice) deserializer.getObject().get()).getId();
+                        System.out.println("[StripeWebhook] Got invoice ID from deserializer: " + invoiceId);
+                    }
+                } catch (Exception ignored) {}
 
-                    // Re-fetch from Stripe API — deserialized webhook objects do NOT carry metadata reliably
+                // Fallback: parse from raw payload JSON
+                if (invoiceId == null || invoiceId.isBlank()) {
                     try {
-                        invoice = Invoice.retrieve(invoice.getId());
-                        System.out.println("[StripeWebhook] Re-fetched invoice " + invoice.getId() + " metadata=" + invoice.getMetadata());
-                    } catch (Exception fetchEx) {
-                        System.err.println("[StripeWebhook] Could not re-fetch invoice: " + fetchEx.getMessage());
+                        // payload is the raw Stripe webhook JSON
+                        // Find "data":{"object":{"id":"in_xxxx"
+                        int dataIdx = payload.indexOf("\"data\"");
+                        if (dataIdx >= 0) {
+                            String dataPart = payload.substring(dataIdx);
+                            int idIdx = dataPart.indexOf("\"id\":\"in_");
+                            if (idIdx >= 0) {
+                                int start = idIdx + 5; // skip "id":"
+                                int end = dataPart.indexOf("\"", start);
+                                invoiceId = dataPart.substring(start, end);
+                                System.out.println("[StripeWebhook] Got invoice ID from raw payload: " + invoiceId);
+                            }
+                        }
+                    } catch (Exception parseEx) {
+                        System.err.println("[StripeWebhook] Could not parse invoice ID from payload: " + parseEx.getMessage());
                     }
+                }
 
-                    String bookingId = invoice.getMetadata() != null ? invoice.getMetadata().get("bookingId") : null;
-                    double amount    = invoice.getAmountPaid() / 100.0;
+                if (invoiceId == null || invoiceId.isBlank()) {
+                    System.err.println("[StripeWebhook] ❌ Could not extract invoice ID from event " + event.getId());
+                    return ResponseEntity.ok(Map.of("received", true));
+                }
 
-                    System.out.println("[StripeWebhook] Invoice paid: " + invoice.getId()
-                        + " bookingId=" + bookingId + " amount=$" + amount);
+                // Step 2: Retrieve full invoice from Stripe API
+                com.stripe.Stripe.apiKey = stripeSecretKey;
+                Invoice invoice = Invoice.retrieve(invoiceId);
+                System.out.println("[StripeWebhook] Retrieved invoice " + invoiceId
+                    + " metadata=" + invoice.getMetadata()
+                    + " amountPaid=" + invoice.getAmountPaid());
 
-                    if (bookingId == null) {
-                        System.err.println("[StripeWebhook] ⚠️ invoice.paid has no bookingId in metadata — invoice=" + invoice.getId());
-                        return ResponseEntity.ok(Map.of("received", true));
-                    }
+                // Step 3: Get bookingId from metadata
+                String bookingId = invoice.getMetadata() != null
+                    ? invoice.getMetadata().get("bookingId")
+                    : null;
+                double amount = invoice.getAmountPaid() / 100.0;
 
-                    final String finalBookingId = bookingId;
-                    final String shortId = bookingId.substring(Math.max(0, bookingId.length() - 8)).toUpperCase();
+                System.out.println("[StripeWebhook] Invoice paid: " + invoiceId
+                    + " bookingId=" + bookingId + " amount=$" + amount);
 
-                    bookingRepo.findById(bookingId).ifPresentOrElse(b -> {
+                if (bookingId == null || bookingId.isBlank()) {
+                    System.err.println("[StripeWebhook] ⚠️ No bookingId in invoice metadata — invoice=" + invoiceId);
+                    return ResponseEntity.ok(Map.of("received", true));
+                }
 
-                        // 1. Record payment amount
-                        b.setRentalCardPaid((b.getRentalCardPaid() != 0 ? b.getRentalCardPaid() : 0) + amount);
-                        b.setExtensionPaymentStatus("PAID");
+                final String finalBookingId = bookingId;
+                final String shortId = bookingId.substring(Math.max(0, bookingId.length() - 8)).toUpperCase();
 
-                        // 2. Extend trip end date if a pending extension exists
-                        String pendingDate = b.getPendingExtensionEndDate();
-                        if (pendingDate != null && !pendingDate.isBlank()) {
-                            try {
-                                java.time.Instant newEnd = java.time.Instant.parse(pendingDate);
-                                b.setEndDate(newEnd);
+                bookingRepo.findById(bookingId).ifPresentOrElse(b -> {
+
+                    // 1. Record payment
+                    b.setRentalCardPaid((b.getRentalCardPaid() != 0 ? b.getRentalCardPaid() : 0) + amount);
+                    b.setExtensionPaymentStatus("PAID");
+
+                    // 2. Extend trip end date if pending extension exists
+                    String pendingDate = b.getPendingExtensionEndDate();
+                    if (pendingDate != null && !pendingDate.isBlank()) {
+                        try {
+                            java.time.Instant newEnd = java.time.Instant.parse(pendingDate);
+                            b.setEndDate(newEnd);
+                            // Safe additionalDays calculation — avoid divide by zero
+                            if (b.getDailyRate() > 0) {
                                 int additionalDays = (int) Math.round(b.getPendingExtensionTotal() / b.getDailyRate());
                                 b.setRentalDays(b.getRentalDays() + additionalDays);
-                                b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
-                                System.out.println("[StripeWebhook] ✅ Booking " + finalBookingId
-                                    + " extended → endDate=" + newEnd
-                                    + " totalDays=" + b.getRentalDays()
-                                    + " grandTotal=" + b.getGrandTotal());
-                            } catch (Exception e) {
-                                System.err.println("[StripeWebhook] ❌ Failed to parse pendingExtensionEndDate '"
-                                    + pendingDate + "' for booking " + finalBookingId + ": " + e.getMessage());
+                            } else {
+                                b.setRentalDays(b.getRentalDays() + 1);
                             }
-                        } else {
-                            System.err.println("[StripeWebhook] ⚠️ Invoice paid for booking " + finalBookingId
-                                + " but pendingExtensionEndDate is null/blank — trip dates not extended");
+                            b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
+                            System.out.println("[StripeWebhook] ✅ Booking " + finalBookingId
+                                + " extended → endDate=" + newEnd
+                                + " totalDays=" + b.getRentalDays()
+                                + " grandTotal=" + b.getGrandTotal());
+                        } catch (Exception e) {
+                            System.err.println("[StripeWebhook] ❌ Failed to parse pendingExtensionEndDate '"
+                                + pendingDate + "' for booking " + finalBookingId + ": " + e.getMessage());
                         }
+                    } else {
+                        System.err.println("[StripeWebhook] ⚠️ Invoice paid for booking " + finalBookingId
+                            + " but pendingExtensionEndDate is null — trip dates not extended");
+                    }
 
-                        // 3. Always clear pending extension fields after payment
-                        b.setPendingExtensionEndDate(null);
-                        b.setPendingExtensionTotal(0);
-                        b.setPendingExtensionCost(0);
-                        b.setPendingExtensionTax(0);
-                        b.setExtensionAmountDue(0);
-                        b.setExtensionReminder1Sent(false);
-                        b.setExtensionReminder2Sent(false);
+                    // 3. Clear pending extension fields
+                    b.setPendingExtensionEndDate(null);
+                    b.setPendingExtensionTotal(0);
+                    b.setPendingExtensionCost(0);
+                    b.setPendingExtensionTax(0);
+                    b.setExtensionAmountDue(0);
+                    b.setExtensionReminder1Sent(false);
+                    b.setExtensionReminder2Sent(false);
 
-                        // 4. Reset trip-ending notification flags so they fire again for new end date
-                        b.setTripEndingNotificationSent(false);
-                        b.setTripEnding4HrSent(false);
-                        b.setTripEnding1HrSent(false);
+                    // 4. Reset trip-ending notification flags
+                    b.setTripEndingNotificationSent(false);
+                    b.setTripEnding4HrSent(false);
+                    b.setTripEnding1HrSent(false);
 
-                        bookingRepo.save(b);
-                        System.out.println("[StripeWebhook] Booking saved: " + finalBookingId);
+                    bookingRepo.save(b);
+                    System.out.println("[StripeWebhook] ✅ Booking saved: " + finalBookingId);
 
-                    }, () -> System.err.println("[StripeWebhook] ❌ Booking not found for id=" + finalBookingId));
+                }, () -> System.err.println("[StripeWebhook] ❌ Booking not found: " + finalBookingId));
 
-                    // 5. Notify admin
-                    emailService.sendRawEmail("support@drivemcr.com",
-                        "✅ Invoice Paid — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
-                        "<div style='font-family:Arial;padding:20px;'>" +
-                        "<h2 style='color:#2e7d32;'>✅ Stripe Invoice Paid</h2>" +
-                        "<p>Booking <strong>#" + shortId + "</strong></p>" +
-                        "<p>Amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
-                        "<p>Invoice: " + invoice.getId() + "</p>" +
-                        "<p>Trip has been extended automatically.</p>" +
-                        "<a href='https://drivemcr.com/admin/bookings/" + bookingId + "' " +
-                        "style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;" +
-                        "border-radius:6px;display:inline-block;margin-top:12px;'>View Booking</a>" +
-                        "</div>");
+                // 5. Notify admin
+                emailService.sendRawEmail("support@drivemcr.com",
+                    "✅ Invoice Paid — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
+                    "<div style='font-family:Arial;padding:20px;'>" +
+                    "<h2 style='color:#2e7d32;'>✅ Stripe Invoice Paid</h2>" +
+                    "<p>Booking <strong>#" + shortId + "</strong></p>" +
+                    "<p>Amount: <strong>$" + String.format("%.2f", amount) + "</strong></p>" +
+                    "<p>Invoice: " + invoiceId + "</p>" +
+                    "<p>Trip has been extended automatically.</p>" +
+                    "<a href='https://drivemcr.com/admin/bookings/" + bookingId + "' " +
+                    "style='background:#1976d2;color:white;padding:12px 24px;text-decoration:none;" +
+                    "border-radius:6px;display:inline-block;margin-top:12px;'>View Booking</a>" +
+                    "</div>");
 
-                    notificationService.notifyAdmin(
-                        "Invoice paid — $" + String.format("%.2f", amount),
-                        "Stripe invoice paid for booking #" + shortId,
-                        "PAYMENT", bookingId);
+                notificationService.notifyAdmin(
+                    "Invoice paid — $" + String.format("%.2f", amount),
+                    "Stripe invoice paid for booking #" + shortId,
+                    "PAYMENT", bookingId);
 
-                } else {
-                    System.err.println("[StripeWebhook] ⚠️ Could not deserialize Invoice object for event=" + event.getId());
-                }
             } catch (Exception e) {
                 System.err.println("[StripeWebhook] Error processing invoice.paid: " + e.getMessage());
                 e.printStackTrace();
