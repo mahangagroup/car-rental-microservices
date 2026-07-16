@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/api/stripe")
@@ -192,17 +194,12 @@ public class StripeWebhookController {
                 if (invoiceId == null || invoiceId.isBlank()) {
                     try {
                         // payload is the raw Stripe webhook JSON
-                        // Find "data":{"object":{"id":"in_xxxx"
-                        int dataIdx = payload.indexOf("\"data\"");
-                        if (dataIdx >= 0) {
-                            String dataPart = payload.substring(dataIdx);
-                            int idIdx = dataPart.indexOf("\"id\":\"in_");
-                            if (idIdx >= 0) {
-                                int start = idIdx + 5; // skip "id":"
-                                int end = dataPart.indexOf("\"", start);
-                                invoiceId = dataPart.substring(start, end);
-                                System.out.println("[StripeWebhook] Got invoice ID from raw payload: " + invoiceId);
-                            }
+                        // Look for "id":"in_xxxxx" pattern
+                        Pattern pattern = Pattern.compile("\"id\":\"(in_[^\"]+)\"");
+                        Matcher matcher = pattern.matcher(payload);
+                        if (matcher.find()) {
+                            invoiceId = matcher.group(1);
+                            System.out.println("[StripeWebhook] Got invoice ID from raw payload: " + invoiceId);
                         }
                     } catch (Exception parseEx) {
                         System.err.println("[StripeWebhook] Could not parse invoice ID from payload: " + parseEx.getMessage());
