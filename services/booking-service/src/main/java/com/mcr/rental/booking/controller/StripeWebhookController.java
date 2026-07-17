@@ -193,16 +193,15 @@ public class StripeWebhookController {
                 // Fallback: parse from raw payload JSON
                 if (invoiceId == null || invoiceId.isBlank()) {
                     try {
-                        // payload is the raw Stripe webhook JSON
-                        // Look for "id":"in_xxxxx" pattern
-                        Pattern pattern = Pattern.compile("\"id\":\"(in_[^\"]+)\"");
-                        Matcher matcher = pattern.matcher(payload);
-                        if (matcher.find()) {
-                            invoiceId = matcher.group(1);
-                            System.out.println("[StripeWebhook] Got invoice ID from raw payload: " + invoiceId);
-                        }
+                        com.google.gson.JsonParser parser = new com.google.gson.JsonParser();
+                        com.google.gson.JsonObject eventObj = parser.parse(payload).getAsJsonObject();
+                        com.google.gson.JsonObject dataObj = eventObj.getAsJsonObject("data");
+                        com.google.gson.JsonObject objectObj = dataObj.getAsJsonObject("object");
+                        invoiceId = objectObj.get("id").getAsString();
+                        System.out.println("[StripeWebhook] Got invoice ID from parsed JSON: " + invoiceId);
                     } catch (Exception parseEx) {
                         System.err.println("[StripeWebhook] Could not parse invoice ID from payload: " + parseEx.getMessage());
+                        parseEx.printStackTrace();
                     }
                 }
 
