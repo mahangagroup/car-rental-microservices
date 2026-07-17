@@ -190,18 +190,15 @@ public class StripeWebhookController {
                     }
                 } catch (Exception ignored) {}
 
-                // Fallback: parse from raw payload JSON
+                // Fallback: parse from raw payload JSON using Jackson (already in Spring Boot)
                 if (invoiceId == null || invoiceId.isBlank()) {
                     try {
-                        com.google.gson.JsonParser parser = new com.google.gson.JsonParser();
-                        com.google.gson.JsonObject eventObj = parser.parse(payload).getAsJsonObject();
-                        com.google.gson.JsonObject dataObj = eventObj.getAsJsonObject("data");
-                        com.google.gson.JsonObject objectObj = dataObj.getAsJsonObject("object");
-                        invoiceId = objectObj.get("id").getAsString();
+                        com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+                        com.fasterxml.jackson.databind.JsonNode root = mapper.readTree(payload);
+                        invoiceId = root.path("data").path("object").path("id").asText(null);
                         System.out.println("[StripeWebhook] Got invoice ID from parsed JSON: " + invoiceId);
                     } catch (Exception parseEx) {
                         System.err.println("[StripeWebhook] Could not parse invoice ID from payload: " + parseEx.getMessage());
-                        parseEx.printStackTrace();
                     }
                 }
 
