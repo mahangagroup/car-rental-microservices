@@ -273,6 +273,21 @@ public class BookingDlController {
         } catch (Exception e) {
             System.err.println("[DL Reject] Failed to flag user: " + e.getMessage());
         }
+
+        // Sync dlStatus=REJECTED to auth-service so stale PENDING_REVIEW never lingers
+        try {
+            authClient.post()
+                .uri("/api/auth/admin/users/" + booking.getUserId() + "/dl-reject")
+                .header("X-User-Id", adminId)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("reason", reason))
+                .retrieve()
+                .bodyToMono(Map.class)
+                .block();
+            System.out.println("[DL Reject] Synced dlStatus=REJECTED to auth-service for user " + booking.getUserId());
+        } catch (Exception e) {
+            System.err.println("[DL Reject] Failed to sync dlStatus to auth-service: " + e.getMessage());
+        }
         repo.save(booking);
 
         // Notify customer
