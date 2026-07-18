@@ -47,6 +47,7 @@ public class Booking {
     private Boolean depositReminder2Sent;
     private Boolean depositFinalNoticeSent;
     private Boolean tripEnding1HrSent;
+    private String  lastNotifiedEndDate; // tracks which endDate notifications were sent for
     private Boolean reviewRequestSent;
     private Boolean overdueNoticeSent;
     private String  renewalFromBookingId;
@@ -176,6 +177,8 @@ public class Booking {
     public String getRenewalFromBookingId()          { return renewalFromBookingId; }
     public void setRenewalFromBookingId(String v)    { this.renewalFromBookingId = v; }
     public void    setTripEnding1HrSent(Boolean v) { this.tripEnding1HrSent = v; }
+    public String  getLastNotifiedEndDate() { return lastNotifiedEndDate; }
+    public void    setLastNotifiedEndDate(String v) { this.lastNotifiedEndDate = v; }
     public Boolean getExtensionReminder1Sent() { return extensionReminder1Sent; }
     public void    setExtensionReminder1Sent(Boolean v) { this.extensionReminder1Sent = v; }
     public Boolean getExtensionReminder2Sent() { return extensionReminder2Sent; }
