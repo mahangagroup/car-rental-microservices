@@ -8,8 +8,8 @@ import {
 } from "@mui/material";
 import AddIcon          from "@mui/icons-material/Add";
 import CheckCircleIcon  from "@mui/icons-material/CheckCircle";
-import PendingIcon      from "@mui/icons-material/Pending";
-import LocalCarWashIcon from "@mui/icons-material/LocalCarWash";
+import PendingIcon      from "@mui/icons-material/HourglassEmpty";
+import LocalCarWashIcon from "@mui/icons-material/Opacity";
 import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
 import AttachMoneyIcon  from "@mui/icons-material/AttachMoney";
 import RefreshIcon      from "@mui/icons-material/Refresh";
