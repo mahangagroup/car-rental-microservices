@@ -25,8 +25,6 @@ const TASK_TYPES = [
   { value: "WASH_DELIVERY", label: "🚿📦 Wash + Delivery",                          defaultPay: 35 },
 ];
 
-const CONTRACTORS = ["Contractor 1", "Contractor 2", "Contractor 3"];
-
 const statusColor = (s: string): any => {
   if (s === "COMPLETE") return "success";
   if (s === "IN_PROGRESS") return "warning";
@@ -45,6 +43,7 @@ type Task = {
   vehicleName?: string;
   taskType: string;
   contractor: string;
+  contactDetails?: string;
   pickupAddress: string;
   deliveryAddress: string;
   payAmount: number;
@@ -70,7 +69,8 @@ const AdminContractorTasks: React.FC = () => {
   const [fBookingId,    setFBookingId]    = useState("");
   const [fVehicleName,  setFVehicleName]  = useState("");
   const [fTaskType,     setFTaskType]     = useState("FULL_TURNOVER");
-  const [fContractor,   setFContractor]   = useState(CONTRACTORS[0]);
+  const [fContractor,   setFContractor]   = useState("");
+  const [fContactDetails, setFContactDetails] = useState("");
   const [fPickup,       setFPickup]       = useState("900 S Preston Rd Ste 50-331, Prosper, TX 75078");
   const [fDelivery,     setFDelivery]     = useState("900 S Preston Rd Ste 50-331, Prosper, TX 75078");
   const [fPay,          setFPay]          = useState("45");
@@ -124,6 +124,7 @@ const AdminContractorTasks: React.FC = () => {
         vehicleName:     fVehicleName || undefined,
         taskType:        fTaskType,
         contractor:      fContractor,
+        contactDetails:  fContactDetails || undefined,
         pickupAddress:   fPickup,
         deliveryAddress: fDelivery,
         payAmount:       parseFloat(fPay) || 45,
@@ -164,7 +165,7 @@ const AdminContractorTasks: React.FC = () => {
 
   const resetForm = () => {
     setFBookingId(""); setFVehicleName(""); setFTaskType("FULL_TURNOVER");
-    setFContractor(CONTRACTORS[0]);
+    setFContractor(""); setFContactDetails("");
     setFPickup("900 S Preston Rd Ste 50-331, Prosper, TX 75078");
     setFDelivery("900 S Preston Rd Ste 50-331, Prosper, TX 75078");
     setFPay("45"); setFNotes("");
@@ -282,6 +283,11 @@ const AdminContractorTasks: React.FC = () => {
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" fontSize="0.78rem">{t.contractor}</Typography>
+                      {t.contactDetails && (
+                        <Typography variant="caption" color="text.secondary" display="block">
+                          📞 {t.contactDetails}
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell sx={{ minWidth: 160 }}>
                       <Typography variant="caption" color="text.secondary" display="block">
@@ -372,15 +378,12 @@ const AdminContractorTasks: React.FC = () => {
               </Select>
             </FormControl>
 
-            <FormControl fullWidth size="small">
-              <InputLabel>Contractor</InputLabel>
-              <Select label="Contractor" value={fContractor}
-                onChange={e => setFContractor(e.target.value)}>
-                {CONTRACTORS.map(c => (
-                  <MenuItem key={c} value={c}>{c}</MenuItem>
-                ))}
-              </Select>
-            </FormControl>
+            <TextField fullWidth size="small" label="Contractor Name"
+              value={fContractor} onChange={e => setFContractor(e.target.value)}
+              placeholder="e.g. John Smith"/>
+            <TextField fullWidth size="small" label="Contractor Contact (phone/CashApp)"
+              value={fContactDetails} onChange={e => setFContactDetails(e.target.value)}
+              placeholder="e.g. 469-555-1234 / $johncashapp"/>
 
             <TextField select fullWidth size="small" label="Linked Booking (optional)"
               value={fBookingId} onChange={e => {
