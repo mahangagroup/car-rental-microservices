@@ -26,7 +26,7 @@ import AdminPromoCodes         from "../components/AdminPromoCodes";
 import AdminRentalSettings     from "../components/AdminRentalSettings";
 import AdminPayments           from "../components/AdminPayments";
 import AdminFinancials         from "../components/AdminFinancials";
-import FlaggedUsersPage        from "./FlaggedUsersPage";
+import FlaggedUsersPage        from "./admin/FlaggedUsersPage";
 import AdminContractorTasks    from "../components/AdminContractorTasks";
 import { useAuth } from "../auth/AuthContext";
 
