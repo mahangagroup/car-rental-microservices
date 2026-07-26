@@ -74,6 +74,15 @@ const Footer: React.FC = () => {
           >
             List your car with MCR
           </Link>
+          <Link
+            component={RouterLink}
+            to="/contractor/apply"
+            color="rgba(255,255,255,0.4)"
+            underline="hover"
+            variant="caption"
+          >
+            Become a Contractor
+          </Link>
         </Stack>
       </Stack>
 
