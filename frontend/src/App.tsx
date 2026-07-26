@@ -17,6 +17,8 @@ import TermsPage from "./pages/TermsPage";
 import ContactPage from "./pages/ContactPage";
 import TripAuditPage from "./pages/TripAuditPage";
 import { AdminRoute } from "./auth/AdminRoute";
+import ContractorApplyPage from "./pages/ContractorApplyPage";
+import ContractorPortal    from "./pages/ContractorPortal";
 import HostApplyPage       from "./pages/HostApplyPage";
 import HostDashboardPage  from "./pages/HostDashboardPage";
 import PayBalancePage from "./pages/PayBalancePage";
@@ -74,6 +76,8 @@ const AppRoutes: React.FC = () => {
         <Route path="/admin"                         element={<AdminRoute><AdminPage /></AdminRoute>} />
         <Route path="/admin/financials"              element={<AdminRoute><AdminFinancials /></AdminRoute>} />
         <Route path="*"                              element={<Navigate to="/" />} />
+        <Route path="/contractor/apply"  element={<ContractorApplyPage />} />
+        <Route path="/contractor/portal" element={<ContractorPortal />} />
       </Routes>
     </MainLayout>
   );
