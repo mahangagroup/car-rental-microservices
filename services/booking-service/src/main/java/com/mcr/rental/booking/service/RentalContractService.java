@@ -10,237 +10,286 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
-/**
- * RentalContractService
- *
- * Handles:
- *  1. Generating HTML contract from booking data
- *  2. Creating signing tokens
- *  3. Recording signatures
- *
- * Note: PDF generation uses iText/OpenPDF if available, otherwise
- * falls back to HTML contract served as a web page for signing.
- * The signing page is a simple React form that captures:
- *   - Typed full name
- *   - Canvas signature drawing
- *   - IP + timestamp for legal record
- */
 @Service
 public class RentalContractService {
+
+    private final RentalContractRepository contractRepo;
 
     @Value("${app.base-url:https://drivemcr.com}")
     private String baseUrl;
 
-    @Value("${mcr.business.name:MCR Car Rental}")
-    private String businessName;
+    private static final DateTimeFormatter DATE_FMT =
+        DateTimeFormatter.ofPattern("MM/dd/yyyy").withZone(ZoneId.of("America/Chicago"));
+    private static final DateTimeFormatter DATETIME_FMT =
+        DateTimeFormatter.ofPattern("MM/dd/yyyy h:mma").withZone(ZoneId.of("America/Chicago"));
 
-    @Value("${mcr.business.address:900 S Preston Rd Ste 50-331, Prosper, TX 75078}")
-    private String businessAddress;
-
-    @Value("${mcr.business.phone:(469) 215-5413}")
-    private String businessPhone;
-
-    @Value("${mcr.business.email:support@drivemcr.com}")
-    private String businessEmail;
-
-    private final RentalContractRepository repo;
-
-    public RentalContractService(RentalContractRepository repo) {
-        this.repo = repo;
+    public RentalContractService(RentalContractRepository contractRepo) {
+        this.contractRepo = contractRepo;
     }
 
-    /**
-     * Generate a signing token for a contract.
-     * Returns the signing URL to send to the customer.
-     */
-    public String generateSigningToken(RentalContract contract) {
-        String token = UUID.randomUUID().toString().replace("-", "");
-        contract.setSigningToken(token);
-        contract.setStatus("PENDING_SIGNATURE");
-        contract.setUpdatedAt(Instant.now());
-        repo.save(contract);
+    public String generateSigningToken(RentalContract c) {
+        String token = UUID.randomUUID().toString();
+        c.setSigningToken(token);
+        c.setStatus("PENDING_SIGNATURE");
+        c.setSentAt(Instant.now());
+        contractRepo.save(c);
         return baseUrl + "/sign-contract/" + token;
     }
 
-    /**
-     * Generate the full HTML contract content.
-     * Used both for display and PDF generation.
-     */
     public String generateContractHtml(RentalContract c) {
-        String fmt = "MMM d, yyyy";
-        DateTimeFormatter dtf = DateTimeFormatter.ofPattern(fmt).withZone(ZoneId.of("America/Chicago"));
+        String startDate  = c.getStartDate()  != null ? formatDate(c.getStartDate())  : "___________";
+        String endDate    = c.getEndDate()    != null ? formatDate(c.getEndDate())    : "___________";
+        String startTime  = c.getPickupTime() != null ? formatTime(c.getPickupTime()) : "___________";
+        String endTime    = c.getDropoffTime()!= null ? formatTime(c.getDropoffTime()): "___________";
+        String signedName = c.getSignedName() != null ? c.getSignedName() : "";
+        String signedAt   = c.getSignedAt()   != null ? DATETIME_FMT.format(c.getSignedAt()) : "";
+        boolean isSigned  = "SIGNED".equals(c.getStatus()) || "SIGNED_OFFLINE".equals(c.getStatus());
 
-        String startFmt = "—", endFmt = "—";
+        String sigBox = isSigned
+            ? "<div style=\'font-family:cursive;font-size:22px;color:#1a237e;border-bottom:2px solid #333;padding:4px 0;min-width:180px;display:inline-block;\'>" + signedName + "</div>"
+            + (signedAt.isBlank() ? "" : "<div style=\'font-size:10px;color:#666;margin-top:2px;\'>Signed: " + signedAt + "</div>")
+            : "<div style=\'border-bottom:2px solid #333;min-width:180px;height:28px;display:inline-block;\'></div>";
+
+        double cashPaid  = c.getCashPaid();
+        double cardPaid  = c.getCardPaid();
+        double totalPaid = cashPaid + cardPaid;
+        double balance   = Math.max(0, c.getTotalAmount() - totalPaid);
+        double deposit   = c.getDepositAmount();
+        double baseRate  = c.getDailyRate();
+
+        int rentalDays = 1;
         try {
-            if (c.getStartDate() != null) {
-                String sd = c.getStartDate().contains("T") ? c.getStartDate() : c.getStartDate() + "T12:00:00Z";
-                startFmt = dtf.format(Instant.parse(sd));
+            if (c.getStartDate() != null && c.getEndDate() != null) {
+                Instant s = Instant.parse(c.getStartDate());
+                Instant e = Instant.parse(c.getEndDate());
+                rentalDays = (int) Math.max(1, java.time.Duration.between(s, e).toDays());
             }
-        } catch (Exception ignored) { startFmt = c.getStartDate(); }
-        try {
-            if (c.getEndDate() != null) {
-                String ed = c.getEndDate().contains("T") ? c.getEndDate() : c.getEndDate() + "T12:00:00Z";
-                endFmt = dtf.format(Instant.parse(ed));
-            }
-        } catch (Exception ignored) { endFmt = c.getEndDate(); }
+        } catch (Exception ignored) {}
 
-        String mileageText = "UNLIMITED".equals(c.getMileageOption())
-            ? "Unlimited miles included"
-            : (c.getMilesPerDay() != null ? c.getMilesPerDay() + " miles/day · $" + c.getExtraMileRate() + "/extra mile" : "Standard mileage");
+        String milesPolicy    = c.getMileageOption() != null && c.getMileageOption().contains("UNLIMITED")
+            ? "Unlimited" : (c.getMilesPerDay() != null ? c.getMilesPerDay() + " miles/day" : "Unlimited");
+        String overMileCharge = (c.getExtraMileRate() != null && c.getExtraMileRate() > 0)
+            ? "$" + String.format("%.2f", c.getExtraMileRate()) + "/mile" : "N/A";
+        String rideshareText  = c.isRideshareAllowed()
+            ? "<span style=\'color:#2e7d32;font-weight:bold;\'>PERMITTED</span> — Uber/Lyft/DoorDash allowed"
+            : "<span style=\'color:#c62828;font-weight:bold;\'>NOT PERMITTED</span> — No rideshare use";
+        String rideshareTC    = c.isRideshareAllowed()
+            ? "Rideshare use (Uber, Lyft, DoorDash) is PERMITTED under this agreement. Renter must maintain active rideshare platform insurance during use."
+            : "Rideshare, ride-hailing, or any commercial transportation use is STRICTLY PROHIBITED. Any violation voids this agreement.";
+        String specialTermsHtml = (c.getSpecialTerms() != null && !c.getSpecialTerms().isBlank())
+            ? "<div style=\'background:#fff8e1;border:1px solid #ffc107;padding:10px;font-size:11px;margin:8px 0;\'><strong>Special Terms:</strong> " + c.getSpecialTerms() + "</div>"
+            : "";
+        String bookingShortId = c.getBookingId() != null
+            ? c.getBookingId().substring(Math.max(0, c.getBookingId().length()-8)).toUpperCase() : "N/A";
+        String renterName  = c.getRenterName()  != null ? c.getRenterName()  : "";
+        String renterEmail = c.getRenterEmail() != null ? c.getRenterEmail() : "";
+        String renterPhone = c.getRenterPhone() != null ? c.getRenterPhone() : "";
+        String licNum      = c.getRenterLicenseNumber() != null ? c.getRenterLicenseNumber() : "";
+        String licState    = c.getRenterLicenseState()  != null ? c.getRenterLicenseState()  : "TX";
+        String vehName     = c.getVehicleName() != null ? c.getVehicleName() : "";
+        String dayS        = rentalDays == 1 ? "" : "s";
+        String balColor    = balance > 0.01 ? "#c62828" : "#2e7d32";
+        String todayStr    = DATE_FMT.format(Instant.now());
+        String nowStr      = DATETIME_FMT.format(Instant.now());
 
-        String signatureSection = ("SIGNED".equals(c.getStatus()) || "SIGNED_OFFLINE".equals(c.getStatus())) ? """
-            <div style="margin-top:40px; padding:20px; border:2px solid #2e7d32; border-radius:8px; background:#f1f8e9;">
-                <h3 style="color:#2e7d32; margin:0 0 10px 0;">✅ Electronically Signed</h3>
-                <p><strong>Signed by:</strong> %s</p>
-                <p><strong>Date:</strong> %s</p>
-                <p><strong>IP Address:</strong> %s</p>
-                <p style="font-size:12px; color:#666;">This electronic signature is legally binding under the Electronic Signatures in Global and National Commerce Act (E-SIGN Act).</p>
-                %s
-            </div>
-            """.formatted(
-                c.getSignedName(),
-                c.getSignedAt() != null ? dtf.format(c.getSignedAt()) : "—",
-                c.getSignerIp() != null ? c.getSignerIp() : "—",
-                c.getSignatureData() != null
-                    ? "<img src='" + c.getSignatureData() + "' style='border:1px solid #ccc; max-width:300px; margin-top:10px;' alt='Signature'/>"
-                    : ""
-            ) : """
-            <div style="margin-top:40px; padding:20px; border:1px dashed #ccc; border-radius:8px;">
-                <p style="color:#666;">⏳ Awaiting customer signature</p>
-            </div>
-            """;
+        StringBuilder sb = new StringBuilder();
+        sb.append("<!DOCTYPE html><html><head><meta charset=\"UTF-8\"/><style>");
+        sb.append("*{margin:0;padding:0;box-sizing:border-box;}");
+        sb.append("body{font-family:Arial,sans-serif;font-size:11px;color:#222;background:white;}");
+        sb.append(".page{max-width:820px;margin:0 auto;padding:20px;}");
+        sb.append(".hdr{background:#1565C0;color:white;padding:12px 20px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}");
+        sb.append(".hdr h1{font-size:20px;font-weight:800;}");
+        sb.append(".sec{background:#f5f5f5;border-left:4px solid #1565C0;padding:5px 10px;font-weight:700;font-size:12px;margin:12px 0 6px;text-transform:uppercase;letter-spacing:0.5px;}");
+        sb.append("table.d{width:100%;border-collapse:collapse;}");
+        sb.append("table.d td{padding:4px 8px;border:1px solid #e0e0e0;vertical-align:top;}");
+        sb.append("table.d td.l{background:#fafafa;font-weight:600;width:140px;color:#444;}");
+        sb.append(".two{display:grid;grid-template-columns:1fr 1fr;gap:16px;}");
+        sb.append(".ins-row{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid #f0f0f0;}");
+        sb.append(".ins-box{width:20px;height:20px;border:2px solid #333;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;}");
+        sb.append(".ct{width:100%;border-collapse:collapse;}");
+        sb.append(".ct td{padding:4px 8px;border:1px solid #e0e0e0;}");
+        sb.append(".ct .tr td{font-weight:700;background:#e3f2fd;}");
+        sb.append(".sig{display:flex;gap:24px;align-items:flex-end;margin:8px 0;}");
+        sb.append(".sb{flex:1;} .sb .lbl{font-size:10px;color:#666;margin-bottom:4px;}");
+        sb.append(".db{border:2px solid #333;padding:8px 16px;text-align:center;min-width:80px;}");
+        sb.append(".tc-s{margin-top:24px;border-top:3px solid #1565C0;padding-top:16px;}");
+        sb.append(".tc-t{font-size:16px;font-weight:800;text-align:center;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px;}");
+        sb.append(".tc-i{margin-bottom:8px;} .tc-i h4{font-size:11px;font-weight:700;margin-bottom:3px;text-decoration:underline;}");
+        sb.append(".tc-i p{font-size:10px;line-height:1.5;color:#333;}");
+        sb.append(".nb{border:2px solid #1565C0;padding:10px;margin:10px 0;font-size:10px;line-height:1.5;}");
+        sb.append(".ex{background:#fff8e1;border:1px solid #ffc107;padding:10px;margin:10px 0;}");
+        sb.append(".ex h4{color:#e65100;font-size:11px;margin-bottom:6px;text-decoration:underline;}");
+        sb.append(".ex ol{padding-left:16px;font-size:10px;line-height:1.8;}");
+        sb.append(".pf{text-align:center;font-size:10px;color:#888;margin-top:20px;padding-top:8px;border-top:1px solid #eee;}");
+        sb.append("</style></head><body><div class=\"page\">");
 
-        return """
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <meta charset="UTF-8"/>
-                <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-                <title>MCR Car Rental Agreement</title>
-                <style>
-                    body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; color: #333; }
-                    h1 { color: #1976d2; border-bottom: 3px solid #1976d2; padding-bottom: 10px; }
-                    h2 { color: #1565c0; margin-top: 30px; }
-                    table { width: 100%%; border-collapse: collapse; margin: 10px 0; }
-                    td { padding: 8px 12px; border: 1px solid #ddd; }
-                    td:first-child { font-weight: bold; background: #f5f5f5; width: 40%%; }
-                    .amount { font-size: 1.1em; font-weight: bold; color: #1976d2; }
-                    .terms { font-size: 13px; line-height: 1.6; color: #555; }
-                    .header { display: flex; justify-content: space-between; align-items: flex-start; }
-                    .logo { font-size: 24px; font-weight: bold; color: #1976d2; }
-                    .tag { display: inline-block; background: #e3f2fd; color: #1976d2; padding: 2px 8px; border-radius: 4px; font-size: 12px; }
-                </style>
-            </head>
-            <body>
-                <div class="header">
-                    <div>
-                        <div class="logo">MCR Car Rental</div>
-                        <div style="font-size:13px; color:#666;">%s</div>
-                        <div style="font-size:13px; color:#666;">%s | %s</div>
-                    </div>
-                    <div style="text-align:right;">
-                        <div style="font-size:20px; font-weight:bold;">RENTAL AGREEMENT</div>
-                        <div style="color:#666;">Contract #%s</div>
-                        <div><span class="tag" style="background:%s;color:white;">%s</span></div>
-                    </div>
-                </div>
+        // Header
+        sb.append("<div class=\"hdr\">");
+        sb.append("<div><h1>MCR Car Rental</h1>");
+        sb.append("<div style=\"font-size:11px;opacity:0.85;\">900 S Preston Rd Ste 50-331, Prosper, TX 75078</div>");
+        sb.append("<div style=\"font-size:11px;opacity:0.85;\">(469) 215-5413 | support@drivemcr.com</div></div>");
+        sb.append("<div style=\"text-align:right;\">");
+        sb.append("<div style=\"font-size:13px;font-weight:700;\">RENTAL AGREEMENT</div>");
+        sb.append("<div style=\"font-size:18px;font-weight:800;\">#").append(bookingShortId).append("</div>");
+        sb.append("<div style=\"font-size:10px;opacity:0.85;\">Printed: ").append(nowStr).append("</div></div></div>");
 
-                <h2>Renter Information</h2>
-                <table>
-                    <tr><td>Full Name</td><td>%s</td></tr>
-                    <tr><td>Email</td><td>%s</td></tr>
-                    <tr><td>Phone</td><td>%s</td></tr>
-                    <tr><td>Address</td><td>%s</td></tr>
-                    <tr><td>Driver License</td><td>%s (%s)</td></tr>
-                </table>
+        // Driver details
+        sb.append("<div class=\"sec\">Driver / Account Holder Details</div>");
+        sb.append("<table class=\"d\">");
+        sb.append("<tr><td class=\"l\">Full Name</td><td><strong>").append(renterName).append("</strong></td>");
+        sb.append("<td class=\"l\">Email</td><td>").append(renterEmail).append("</td></tr>");
+        sb.append("<tr><td class=\"l\">Telephone</td><td>").append(renterPhone).append("</td>");
+        sb.append("<td class=\"l\">Licence No</td><td>").append(licNum).append(" State: ").append(licState).append("</td></tr>");
+        sb.append("<tr><td class=\"l\">Rental Start</td><td><strong>").append(startDate).append(" ").append(startTime).append("</strong></td>");
+        sb.append("<td class=\"l\">Rental End</td><td><strong>").append(endDate).append(" ").append(endTime).append("</strong></td></tr>");
+        sb.append("<tr><td class=\"l\">Rental Days</td><td><strong>").append(rentalDays).append(" day").append(dayS).append("</strong></td>");
+        sb.append("<td class=\"l\">Agreement Date</td><td>").append(todayStr).append("</td></tr>");
+        sb.append("</table>");
 
-                <h2>Vehicle & Rental Details</h2>
-                <table>
-                    <tr><td>Vehicle</td><td>%s</td></tr>
-                    <tr><td>Pickup Date & Time</td><td>%s at %s</td></tr>
-                    <tr><td>Return Date & Time</td><td>%s at %s</td></tr>
-                    <tr><td>Mileage</td><td>%s</td></tr>
-                    %s
-                    %s
-                </table>
+        // Two column: vehicle + charges
+        sb.append("<div class=\"two\" style=\"margin-top:12px;\">");
 
-                <h2>Payment Summary</h2>
-                <table>
-                    <tr><td>Daily Rate</td><td>$%.2f/day</td></tr>
-                    <tr><td>Total Rental Amount</td><td class="amount">$%.2f</td></tr>
-                    <tr><td>Security Deposit</td><td>$%.2f (refundable)</td></tr>
-                    <tr><td>Cash Paid</td><td>$%.2f</td></tr>
-                    <tr><td>Card/Online Paid</td><td>$%.2f</td></tr>
-                    <tr><td>Balance Due</td><td class="amount">$%.2f</td></tr>
-                </table>
+        // Vehicle details
+        sb.append("<div><div class=\"sec\">Vehicle / Rental Details</div>");
+        sb.append("<table class=\"d\">");
+        sb.append("<tr><td class=\"l\">Vehicle</td><td><strong>").append(vehName).append("</strong></td></tr>");
+        sb.append("<tr><td class=\"l\">Fuel Type</td><td>GASOLINE</td></tr>");
+        sb.append("<tr><td class=\"l\">Mileage</td><td>").append(milesPolicy).append("</td></tr>");
+        sb.append("<tr><td class=\"l\">Over Mile Charge</td><td>").append(overMileCharge).append("</td></tr>");
+        sb.append("<tr><td class=\"l\">Start Miles</td><td>_______________</td></tr>");
+        sb.append("<tr><td class=\"l\">End Miles</td><td>_______________</td></tr>");
+        sb.append("<tr><td class=\"l\">Miles Driven</td><td>_______________</td></tr>");
+        sb.append("<tr><td class=\"l\">Rideshare</td><td>").append(rideshareText).append("</td></tr>");
+        sb.append("</table></div>");
 
-                %s
+        // Charges
+        sb.append("<div><div class=\"sec\">Charges</div>");
+        sb.append("<table class=\"ct\">");
+        sb.append("<tr><td>Daily Rate (").append(rentalDays).append(" day").append(dayS).append(" x $").append(String.format("%.2f", baseRate)).append(")</td>");
+        sb.append("<td style=\"text-align:right;\">$").append(String.format("%.2f", baseRate * rentalDays)).append("</td></tr>");
+        sb.append("<tr><td>Security Deposit</td><td style=\"text-align:right;\">$").append(String.format("%.2f", deposit)).append("</td></tr>");
+        sb.append("<tr><td>Tax</td><td style=\"text-align:right;color:#666;\">Included</td></tr>");
+        sb.append("<tr class=\"tr\"><td>TOTAL</td><td style=\"text-align:right;font-size:13px;\">$").append(String.format("%.2f", c.getTotalAmount())).append("</td></tr>");
+        sb.append("<tr><td>Cash Paid</td><td style=\"text-align:right;color:#2e7d32;\">$").append(String.format("%.2f", cashPaid)).append("</td></tr>");
+        sb.append("<tr><td>Card Paid</td><td style=\"text-align:right;color:#1565C0;\">$").append(String.format("%.2f", cardPaid)).append("</td></tr>");
+        sb.append("<tr class=\"tr\"><td>Balance Due</td><td style=\"text-align:right;color:").append(balColor).append(";\">$").append(String.format("%.2f", balance)).append("</td></tr>");
+        sb.append("</table></div></div>");
 
-                <h2>Terms & Conditions</h2>
-                <div class="terms">
-                    <p><strong>1. VEHICLE USE:</strong> The renter agrees to use the vehicle only for lawful purposes and in a careful and prudent manner. The vehicle shall not be used for racing, off-road driving, or any illegal activity.</p>
-                    <p><strong>2. RIDESHARE:</strong> %s</p>
-                    <p><strong>3. FUEL:</strong> Vehicle must be returned with the same fuel level as at pickup. Failure to do so will result in a refueling charge of $5.00/gallon.</p>
-                    <p><strong>4. DAMAGE:</strong> The renter is responsible for all damage to the vehicle during the rental period, including but not limited to collision damage, theft, vandalism, and weather damage.</p>
-                    <p><strong>5. TRAFFIC VIOLATIONS:</strong> The renter is responsible for all traffic violations, parking tickets, tolls, and related fees incurred during the rental period.</p>
-                    <p><strong>6. RETURN:</strong> The vehicle must be returned at the agreed location and time. Late returns will be charged at the daily rate pro-rated hourly.</p>
-                    <p><strong>7. SECURITY DEPOSIT:</strong> The security deposit will be refunded within 5-7 business days after vehicle inspection, provided no damage or violations are found.</p>
-                    <p><strong>8. INSURANCE:</strong> The renter represents that they have adequate personal auto insurance coverage. MCR Car Rental is not responsible for personal injuries or third-party property damage.</p>
-                    <p><strong>9. MILEAGE:</strong> %s</p>
-                    <p><strong>10. GOVERNING LAW:</strong> This agreement shall be governed by the laws of the State of Texas.</p>
-                </div>
+        // Insurance
+        sb.append("<div class=\"sec\">Insurance &amp; Coverage Options</div><div style=\"padding:6px 0;\">");
+        sb.append("<div class=\"ins-row\"><div class=\"ins-box\">N</div><div><strong>COLLISION DAMAGE WAIVER (CDW)</strong><br/>");
+        sb.append("<span style=\"font-size:10px;color:#555;\">Declining CDW means you are fully responsible for all damage to or loss of the vehicle. CDW does not cover glass, tires, keys, theft or acts of nature.</span></div></div>");
+        sb.append("<div class=\"ins-row\"><div class=\"ins-box\">N</div><div><strong>RENTAL CAR LIABILITY INSURANCE (RCLI)</strong><br/>");
+        sb.append("<span style=\"font-size:10px;color:#555;\">Renter must maintain their own valid insurance at all times. MCR Car Rental does not provide insurance under this agreement unless specifically purchased.</span></div></div>");
+        sb.append("<div class=\"ins-row\"><div class=\"ins-box\">N</div><div><strong>TOLLS</strong><br/>");
+        sb.append("<span style=\"font-size:10px;color:#555;\">All tolls during the rental are the renter's responsibility. Any toll violations will result in a $25 admin fee plus the toll amount.</span></div></div></div>");
 
-                %s
+        // Damage liability
+        sb.append("<div class=\"sec\">Damage Liability</div>");
+        sb.append("<p style=\"font-size:10px;color:#444;margin-bottom:8px;\">Initial below to indicate whether you accept or refuse the damage waiver.</p>");
+        sb.append("<div style=\"display:flex;gap:16px;margin:8px 0;\">");
+        sb.append("<div class=\"db\"><div style=\"height:28px;\"></div><div style=\"font-size:10px;\">Accepted</div></div>");
+        sb.append("<div class=\"db\"><div style=\"height:28px;\"></div><div style=\"font-size:10px;\">Refused</div></div>");
+        sb.append("<div class=\"db\" style=\"min-width:200px;\"><div style=\"height:28px;\"></div><div style=\"font-size:10px;\">Excess / Full Replacement Value</div></div></div>");
 
-                <div style="margin-top:40px; font-size:12px; color:#999; border-top:1px solid #eee; padding-top:10px;">
-                    Generated by MCR Car Rental · %s · %s
-                </div>
-            </body>
-            </html>
-            """.formatted(
-                businessAddress,
-                businessPhone, businessEmail,
-                c.getId() != null ? c.getId().substring(0, 8).toUpperCase() : "PENDING",
-                "SIGNED_OFFLINE".equals(c.getStatus()) ? "#2e7d32" : "PENDING_SIGNATURE".equals(c.getStatus()) ? "#ed6c02" : "#1976d2",
-                "SIGNED_OFFLINE".equals(c.getStatus()) ? "INFORMATIONAL COPY — SIGNED OFFLINE" : c.getStatus(),
-                // Renter
-                nvl(c.getRenterName()), nvl(c.getRenterEmail()), nvl(c.getRenterPhone()),
-                nvl(c.getRenterAddress()),
-                nvl(c.getRenterLicenseNumber()), nvl(c.getRenterLicenseState()),
-                // Vehicle
-                nvl(c.getVehicleName()),
-                startFmt, nvl(c.getPickupTime()),
-                endFmt, nvl(c.getDropoffTime()),
-                mileageText,
-                c.isRideshareAllowed() ? "<tr><td>Rideshare Use</td><td>✅ Rideshare use (Uber/Lyft/DoorDash) is PERMITTED</td></tr>" : "",
-                c.getSpecialTerms() != null && !c.getSpecialTerms().isBlank()
-                    ? "<tr><td>Special Terms</td><td>" + c.getSpecialTerms() + "</td></tr>" : "",
-                // Payment
-                c.getDailyRate(), c.getTotalAmount(), c.getDepositAmount(),
-                c.getCashPaid(), c.getCardPaid(), c.getBalanceDue(),
-                // Terms
-                c.isRideshareAllowed()
-                    ? "Rideshare use is permitted on this vehicle under the terms agreed. Renter must maintain active rideshare platform insurance during use."
-                    : "Rideshare, ride-hailing, or commercial transportation use is strictly prohibited.",
-                mileageText,
-                // Signature
-                signatureSection,
-                // Extension addendum
-                buildExtensionAddendum(c),
-                // Footer
-                businessName,
-                dtf.format(Instant.now())
-            );
+        // Additional drivers
+        sb.append("<div class=\"sec\">Additional Drivers</div>");
+        sb.append("<table class=\"d\" style=\"margin-bottom:8px;\">");
+        sb.append("<tr><td class=\"l\">Driver 2 Name</td><td>&nbsp;</td><td class=\"l\">Licence No</td><td>&nbsp;</td></tr></table>");
+
+        // Special terms
+        sb.append(specialTermsHtml);
+
+        // Signatures
+        sb.append("<div class=\"sec\">Signatures</div>");
+        sb.append("<div class=\"sig\">");
+        sb.append("<div class=\"sb\"><div class=\"lbl\">Signature of Driver</div>").append(sigBox).append("</div>");
+        sb.append("<div class=\"sb\"><div class=\"lbl\">Print Name</div><div style=\"border-bottom:2px solid #333;padding:4px 0;min-width:180px;\">").append(renterName).append("</div></div>");
+        sb.append("<div class=\"sb\"><div class=\"lbl\">Date</div><div style=\"border-bottom:2px solid #333;padding:4px 0;min-width:120px;\">").append(isSigned ? signedAt : "").append("</div></div></div>");
+        sb.append("<div style=\"margin-top:8px;font-size:10px;\"><strong>MCR Representative:</strong>");
+        sb.append("<span style=\"border-bottom:1px solid #333;display:inline-block;min-width:150px;margin-left:8px;\">&nbsp;</span>");
+        sb.append("&nbsp;&nbsp;<strong>Initials:</strong><span style=\"border-bottom:1px solid #333;display:inline-block;min-width:60px;margin-left:4px;\">&nbsp;</span></div>");
+
+        // Legal notice
+        sb.append("<div class=\"nb\" style=\"margin-top:12px;\">");
+        sb.append("<strong>The valid and collectible liability insurance and personal injury protection insurance of any authorized ");
+        sb.append("rental or leasing driver is primary for the limits of liability and personal injury protection coverage ");
+        sb.append("required by Texas Transportation Code and applicable state statutes.</strong></div>");
+
+        // CDW Exclusions
+        sb.append("<div class=\"ex\">");
+        sb.append("<h4>EXCLUDED FROM CDW — RENTER IS TOTALLY RESPONSIBLE FOR THE FOLLOWING:</h4><ol>");
+        sb.append("<li>Windshield and all other glass.</li>");
+        sb.append("<li>Loss/damage/theft of radio/stereo equipment and antenna.</li>");
+        sb.append("<li>Interior damage including burns to seats, carpets or other damage.</li>");
+        sb.append("<li>Damage to wheels, tires, rims or hubcaps.</li>");
+        sb.append("<li>Vandalism damage of any kind to the vehicle.</li>");
+        sb.append("<li>Personal effects within or from the vehicle.</li>");
+        sb.append("<li>All overhead damage resulting from any incident (roof, roof bars, antenna, etc.).</li>");
+        sb.append("<li>Damage to the underside of the vehicle.</li>");
+        sb.append("<li>Recovery and storage costs.</li>");
+        sb.append("<li>Keys, theft or acts of nature.</li></ol></div>");
+
+        // T&C
+        sb.append("<div class=\"tc-s\">");
+        sb.append("<div class=\"tc-t\">Terms &amp; Conditions</div>");
+        sb.append("<div class=\"tc-i\"><h4>1. Drivers</h4><p>In no event shall the vehicle be used or driven by any person other than the Renter named on this agreement, or a qualified licensed driver over 21 years of age added as an additional driver.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>2. Prohibited Use</h4><p>Prohibited uses include: driving under the influence; off-road use; towing anything; transporting hazardous materials; use for illegal purposes; and re-renting the vehicle to any other person. IN NO EVENT SHALL RENTER SUB-RENT OR RE-LEASE THE VEHICLE TO ANOTHER PERSON OR CORPORATION.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>3. Return of Vehicle</h4><p>The vehicle shall be returned to MCR Car Rental on the date and time shown on this agreement. A LATE RETURN FEE and RATE CHANGE MAY APPLY if the vehicle is not returned on time. In no event may Renter keep the vehicle for more than thirty (30) days without written permission.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>4. Responsibility for Loss or Damage</h4><p>Regardless of fault, Renter is responsible for all loss or damage to the vehicle including mechanical damage, vandalism, weather, road conditions, acts of nature and diminution of value; except for ordinary wear and tear.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>5. Payment of Charges</h4><p>RENTER AUTHORIZES MCR CAR RENTAL TO PROCESS A CREDIT CARD VOUCHER IN HIS/HER NAME FOR ALL CHARGES MADE UNDER THIS AGREEMENT, including mileage charges, taxes, permits, tolls, fines, penalties, court costs, attorney fees, and all charges for damage or loss of the vehicle.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>6. Vehicle Insurance</h4><p>Renter represents and warrants that he/she is currently insured with at least minimum coverage required by state law. MCR Car Rental is not providing any insurance coverage under this agreement unless specifically purchased.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>7. Accidents</h4><p>Renter shall immediately report any accident to MCR Car Rental at (469) 215-5413. A police report must be obtained within 24 hours of any road traffic incident. Failure to produce such report will void any CDW/LDW taken.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>8. Repairs</h4><p>Renter shall not permit any repairs to the vehicle or suffer any lien to be placed upon it without Lessor's written consent.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>9. Default</h4><p>In the event Renter breaches any provision of this Agreement, MCR Car Rental may terminate this Agreement without notice and repossess the vehicle. Renter shall be liable for all damages, costs, claims and liabilities incurred.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>10. Additional Charges</h4><p>Renter agrees to pay additional charges including: late fees; toll violations ($25 admin fee + toll); traffic offenses ($50 admin fee + penalty); lost keys (at cost + admin fee); cleaning fee up to $250 for excessively dirty vehicle; fuel charges if returned with less fuel.</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>11. Rideshare Policy</h4><p>").append(rideshareTC).append("</p></div>");
+        sb.append("<div class=\"tc-i\"><h4>12. Indemnity</h4><p>Renter releases and holds MCR Car Rental, its agents and employees, harmless from all claims and loss or damage to any property left in, on, or about the vehicle, either before or after its return.</p></div>");
+        sb.append("</div>");
+
+        // Emergency contact
+        sb.append("<div style=\"border:2px solid #1565C0;padding:10px;margin:12px 0;text-align:center;font-size:11px;\">");
+        sb.append("<strong>Emergency / Breakdown: (469) 215-5413</strong><br/>");
+        sb.append("<span style=\"font-size:10px;\">In the event of an accident, call immediately and exchange details with all third parties.</span></div>");
+
+        // Final signature
+        sb.append("<div style=\"margin-top:20px;padding-top:12px;border-top:2px solid #333;\">");
+        sb.append("<p style=\"font-size:10px;margin-bottom:8px;\">I have fully read the above and understand my responsibilities and conditions of rental whilst I have the rental vehicle.</p>");
+        sb.append("<div class=\"sig\">");
+        sb.append("<div class=\"sb\"><div class=\"lbl\">Rental/Driver Signature</div>").append(sigBox).append("</div>");
+        sb.append("<div class=\"sb\"><div class=\"lbl\">Name</div><div style=\"border-bottom:2px solid #333;padding:4px 0;min-width:180px;font-weight:700;\">").append(renterName).append("</div></div>");
+        sb.append("<div class=\"sb\"><div class=\"lbl\">Date</div><div style=\"border-bottom:2px solid #333;padding:4px 0;min-width:120px;\">").append(isSigned ? signedAt : "").append("</div></div></div>");
+        sb.append("<div style=\"margin-top:8px;font-size:10px;\">");
+        sb.append("<strong>MCR Representative Initials:</strong><span style=\"border-bottom:1px solid #333;display:inline-block;min-width:80px;margin-left:8px;\">&nbsp;</span>");
+        sb.append("&nbsp;&nbsp;<strong>RA No.:</strong> #").append(bookingShortId).append("</div></div>");
+
+        sb.append("<div class=\"pf\">&copy; MCR Car Rental | 900 S Preston Rd Ste 50-331, Prosper, TX 75078 | (469) 215-5413 | drivemcr.com</div>");
+        sb.append("</div></body></html>");
+        return sb.toString();
     }
 
-    private String nvl(String s) { return s != null ? s : "—"; }
+    private String formatDate(String isoStr) {
+        try { return DATE_FMT.format(Instant.parse(isoStr)); }
+        catch (Exception e) { return isoStr; }
+    }
 
-    public String generateContract(
-            com.mcr.rental.booking.model.Booking booking,
-            String customerName, String customerEmail,
-            String customerPhone, String vehicleMake,
-            String vehicleModel, int vehicleYear, Object unused) {
+    private String formatTime(String time) {
+        if (time == null || time.isBlank()) return "";
+        try {
+            String[] parts = time.split(":");
+            int h = Integer.parseInt(parts[0]);
+            int m = Integer.parseInt(parts[1]);
+            String ampm = h >= 12 ? "PM" : "AM";
+            int h12 = h % 12; if (h12 == 0) h12 = 12;
+            return String.format("%d:%02d%s", h12, m, ampm);
+        } catch (Exception e) { return time; }
+    }
 
+    public String generateContract(com.mcr.rental.booking.model.Booking booking,
+                                    String customerName, String customerEmail,
+                                    String customerPhone, String vehicleMake,
+                                    String vehicleModel, int vehicleYear,
+                                    String specialTerms) {
         RentalContract c = new RentalContract();
         c.setBookingId(booking.getId());
         c.setUserId(booking.getUserId());
@@ -248,80 +297,19 @@ public class RentalContractService {
         c.setVehicleName(vehicleYear + " " + vehicleMake + " " + vehicleModel);
         c.setRenterName(customerName);
         c.setRenterEmail(customerEmail);
-        c.setRenterPhone(customerPhone != null ? customerPhone : "");
-        String addr = booking.getRenterAddress() != null ? booking.getRenterAddress() : "";
-        if (booking.getRenterCity() != null && !booking.getRenterCity().isBlank())
-            addr += ", " + booking.getRenterCity();
-        if (booking.getRenterState() != null && !booking.getRenterState().isBlank())
-            addr += ", " + booking.getRenterState();
-        if (booking.getRenterZip() != null && !booking.getRenterZip().isBlank())
-            addr += " " + booking.getRenterZip();
-        c.setRenterAddress(addr);
-        c.setExtensions(booking.getExtensions() != null ? booking.getExtensions() : new java.util.ArrayList<>());
-        c.setStartDate(booking.getStartDate() != null ? booking.getStartDate().toString() : "");
-        c.setEndDate(booking.getEndDate() != null ? booking.getEndDate().toString() : "");
+        c.setRenterPhone(customerPhone);
+        c.setStartDate(booking.getStartDate() != null ? booking.getStartDate().toString() : null);
+        c.setEndDate(booking.getEndDate()     != null ? booking.getEndDate().toString()   : null);
         c.setPickupTime(booking.getPickupTime());
         c.setDropoffTime(booking.getDropoffTime());
         c.setDailyRate(booking.getDailyRate());
         c.setTotalAmount(booking.getGrandTotal());
         c.setDepositAmount(booking.getDepositAmount());
-        c.setMileageOption(booking.getMileageOption() != null ? booking.getMileageOption() : "UNLIMITED");
+        c.setMileageOption(booking.getMileageOption());
         c.setMilesPerDay(booking.getMilesPerDay());
         c.setExtraMileRate(booking.getExtraMileRate() != null ? booking.getExtraMileRate() : 0);
         c.setRideshareAllowed(booking.isRideshareBooking());
-        c.setStatus("PENDING_SIGNATURE");
+        c.setSpecialTerms(specialTerms != null ? specialTerms : "");
         return generateContractHtml(c);
     }
-
-
-    private String buildExtensionAddendum(RentalContract c) {
-        if (c.getExtensions() == null || c.getExtensions().isEmpty()) return "";
-        java.time.format.DateTimeFormatter dtf = java.time.format.DateTimeFormatter
-            .ofPattern("MMM d, yyyy h:mm a")
-            .withZone(java.time.ZoneId.of("America/Chicago"));
-        StringBuilder sb = new StringBuilder();
-        sb.append("""
-            <div style="margin-top:30px;border:2px solid #1976d2;border-radius:8px;padding:20px;">
-              <h2 style="color:#1976d2;margin-top:0;">📋 Extension Addendum</h2>
-              <p style="color:#555;font-size:13px;">This addendum reflects approved extensions to the original rental agreement.
-              All original terms and conditions remain in effect. No re-signing required.</p>
-        """);
-        int i = 1;
-        for (com.mcr.rental.booking.model.BookingExtension ext : c.getExtensions()) {
-            sb.append(String.format("""
-              <div style="background:#f5f8ff;border-radius:6px;padding:14px;margin-bottom:12px;border-left:4px solid #1976d2;">
-                <strong>Extension #%d</strong>
-                <table style="width:100%%;border-collapse:collapse;margin-top:8px;">
-                  <tr><td style="padding:4px 8px;color:#888;width:45%%;">Original Return Date</td>
-                      <td style="padding:4px 8px;font-weight:bold;">%s</td></tr>
-                  <tr style="background:#fff;"><td style="padding:4px 8px;color:#888;">New Return Date</td>
-                      <td style="padding:4px 8px;font-weight:bold;color:#1976d2;">%s</td></tr>
-                  <tr><td style="padding:4px 8px;color:#888;">Additional Days</td>
-                      <td style="padding:4px 8px;">%d day%s</td></tr>
-                  <tr style="background:#fff;"><td style="padding:4px 8px;color:#888;">Extension Cost</td>
-                      <td style="padding:4px 8px;">$%.2f</td></tr>
-                  <tr><td style="padding:4px 8px;color:#888;">Tax</td>
-                      <td style="padding:4px 8px;">$%.2f</td></tr>
-                  <tr style="background:#fff;"><td style="padding:4px 8px;color:#888;">Extension Total</td>
-                      <td style="padding:4px 8px;font-weight:bold;color:#2e7d32;">$%.2f</td></tr>
-                  <tr><td style="padding:4px 8px;color:#888;">Payment Method</td>
-                      <td style="padding:4px 8px;"><span style="background:#e3f2fd;padding:2px 8px;border-radius:4px;font-size:12px;">%s</span></td></tr>
-                </table>
-              </div>
-            """,
-                i++,
-                ext.getOriginalEndDate() != null ? dtf.format(ext.getOriginalEndDate()) : "—",
-                ext.getNewEndDate()      != null ? dtf.format(ext.getNewEndDate())      : "—",
-                ext.getAdditionalDays(),
-                ext.getAdditionalDays() != 1 ? "s" : "",
-                ext.getExtensionCost(),
-                ext.getTaxAmount(),
-                ext.getTotalCost(),
-                ext.getPaymentMethod() != null ? ext.getPaymentMethod() : "—"
-            ));
-        }
-        sb.append("</div>");
-        return sb.toString();
-    }
-
 }
