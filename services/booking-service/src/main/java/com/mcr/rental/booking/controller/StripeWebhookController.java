@@ -133,8 +133,14 @@ public class StripeWebhookController {
                             if ("SECURITY_DEPOSIT".equals(type)) {
                                 b.setDepositCardPaid(amount);
                                 b.setDepositPaymentIntentId(intent.getId());
+                                b.setDepositCollected(true);
                             } else {
                                 b.setRentalCardPaid(amount);
+                                b.setRentalFeeCollected(true);
+                                if ("REQUESTED".equals(b.getStatus()) || "LICENSE_REVIEW".equals(b.getStatus())) {
+                                    b.setStatus("CONFIRMED");
+                                    System.out.println("[StripeWebhook] Booking " + bookingId + " auto-confirmed after payment");
+                                }
                             }
                             bookingRepo.save(b);
                             System.out.println("[StripeWebhook] Auto-recorded payment on booking " + bookingId);
