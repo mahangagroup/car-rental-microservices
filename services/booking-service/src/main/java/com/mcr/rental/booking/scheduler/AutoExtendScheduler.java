@@ -105,18 +105,7 @@ public class AutoExtendScheduler {
                     ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
                     : "vehicle";
 
-                // Create Stripe invoice item
-                InvoiceItemCreateParams itemParams = InvoiceItemCreateParams.builder()
-                    .setCustomer(stripeCustomerId)
-                    .setAmount((long)(extensionTotal * 100))
-                    .setCurrency("usd")
-                    .setDescription("MCR Car Rental — Daily Extension #" + shortId
-                        + " (" + vehicleName + ")"
-                        + " → " + DATE_FMT.format(newEndDate))
-                    .build();
-                InvoiceItem.create(itemParams);
-
-                // Create and finalize invoice
+                // Step 1: Create invoice first
                 InvoiceCreateParams invoiceParams = InvoiceCreateParams.builder()
                     .setCustomer(stripeCustomerId)
                     .setCollectionMethod(InvoiceCreateParams.CollectionMethod.SEND_INVOICE)
@@ -126,6 +115,20 @@ public class AutoExtendScheduler {
                     .putMetadata("newEndDate", newEndDateStr)
                     .build();
                 Invoice invoice = Invoice.create(invoiceParams);
+
+                // Step 2: Add line item to the invoice
+                InvoiceItemCreateParams itemParams = InvoiceItemCreateParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setInvoice(invoice.getId())
+                    .setAmount((long)(extensionTotal * 100))
+                    .setCurrency("usd")
+                    .setDescription("MCR Car Rental — Daily Extension #" + shortId
+                        + " (" + vehicleName + ")"
+                        + " → " + DATE_FMT.format(newEndDate))
+                    .build();
+                InvoiceItem.create(itemParams);
+
+                // Step 3: Finalize the invoice
                 invoice = invoice.finalizeInvoice();
 
                 // Update booking with pending extension
