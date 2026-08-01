@@ -55,7 +55,7 @@ public class AutoExtendScheduler {
         this.vehicleClient = vehicleClient;
     }
 
-    @Scheduled(cron = "0 40 20 * * *") // 2:40pm CST = 20:40 UTC — test run
+    @Scheduled(cron = "0 10 21 * * *") // 3:10pm CST test // 2:40pm CST = 20:40 UTC — test run
     public void generateAutoExtensionInvoices() {
         Stripe.apiKey = stripeSecretKey;
         Instant now   = Instant.now();
