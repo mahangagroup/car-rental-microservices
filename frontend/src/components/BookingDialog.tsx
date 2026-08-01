@@ -515,7 +515,7 @@ const BookingDialog: React.FC<Props> = ({
   const [promoLoading, setPromoLoading] = useState(false);
   const [promoError, setPromoError]     = useState<string | null>(null);
 
-  const depositAmount = userDeposit ?? 100;
+  const depositAmount = (userDeposit && userDeposit > 0) ? userDeposit : 100;
 
   // Pickup/dropoff time
   const [pickupTime, setPickupTime]       = useState<string>("10:00");
@@ -751,7 +751,10 @@ const BookingDialog: React.FC<Props> = ({
     } catch { /* Non-blocking */ }
 
     try {
-      const intentRes = await api.post("/api/payments/create-intent", { amount: depositAmount, bookingId });
+      // Always use booking's depositAmount from server, not JWT (JWT may have 0 for returning customers)
+      const bookingRes = await api.get(`/api/bookings/${bookingId}`);
+      const bookingDepositAmount = bookingRes.data?.depositAmount || depositAmount || 100;
+      const intentRes = await api.post("/api/payments/create-intent", { amount: bookingDepositAmount, bookingId });
       setClientSecret(intentRes.data.clientSecret);
       setStep(2);
     } catch (e: any) {
