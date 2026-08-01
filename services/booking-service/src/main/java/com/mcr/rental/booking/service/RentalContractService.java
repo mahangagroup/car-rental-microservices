@@ -68,7 +68,7 @@ public class RentalContractService {
 
         String milesPolicy    = c.getMileageOption() != null && c.getMileageOption().contains("UNLIMITED")
             ? "Unlimited" : (c.getMilesPerDay() != null ? c.getMilesPerDay() + " miles/day" : "Unlimited");
-        String overMileCharge = (c.getExtraMileRate() != null && c.getExtraMileRate() > 0)
+        String overMileCharge = (c.getExtraMileRate() > 0)
             ? "$" + String.format("%.2f", c.getExtraMileRate()) + "/mile" : "N/A";
         String rideshareText  = c.isRideshareAllowed()
             ? "<span style=\'color:#2e7d32;font-weight:bold;\'>PERMITTED</span> — Uber/Lyft/DoorDash allowed"
