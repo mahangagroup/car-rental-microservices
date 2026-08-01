@@ -985,6 +985,8 @@ public class BookingController {
         // Additional booking fields
         if (body.containsKey("vehicleId") && !body.get("vehicleId").toString().isBlank())
             b.setVehicleId(body.get("vehicleId").toString());
+        if (body.containsKey("autoExtend"))
+            b.setAutoExtend(Boolean.parseBoolean(body.get("autoExtend").toString()));
         if (body.containsKey("dailyRate"))
             b.setDailyRate(Double.parseDouble(body.get("dailyRate").toString()));
         if (body.containsKey("totalPrice"))
