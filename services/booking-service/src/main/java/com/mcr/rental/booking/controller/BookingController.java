@@ -983,6 +983,8 @@ public class BookingController {
             b.setPendingExtensionTax(Double.parseDouble(body.get("pendingExtensionTax").toString()));
 
         // Additional booking fields
+        if (body.containsKey("vehicleId") && !body.get("vehicleId").toString().isBlank())
+            b.setVehicleId(body.get("vehicleId").toString());
         if (body.containsKey("dailyRate"))
             b.setDailyRate(Double.parseDouble(body.get("dailyRate").toString()));
         if (body.containsKey("totalPrice"))
