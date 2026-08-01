@@ -55,7 +55,7 @@ public class AutoExtendScheduler {
         this.vehicleClient = vehicleClient;
     }
 
-    @Scheduled(fixedDelay = 120000) // run every 2 minutes for testing // 2:40pm CST = 20:40 UTC — test run
+    @Scheduled(cron = "0 0 20 * * *") // 2pm CST daily // run every 2 minutes for testing // 2:40pm CST = 20:40 UTC — test run
     public void generateAutoExtensionInvoices() {
         System.out.println("[AutoExtend] *** SCHEDULER FIRED ***");
         Stripe.apiKey = stripeSecretKey;
