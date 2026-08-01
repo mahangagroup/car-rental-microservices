@@ -57,6 +57,7 @@ public class AutoExtendScheduler {
 
     @Scheduled(fixedDelay = 120000) // run every 2 minutes for testing // 2:40pm CST = 20:40 UTC — test run
     public void generateAutoExtensionInvoices() {
+        System.out.println("[AutoExtend] *** SCHEDULER FIRED ***");
         Stripe.apiKey = stripeSecretKey;
         Instant now   = Instant.now();
         Instant in24h = now.plus(24, ChronoUnit.HOURS);
