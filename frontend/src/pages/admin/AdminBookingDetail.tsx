@@ -63,6 +63,7 @@ const AdminBookingDetail: React.FC = () => {
   const [swapLoading,      setSwapLoading]      = useState(false);
   const [swapReason,       setSwapReason]       = useState("");
   const [selectedSwapId,   setSelectedSwapId]   = useState("");
+  const [swapPriceOption,  setSwapPriceOption]  = useState<"same"|"charge">("same");
   const [checkoutOpen,     setCheckoutOpen]     = useState(false);
   const [checkoutLoading,  setCheckoutLoading]  = useState(false);
   const [depositAction,    setDepositAction]    = useState<"release"|"keep"|"partial">("release");
@@ -653,6 +654,33 @@ const AdminBookingDetail: React.FC = () => {
                       })}
                     </Stack>
                   )}
+                  {selectedSwapId && (() => {
+                    const sv = swapVehicles.find((v: any) => v.id === selectedSwapId);
+                    const diff = sv ? ((sv.dailyRate || 0) - (booking.dailyRate || 0)) * (booking.rentalDays || 1) : 0;
+                    return diff > 0.01 ? (
+                      <Box sx={{ background: "#fff8e1", border: "1px solid #ffc107", borderRadius: 2, p: 2 }}>
+                        <Typography variant="subtitle2" fontWeight={700} mb={1}>
+                          Price difference: +${diff.toFixed(2)}
+                        </Typography>
+                        <Stack spacing={1}>
+                          <Box onClick={() => setSwapPriceOption("same")}
+                            sx={{ p: 1.5, borderRadius: 2, border: "2px solid",
+                              borderColor: swapPriceOption === "same" ? "primary.main" : "divider",
+                              cursor: "pointer" }}>
+                            <Typography variant="body2" fontWeight={700}>Keep same price (${booking.grandTotal?.toFixed(2)})</Typography>
+                            <Typography variant="caption" color="text.secondary">Customer pays no extra — absorb difference</Typography>
+                          </Box>
+                          <Box onClick={() => setSwapPriceOption("charge")}
+                            sx={{ p: 1.5, borderRadius: 2, border: "2px solid",
+                              borderColor: swapPriceOption === "charge" ? "warning.main" : "divider",
+                              cursor: "pointer" }}>
+                            <Typography variant="body2" fontWeight={700} color="warning.dark">Charge difference (${diff.toFixed(2)} extra)</Typography>
+                            <Typography variant="caption" color="text.secondary">Customer will be invoiced for the difference</Typography>
+                          </Box>
+                        </Stack>
+                      </Box>
+                    ) : null;
+                  })()}
                 </Stack>
               </DialogContent>
               <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -665,8 +693,11 @@ const AdminBookingDetail: React.FC = () => {
                     setSwapLoading(true);
                     try {
                       await api.put(`/api/bookings/${booking.id}`, { vehicleId: selectedSwapId });
+                      const sv = swapVehicles.find((v: any) => v.id === selectedSwapId);
+                      const diff = sv ? ((sv.dailyRate || 0) - (booking.dailyRate || 0)) * (booking.rentalDays || 1) : 0;
+                      const chargedDiff = swapPriceOption === "charge" ? diff : 0;
                       await api.post(`/api/admin/bookings/${booking.id}/notify-vehicle-swap`, {
-                        newVehicleId: selectedSwapId, reason: swapReason
+                        newVehicleId: selectedSwapId, reason: swapReason, priceDiff: chargedDiff
                       });
                       setSwapOpen(false); setSelectedSwapId(""); setSwapReason("");
                       setSuccess("Vehicle swapped successfully. Customer has been notified.");
