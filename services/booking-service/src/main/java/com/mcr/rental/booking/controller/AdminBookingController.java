@@ -505,6 +505,22 @@ public class AdminBookingController {
                 : "a replacement vehicle";
             String displayName = userName != null ? userName.split(" ")[0] : "there";
 
+            // Save new vehicleId and price diff to booking
+            if (!newVehicleId.isBlank()) {
+                b.setVehicleId(newVehicleId);
+                if (priceDiff > 0.01) {
+                    // Additional charge — add to grand total and mark as balance due
+                    b.setGrandTotal(b.getGrandTotal() + priceDiff);
+                    b.setExtensionPaymentStatus("BALANCE_DUE");
+                    b.setExtensionAmountDue(priceDiff);
+                } else if (priceDiff < -0.01) {
+                    // Refund — reduce grand total
+                    b.setGrandTotal(Math.max(0, b.getGrandTotal() + priceDiff));
+                }
+                bookingRepo.save(b);
+                System.out.println("[VehicleSwap] Booking " + bookingId + " vehicleId updated to " + newVehicleId);
+            }
+
             emailService.sendRawEmail(userEmail,
                 "Vehicle Update — Your booking #" + shortId + " | MCR Car Rental",
                 "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
