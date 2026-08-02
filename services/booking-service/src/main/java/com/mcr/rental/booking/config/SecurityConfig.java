@@ -41,6 +41,17 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET,  "/api/referrals/my-code").authenticated()
                 .requestMatchers(HttpMethod.GET,  "/api/referrals/validate/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/referrals/apply").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/contractors/apply").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/contractors/dl-upload").authenticated()
+                .requestMatchers(HttpMethod.GET,  "/api/contractors/me").authenticated()
+                .requestMatchers(HttpMethod.GET,  "/api/contractors/my-tasks").authenticated()
+                .requestMatchers(HttpMethod.PUT,  "/api/contractors/tasks/*/start").authenticated()
+                .requestMatchers(HttpMethod.PUT,  "/api/contractors/tasks/*/complete").authenticated()
+                .requestMatchers(HttpMethod.GET,  "/api/contractors/approved").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER")
+                .requestMatchers(HttpMethod.GET,  "/api/admin/contractors/**").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER")
+                .requestMatchers(HttpMethod.POST, "/api/admin/contractors/**").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER")
+                .requestMatchers(HttpMethod.PUT,  "/api/admin/contractors/**").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER")
+                .requestMatchers(HttpMethod.DELETE, "/api/admin/contractors/**").hasAnyAuthority("ADMIN", "DELEGATE_MANAGER")
                 .requestMatchers(HttpMethod.GET,  "/api/referrals").hasAuthority("ADMIN")
 
                 // Rental settings
