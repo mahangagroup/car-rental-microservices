@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Co-Host with MCR Car Rental | Earn Passive Income from Your Vehicle</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=DM+Serif+Display&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --blue:    #1565C0;
+    --blue-lt: #1976D2;
+    --gold:    #F59E0B;
+    --dark:    #0f172a;
+    --mid:     #334155;
+    --soft:    #64748b;
+    --bg:      #f8faff;
+    --white:   #ffffff;
+    --border:  #e2e8f0;
+  }
+
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--dark); line-height: 1.6; }
+
+  /* NAV */
+  nav {
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex; justify-content: space-between; align-items: center;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo { font-family: 'DM Serif Display', serif; font-size: 22px; color: var(--blue); text-decoration: none; }
+  .nav-cta { background: var(--blue); color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 14px; }
+
+  /* HERO */
+  .hero {
+    background: linear-gradient(135deg, #0f172a 0%, #1565C0 60%, #1976D2 100%);
+    color: white; padding: 80px 24px 100px; text-align: center; position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: ''; position: absolute; inset: 0;
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.03'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+  }
+  .hero-badge { display: inline-block; background: rgba(245,158,11,0.2); border: 1px solid var(--gold); color: var(--gold); padding: 6px 16px; border-radius: 100px; font-size: 13px; font-weight: 600; margin-bottom: 24px; letter-spacing: 0.5px; }
+  .hero h1 { font-family: 'DM Serif Display', serif; font-size: clamp(36px, 6vw, 64px); line-height: 1.1; margin-bottom: 20px; max-width: 800px; margin-left: auto; margin-right: auto; }
+  .hero h1 span { color: var(--gold); }
+  .hero p { font-size: 18px; opacity: 0.85; max-width: 560px; margin: 0 auto 40px; font-weight: 300; }
+  .hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn-primary { background: var(--gold); color: var(--dark); padding: 16px 32px; border-radius: 10px; font-weight: 700; font-size: 16px; text-decoration: none; display: inline-block; }
+  .btn-secondary { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3); color: white; padding: 16px 32px; border-radius: 10px; font-weight: 600; font-size: 16px; text-decoration: none; display: inline-block; }
+
+  /* EARNINGS TICKER */
+  .ticker {
+    background: var(--gold); padding: 14px 24px; text-align: center;
+    font-weight: 700; font-size: 15px; color: var(--dark);
+  }
+
+  /* SECTIONS */
+  .section { padding: 80px 24px; max-width: 1100px; margin: 0 auto; }
+  .section-label { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--blue); text-transform: uppercase; margin-bottom: 12px; }
+  .section-title { font-family: 'DM Serif Display', serif; font-size: clamp(28px, 4vw, 44px); color: var(--dark); margin-bottom: 16px; line-height: 1.2; }
+  .section-sub { font-size: 17px; color: var(--soft); max-width: 560px; }
+
+  /* EARNINGS CALC */
+  .calc-wrap { background: var(--white); border-radius: 20px; box-shadow: 0 4px 40px rgba(21,101,192,0.08); overflow: hidden; margin-top: 48px; }
+  .calc-header { background: linear-gradient(135deg, var(--blue), var(--blue-lt)); padding: 32px; color: white; }
+  .calc-header h3 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .calc-header p { opacity: 0.8; font-size: 14px; }
+  .calc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
+  .calc-card { padding: 32px 24px; border-right: 1px solid var(--border); text-align: center; }
+  .calc-card:last-child { border-right: none; }
+  .calc-type { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: var(--soft); margin-bottom: 8px; }
+  .calc-vehicle { font-size: 18px; font-weight: 700; color: var(--dark); margin-bottom: 4px; }
+  .calc-rate { font-size: 14px; color: var(--soft); margin-bottom: 16px; }
+  .calc-earn { font-family: 'DM Serif Display', serif; font-size: 36px; color: var(--blue); }
+  .calc-earn-label { font-size: 13px; color: var(--soft); margin-top: 4px; }
+  .calc-footer { padding: 20px 24px; background: #f8faff; border-top: 1px solid var(--border); font-size: 13px; color: var(--soft); text-align: center; }
+
+  /* HOW IT WORKS */
+  .steps-bg { background: var(--white); padding: 80px 24px; }
+  .steps-inner { max-width: 1100px; margin: 0 auto; }
+  .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; margin-top: 48px; }
+  .step { position: relative; }
+  .step-num { width: 48px; height: 48px; background: var(--blue); color: white; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 20px; margin-bottom: 16px; }
+  .step h4 { font-size: 17px; font-weight: 700; color: var(--dark); margin-bottom: 8px; }
+  .step p { font-size: 14px; color: var(--soft); line-height: 1.6; }
+  .step-connector { position: absolute; top: 24px; left: 48px; right: -16px; height: 2px; background: var(--border); z-index: 0; }
+
+  /* SPLIT */
+  .split-section { padding: 80px 24px; }
+  .split-inner { max-width: 1100px; margin: 0 auto; }
+  .split-table { width: 100%; border-collapse: collapse; margin-top: 40px; background: var(--white); border-radius: 16px; overflow: hidden; box-shadow: 0 2px 20px rgba(0,0,0,0.06); }
+  .split-table th { background: var(--blue); color: white; padding: 18px 24px; text-align: left; font-size: 14px; font-weight: 600; }
+  .split-table td { padding: 18px 24px; border-bottom: 1px solid var(--border); font-size: 15px; }
+  .split-table tr:last-child td { border-bottom: none; }
+  .split-table tr:nth-child(even) td { background: #f8faff; }
+  .earn-badge { background: #dcfce7; color: #166534; padding: 4px 12px; border-radius: 100px; font-weight: 700; font-size: 14px; }
+  .mcr-badge { background: #dbeafe; color: #1e40af; padding: 4px 12px; border-radius: 100px; font-weight: 600; font-size: 14px; }
+
+  /* YOU HANDLE / WE HANDLE */
+  .split-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 48px; }
+  .handle-card { background: var(--white); border-radius: 16px; padding: 32px; box-shadow: 0 2px 16px rgba(0,0,0,0.05); }
+  .handle-card.yours { border-top: 4px solid var(--gold); }
+  .handle-card.ours { border-top: 4px solid var(--blue); }
+  .handle-title { font-weight: 800; font-size: 16px; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .handle-item { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; font-size: 14px; color: var(--mid); }
+  .handle-item::before { content: '✓'; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+  .handle-card.yours .handle-item::before { color: var(--gold); }
+  .handle-card.ours .handle-item::before { color: var(--blue); }
+
+  /* WHY MCR */
+  .why-bg { background: linear-gradient(135deg, #0f172a, #1a2744); padding: 80px 24px; }
+  .why-inner { max-width: 1100px; margin: 0 auto; color: white; }
+  .why-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 32px; margin-top: 48px; }
+  .why-card { text-align: center; }
+  .why-icon { font-size: 36px; margin-bottom: 12px; }
+  .why-card h4 { font-weight: 700; font-size: 16px; margin-bottom: 8px; }
+  .why-card p { font-size: 13px; opacity: 0.7; line-height: 1.5; }
+
+  /* FAQ */
+  .faq-section { padding: 80px 24px; }
+  .faq-inner { max-width: 760px; margin: 0 auto; }
+  .faq-item { border-bottom: 1px solid var(--border); padding: 24px 0; }
+  .faq-q { font-weight: 700; font-size: 16px; color: var(--dark); margin-bottom: 10px; }
+  .faq-a { font-size: 14px; color: var(--soft); line-height: 1.7; }
+
+  /* CTA */
+  .cta-section { background: linear-gradient(135deg, var(--blue), #0d47a1); padding: 80px 24px; text-align: center; color: white; }
+  .cta-section h2 { font-family: 'DM Serif Display', serif; font-size: clamp(28px, 4vw, 48px); margin-bottom: 16px; }
+  .cta-section p { font-size: 17px; opacity: 0.85; margin-bottom: 40px; max-width: 480px; margin-left: auto; margin-right: auto; }
+  .cta-form { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; max-width: 500px; margin: 0 auto; }
+  .cta-input { flex: 1; min-width: 200px; padding: 16px 20px; border-radius: 10px; border: none; font-size: 15px; outline: none; }
+  .cta-btn { background: var(--gold); color: var(--dark); padding: 16px 28px; border-radius: 10px; border: none; font-weight: 700; font-size: 15px; cursor: pointer; white-space: nowrap; }
+
+  /* FOOTER */
+  footer { background: var(--dark); color: rgba(255,255,255,0.5); padding: 32px 24px; text-align: center; font-size: 13px; }
+  footer a { color: rgba(255,255,255,0.7); text-decoration: none; }
+
+  @media (max-width: 640px) {
+    .calc-grid { grid-template-columns: 1fr; }
+    .calc-card { border-right: none; border-bottom: 1px solid var(--border); }
+    .split-cards { grid-template-columns: 1fr; }
+    .step-connector { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <a class="logo" href="/">MCR Car Rental</a>
+  <a class="nav-cta" href="#apply">Get Started →</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-badge">🚗 Now Accepting Co-Host Partners in DFW</div>
+  <h1>Turn Your Parked Car Into<br/><span>Passive Monthly Income</span></h1>
+  <p>Partner with MCR Car Rental. We handle everything — bookings, cleanings, customer service, contracts. You just collect your check.</p>
+  <div class="hero-actions">
+    <a class="btn-primary" href="#apply">Apply to Co-Host</a>
+    <a class="btn-secondary" href="#how">See How It Works</a>
+  </div>
+</section>
+
+<!-- TICKER -->
+<div class="ticker">
+  🏆 Our co-hosts earn an average of $600–$1,200/month per vehicle &nbsp;·&nbsp; Prosper, Frisco & DFW area &nbsp;·&nbsp; Weekly payouts via CashApp or Zelle
+</div>
+
+<!-- EARNINGS CALCULATOR -->
+<div class="section">
+  <div class="section-label">Your Earnings</div>
+  <h2 class="section-title">How Much Could You Earn?</h2>
+  <p class="section-sub">Based on 20–25 rental days per month at current MCR rates in the DFW market.</p>
+
+  <div class="calc-wrap">
+    <div class="calc-header">
+      <h3>Estimated Monthly Co-Host Earnings</h3>
+      <p>Based on 60% revenue share to vehicle owner · 20 active rental days/month</p>
+    </div>
+    <div class="calc-grid">
+      <div class="calc-card">
+        <div class="calc-type">Compact / Sedan</div>
+        <div class="calc-vehicle">Toyota Camry, Honda Accord</div>
+        <div class="calc-rate">$45–55/day</div>
+        <div class="calc-earn">$540<span style="font-size:20px">/mo</span></div>
+        <div class="calc-earn-label">est. owner earnings</div>
+      </div>
+      <div class="calc-card" style="background:#f0f7ff;">
+        <div class="calc-type" style="color:var(--blue);">⭐ Most Popular</div>
+        <div class="calc-vehicle">SUV / Crossover</div>
+        <div class="calc-rate">$65–85/day</div>
+        <div class="calc-earn" style="color:var(--blue);">$840<span style="font-size:20px">/mo</span></div>
+        <div class="calc-earn-label">est. owner earnings</div>
+      </div>
+      <div class="calc-card">
+        <div class="calc-type">Premium / Luxury</div>
+        <div class="calc-vehicle">Cadillac, BMW, Tesla</div>
+        <div class="calc-rate">$100–150/day</div>
+        <div class="calc-earn">$1,200<span style="font-size:20px">/mo</span></div>
+        <div class="calc-earn-label">est. owner earnings</div>
+      </div>
+    </div>
+    <div class="calc-footer">💡 Earnings vary by vehicle, availability, and season. Paid weekly via CashApp or Zelle with a full earnings statement.</div>
+  </div>
+</div>
+
+<!-- HOW IT WORKS -->
+<section class="steps-bg" id="how">
+  <div class="steps-inner">
+    <div class="section-label">The Process</div>
+    <h2 class="section-title">How Co-Hosting Works</h2>
+    <p class="section-sub">From application to your first payout in as little as one week.</p>
+    <div class="steps-grid">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h4>Apply Online</h4>
+        <p>Fill out a quick form below with your vehicle details. We'll review and respond within 24 hours.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h4>Vehicle Inspection</h4>
+        <p>We do a quick inspection and photo documentation of your vehicle's current condition.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h4>We List & Manage</h4>
+        <p>Your vehicle is listed on MCR and partner platforms. We handle all bookings, customers, and logistics.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <h4>You Get Paid</h4>
+        <p>Receive weekly payments via CashApp or Zelle with a full earnings breakdown every time.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REVENUE SPLIT -->
+<section class="split-section">
+  <div class="split-inner">
+    <div class="section-label">Revenue Share</div>
+    <h2 class="section-title">Simple, Transparent Split</h2>
+    <p class="section-sub">No hidden fees. No surprises. You see exactly what your vehicle earns every rental.</p>
+
+    <table class="split-table">
+      <thead>
+        <tr>
+          <th>Vehicle Type</th>
+          <th>Daily Rate</th>
+          <th>You Earn (60%)</th>
+          <th>MCR Keeps (40%)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Compact / Sedan</td>
+          <td>$45–55/day</td>
+          <td><span class="earn-badge">$27–33/day</span></td>
+          <td><span class="mcr-badge">$18–22/day</span></td>
+        </tr>
+        <tr>
+          <td>SUV / Crossover</td>
+          <td>$65–85/day</td>
+          <td><span class="earn-badge">$39–51/day</span></td>
+          <td><span class="mcr-badge">$26–34/day</span></td>
+        </tr>
+        <tr>
+          <td>Premium / Luxury</td>
+          <td>$100–150/day</td>
+          <td><span class="earn-badge">$60–90/day</span></td>
+          <td><span class="mcr-badge">$40–60/day</span></td>
+        </tr>
+        <tr>
+          <td>Owner provides insurance</td>
+          <td colspan="2"><span class="earn-badge">+5% bonus → 65% to owner</span></td>
+          <td><span class="mcr-badge">35% to MCR</span></td>
+        </tr>
+      </tbody>
+    </table>
+
+    <!-- YOU HANDLE / WE HANDLE -->
+    <div class="split-cards">
+      <div class="handle-card yours">
+        <div class="handle-title">🔑 You Handle</div>
+        <div class="handle-item">Provide a clean, roadworthy vehicle</div>
+        <div class="handle-item">Maintain valid registration and insurance</div>
+        <div class="handle-item">Cover routine maintenance (oil, tires, inspections)</div>
+        <div class="handle-item">Be available for major mechanical issues</div>
+        <div class="handle-item">Collect your weekly payout — that's it</div>
+      </div>
+      <div class="handle-card ours">
+        <div class="handle-title">🚗 MCR Handles</div>
+        <div class="handle-item">All bookings, customer communication & support</div>
+        <div class="handle-item">Driver license verification for every renter</div>
+        <div class="handle-item">Rental contract signing and documentation</div>
+        <div class="handle-item">Vehicle cleaning and turnover coordination</div>
+        <div class="handle-item">Security deposit collection and management</div>
+        <div class="handle-item">Damage documentation and dispute handling</div>
+        <div class="handle-item">Weekly earnings statements and payments</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHY MCR -->
+<section class="why-bg">
+  <div class="why-inner">
+    <div class="section-label" style="color:var(--gold);">Why MCR</div>
+    <h2 class="section-title" style="color:white;">Built Different from Turo</h2>
+    <div class="why-grid">
+      <div class="why-card">
+        <div class="why-icon">📍</div>
+        <h4>Stays Local</h4>
+        <p>Your vehicle stays in the Prosper/Frisco DFW area. No cross-state trips or mystery destinations.</p>
+      </div>
+      <div class="why-card">
+        <div class="why-icon">💳</div>
+        <h4>Weekly Payouts</h4>
+        <p>Get paid every week via CashApp or Zelle — not monthly like Turo or Outdoorsy.</p>
+      </div>
+      <div class="why-card">
+        <div class="why-icon">🔍</div>
+        <h4>Verified Renters Only</h4>
+        <p>Every driver goes through DL verification before they ever touch your vehicle.</p>
+      </div>
+      <div class="why-card">
+        <div class="why-icon">📊</div>
+        <h4>Full Transparency</h4>
+        <p>See your vehicle's booking status in real time. Full earnings statement with every payout.</p>
+      </div>
+      <div class="why-card">
+        <div class="why-icon">🛡️</div>
+        <h4>Damage Protection</h4>
+        <p>Pre and post-trip photos documented every rental. Security deposits collected from renters.</p>
+      </div>
+      <div class="why-card">
+        <div class="why-icon">🤝</div>
+        <h4>Personal Service</h4>
+        <p>You deal with a real person, not an algorithm. Call or text us anytime at (469) 215-5413.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="faq-section">
+  <div class="faq-inner">
+    <div class="section-label" style="text-align:center;">FAQ</div>
+    <h2 class="section-title" style="text-align:center;">Common Questions</h2>
+
+    <div style="margin-top:40px;">
+      <div class="faq-item">
+        <div class="faq-q">What kind of vehicles do you accept?</div>
+        <div class="faq-a">We accept most clean, roadworthy vehicles under 10 years old with less than 150,000 miles. Sedans, SUVs, crossovers, and trucks all work well. We'll let you know during the application if your vehicle qualifies.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">Do I need special insurance?</div>
+        <div class="faq-a">Your standard personal auto insurance is fine. We collect a security deposit from every renter and document vehicle condition before and after each rental. If you want to provide your own commercial rental insurance you'll receive a 5% higher revenue share.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">Can I get my car back when I need it?</div>
+        <div class="faq-a">Yes. Give us at least 48 hours notice and we'll block your vehicle from new bookings. We never trap you in a long-term commitment.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">How do you handle damage?</div>
+        <div class="faq-a">We photograph the vehicle before and after every rental. Security deposits are held from renters to cover minor damage. For major incidents we work with you and the renter's insurance to resolve the claim.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">How quickly can I get started?</div>
+        <div class="faq-a">Most co-hosts are onboarded within 3–5 days of applying — vehicle inspection, listing setup, and first booking can happen in the same week.</div>
+      </div>
+      <div class="faq-item">
+        <div class="faq-q">What area do you operate in?</div>
+        <div class="faq-a">We currently operate in Prosper, Frisco, McKinney, Allen, and the greater DFW area. Vehicle pickups are coordinated at our location at 900 S Preston Rd, Prosper TX 75078.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA / APPLY -->
+<section class="cta-section" id="apply">
+  <h2>Ready to Start Earning?</h2>
+  <p>Tell us about your vehicle and we'll reach out within 24 hours to get you set up.</p>
+  <div class="cta-form">
+    <input class="cta-input" type="text" placeholder="Your name"/>
+    <input class="cta-input" type="tel" placeholder="Phone number"/>
+  </div>
+  <div style="margin-top:12px;">
+    <input class="cta-input" style="width:100%;max-width:500px;" type="text" placeholder="Vehicle (e.g. 2021 Toyota Camry)"/>
+  </div>
+  <div style="margin-top:12px;">
+    <button class="cta-btn" onclick="alert('Thank you! We will reach out within 24 hours. You can also text us directly at (469) 215-5413')">
+      Submit Application →
+    </button>
+  </div>
+  <p style="margin-top:20px;font-size:13px;opacity:0.6;">Or text us directly: <a href="sms:+14692155413" style="color:var(--gold);font-weight:600;">(469) 215-5413</a></p>
+</section>
+
+<footer>
+  <p>© 2026 MCR Car Rental · <a href="/">drivemcr.com</a> · 900 S Preston Rd Ste 50-331, Prosper, TX 75078 · <a href="tel:+14692155413">(469) 215-5413</a></p>
+</footer>
+
+</body>
+</html>
