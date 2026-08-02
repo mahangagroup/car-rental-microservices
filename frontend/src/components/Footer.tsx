@@ -83,6 +83,14 @@ const Footer: React.FC = () => {
           >
             Become a Contractor
           </Link>
+          <Link
+            href="/cohost.html"
+            color="rgba(255,255,255,0.4)"
+            underline="hover"
+            variant="caption"
+          >
+            Co-Host with MCR
+          </Link>
         </Stack>
       </Stack>
 
