@@ -207,9 +207,19 @@ public class TripEndingNotificationScheduler {
                   900 S Preston Rd Ste 50-331, Prosper, TX 75078</p>
                 </div>
                 <p style="color:#555;">We hope you enjoyed your rental! Please plan to return the
-                vehicle by the time shown above. If you'd like to extend your trip,
-                just give us a call at <a href="tel:+14692155413">(469) 215-5413</a>
-                and we'll do our best to accommodate you.</p>
+                vehicle by the time shown above.</p>
+                <div style="text-align:center;margin:24px 0;">
+                  <a href="https://drivemcr.com/dashboard"
+                    style="background:#1565C0;color:white;padding:14px 32px;text-decoration:none;
+                    border-radius:8px;font-weight:700;font-size:16px;display:inline-block;">
+                    🔄 Extend My Trip →
+                  </a>
+                </div>
+                <p style="color:#888;font-size:13px;text-align:center;">
+                  Tap the button above to extend directly from your dashboard — no call needed.<br/>
+                  Questions? <a href="tel:+14692155413" style="color:#1565C0;">(469) 215-5413</a>
+                  or <a href="mailto:support@drivemcr.com" style="color:#1565C0;">support@drivemcr.com</a>
+                </p>
               </div>
               <div style="padding:16px;text-align:center;color:#aaa;font-size:12px;">
                 © 2026 MCR Car Rental · support@drivemcr.com
