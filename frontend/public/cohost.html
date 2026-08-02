@@ -384,18 +384,68 @@
 <section class="cta-section" id="apply">
   <h2>Ready to Start Earning?</h2>
   <p>Tell us about your vehicle and we'll reach out within 24 hours to get you set up.</p>
-  <div class="cta-form">
-    <input class="cta-input" type="text" placeholder="Your name"/>
-    <input class="cta-input" type="tel" placeholder="Phone number"/>
+  <div style="max-width:500px;margin:0 auto;" id="cohost-form">
+    <div class="cta-form">
+      <input class="cta-input" type="text" id="ch-name" placeholder="Your name" required/>
+      <input class="cta-input" type="tel" id="ch-phone" placeholder="Phone number" required/>
+    </div>
+    <div style="margin-top:12px;">
+      <input class="cta-input" style="width:100%;" type="text" id="ch-vehicle" placeholder="Vehicle (e.g. 2021 Toyota Camry)"/>
+    </div>
+    <div style="margin-top:12px;">
+      <input class="cta-input" style="width:100%;" type="email" id="ch-email" placeholder="Email address" required/>
+    </div>
+    <div style="margin-top:12px;">
+      <input class="cta-input" style="width:100%;" type="password" id="ch-password" placeholder="Create a password for your account" required/>
+    </div>
+    <div style="margin-top:12px;">
+      <button class="cta-btn" id="ch-btn" onclick="submitCoHost()">Submit Application</button>
+    </div>
+    <div id="cohost-msg" style="margin-top:16px;font-size:14px;display:none;"></div>
   </div>
-  <div style="margin-top:12px;">
-    <input class="cta-input" style="width:100%;max-width:500px;" type="text" placeholder="Vehicle (e.g. 2021 Toyota Camry)"/>
-  </div>
-  <div style="margin-top:12px;">
-    <button class="cta-btn" onclick="alert('Thank you! We will reach out within 24 hours. You can also text us directly at (469) 215-5413')">
-      Submit Application →
-    </button>
-  </div>
+  <script>
+  async function submitCoHost() {
+    var name=document.getElementById("ch-name").value.trim();
+    var phone=document.getElementById("ch-phone").value.trim();
+    var vehicle=document.getElementById("ch-vehicle").value.trim();
+    var email=document.getElementById("ch-email").value.trim();
+    var password=document.getElementById("ch-password").value.trim();
+    var msg=document.getElementById("cohost-msg");
+    var btn=document.getElementById("ch-btn");
+    if(!name||!phone||!email||!password){
+      msg.style.display="block";msg.style.color="#fbbf24";
+      msg.textContent="Please fill in all required fields.";return;
+    }
+    btn.textContent="Submitting...";btn.disabled=true;
+    try{
+      var res=await fetch("/api/contractors/apply",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name:name,phone:phone,email:email,password:password,
+          backgroundNote:vehicle?"Vehicle: "+vehicle:"",
+          services:["FULL_TURNOVER"],zipCodes:["75078"],
+          hasOwnVehicle:true,vehicleDescription:vehicle,
+          cashAppHandle:"",zelleHandle:""})
+      });
+      if(res.ok){
+        document.getElementById("cohost-form").innerHTML=
+          "<div style='text-align:center;padding:32px;'><div style='font-size:48px;margin-bottom:16px;'>&#127881;</div>"+
+          "<h3 style='color:white;font-size:22px;margin-bottom:8px;'>Application Received!</h3>"+
+          "<p style='color:rgba(255,255,255,0.8);'>We will reach out within 24 hours.<br/>"+
+          "Questions? Text <a href='tel:+14692155413' style='color:#F59E0B;'>(469) 215-5413</a></p></div>";
+      }else{
+        var data=await res.json().catch(function(){return {};});
+        msg.style.display="block";msg.style.color="#fca5a5";
+        msg.textContent=data.error||"Something went wrong. Please text (469) 215-5413";
+        btn.textContent="Submit Application";btn.disabled=false;
+      }
+    }catch(e){
+      msg.style.display="block";msg.style.color="#fca5a5";
+      msg.textContent="Unable to connect. Please text (469) 215-5413";
+      btn.textContent="Submit Application";btn.disabled=false;
+    }
+  }
+  </script>
   <p style="margin-top:20px;font-size:13px;opacity:0.6;">Or text us directly: <a href="sms:+14692155413" style="color:var(--gold);font-weight:600;">(469) 215-5413</a></p>
 </section>
 
