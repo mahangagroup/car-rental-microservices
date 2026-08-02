@@ -129,10 +129,14 @@ spring:
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
             - Path=/api/contractors/**
+          filters:
+            - PreserveHostHeader
         - id: admin-contractors
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
             - Path=/api/admin/contractors/**
+          filters:
+            - PreserveHostHeader
 
         - id: frontend-catchall
           uri: ${FRONTEND_URL:http://frontend.railway.internal:80}
