@@ -77,16 +77,22 @@ public class TripEndingNotificationScheduler {
                         "<div style='padding:32px;background:#f9f9f9;'>" +
                         "<h2 style='color:#c62828;margin-top:0;'>⚠️ Your Rental Period Has Ended</h2>" +
                         "<p>Hi " + displayName + ",</p>" +
-                        "<p>Your rental of <strong>" + vehicleName + "</strong> (Booking #" + shortId + ") was due for return. " +
-                        "Please return the vehicle immediately to avoid additional charges.</p>" +
-                        "<div style='background:white;border-radius:8px;padding:16px;margin:16px 0;border:2px solid #c62828;'>" +
-                        "<p style='margin:0;'><strong>Return Location:</strong> 900 S Preston Rd Ste 50-331, Prosper, TX 75078</p>" +
-                        "<p style='margin:8px 0 0;'><strong>Contact us immediately:</strong> <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
-                        "</div>" +
-                        "<p>If you need more time, you can request an extension directly from your dashboard:</p>" +
-                        "<div style='margin:20px 0;text-align:center;'>" +
-                        "<a href='https://drivemcr.com/dashboard' style='background:#1565C0;color:white;padding:14px 28px;text-decoration:none;border-radius:8px;font-weight:700;font-size:16px;display:inline-block;'>Request Extension →</a>" +
-                        "</div>" +
+                        (("PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()) || "BALANCE_DUE".equals(b.getExtensionPaymentStatus()))
+                            ? "<p>Your rental of <strong>" + vehicleName + "</strong> (Booking #" + shortId + ") has an outstanding extension payment. " +
+                              "Please pay your invoice to keep the vehicle active and avoid recovery.</p>" +
+                              "<div style='margin:20px 0;text-align:center;'>" +
+                              "<a href='https://drivemcr.com/dashboard' style='background:#1565C0;color:white;padding:14px 28px;text-decoration:none;border-radius:8px;font-weight:700;font-size:16px;display:inline-block;'>Pay Invoice Now →</a>" +
+                              "</div>"
+                            : "<p>Your rental of <strong>" + vehicleName + "</strong> (Booking #" + shortId + ") was due for return. " +
+                              "Please return the vehicle immediately to avoid additional charges.</p>" +
+                              "<div style='background:white;border-radius:8px;padding:16px;margin:16px 0;border:2px solid #c62828;'>" +
+                              "<p style='margin:0;'><strong>Return Location:</strong> 900 S Preston Rd Ste 50-331, Prosper, TX 75078</p>" +
+                              "<p style='margin:8px 0 0;'><strong>Contact us immediately:</strong> <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
+                              "</div>" +
+                              "<p>If you need more time, you can request an extension directly from your dashboard:</p>" +
+                              "<div style='margin:20px 0;text-align:center;'>" +
+                              "<a href='https://drivemcr.com/dashboard' style='background:#1565C0;color:white;padding:14px 28px;text-decoration:none;border-radius:8px;font-weight:700;font-size:16px;display:inline-block;'>Request Extension →</a>" +
+                              "</div>") + +
                         "<p style='color:#666;font-size:14px;'>Or contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> if you need assistance.</p>" +
                         "</div>" +
                         "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental</div>" +
