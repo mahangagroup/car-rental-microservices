@@ -663,6 +663,45 @@ public class AdminBookingController {
             bookingRepo.save(b);
             System.out.println("[AdminBooking] Manual booking created by " + adminId + " for user " + b.getUserId());
 
+            // Send booking confirmation email to customer
+            try {
+                String userEmail = userClient.getUserEmail(b.getUserId());
+                String userName  = userClient.getUserName(b.getUserId());
+                if (userEmail != null && !userEmail.isBlank()) {
+                    String shortId     = b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase();
+                    String displayName = userName != null ? userName.split(" ")[0] : "there";
+                    VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+                    String vehicleName = vehicle != null
+                        ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel()
+                        : "your vehicle";
+                    emailService.sendRawEmail(userEmail,
+                        "Your MCR Car Rental Booking is Confirmed! #" + shortId,
+                        "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                        "<div style='background:#1565C0;padding:24px;text-align:center;'>" +
+                        "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                        "<div style='padding:32px;background:#f9f9f9;'>" +
+                        "<h2 style='color:#1565C0;margin-top:0;'>Booking Confirmed!</h2>" +
+                        "<p>Hi " + displayName + ",</p>" +
+                        "<p>Your booking has been created. Please log in to your dashboard to complete your booking by paying your security deposit.</p>" +
+                        "<div style='background:white;border-radius:8px;padding:20px;margin:20px 0;border:1px solid #e0e0e0;'>" +
+                        "<table style='width:100%;border-collapse:collapse;'>" +
+                        "<tr><td style='padding:8px;color:#666;'>Booking ID</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                        "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + vehicleName + "</td></tr>" +
+                        "<tr><td style='padding:8px;color:#666;'>Pickup</td><td style='padding:8px;'>" + (b.getPickupTime() != null ? b.getPickupTime() : "") + " · 900 S Preston Rd, Prosper TX</td></tr>" +
+                        "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Total</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", b.getGrandTotal()) + "</td></tr>" +
+                        "<tr><td style='padding:8px;color:#666;'>Deposit Due</td><td style='padding:8px;font-weight:bold;color:#e65100;'>$" + String.format("%.2f", b.getDepositAmount()) + "</td></tr>" +
+                        "</table></div>" +
+                        "<div style='text-align:center;margin:24px 0;'>" +
+                        "<a href='https://drivemcr.com/dashboard' style='background:#1565C0;color:white;padding:14px 32px;text-decoration:none;border-radius:8px;font-weight:bold;font-size:15px;display:inline-block;'>Pay Deposit & View Booking →</a>" +
+                        "</div>" +
+                        "<p style='color:#666;font-size:13px;'>Questions? Call <a href='tel:+14692155413'>(469) 215-5413</a> or email <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
+                        "</div></div>");
+                    System.out.println("[AdminBooking] Confirmation email sent to " + userEmail);
+                }
+            } catch (Exception emailEx) {
+                System.err.println("[AdminBooking] Failed to send confirmation email: " + emailEx.getMessage());
+            }
+
             return ResponseEntity.ok(Map.of(
                 "bookingId", b.getId(),
                 "status",    "CONFIRMED",
