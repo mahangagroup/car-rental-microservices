@@ -95,16 +95,7 @@ public class PaymentController {
 
             String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
 
-            // Create invoice item
-            com.stripe.model.InvoiceItem.create(
-                com.stripe.param.InvoiceItemCreateParams.builder()
-                    .setCustomer(stripeCustomerId)
-                    .setAmount((long)(depositAmount * 100))
-                    .setCurrency("usd")
-                    .setDescription("Security Deposit — MCR Car Rental Booking #" + shortId)
-                    .build());
-
-            // Create and finalize invoice
+            // Create invoice first, then attach item to it
             com.stripe.model.Invoice invoice = com.stripe.model.Invoice.create(
                 com.stripe.param.InvoiceCreateParams.builder()
                     .setCustomer(stripeCustomerId)
@@ -113,6 +104,18 @@ public class PaymentController {
                     .putMetadata("bookingId", bookingId)
                     .putMetadata("type", "SECURITY_DEPOSIT")
                     .build());
+
+            // Attach invoice item to the invoice
+            com.stripe.model.InvoiceItem.create(
+                com.stripe.param.InvoiceItemCreateParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setInvoice(invoice.getId())
+                    .setAmount((long)(depositAmount * 100))
+                    .setCurrency("usd")
+                    .setDescription("Security Deposit — MCR Car Rental Booking #" + shortId)
+                    .build());
+
+            // Finalize invoice
             invoice = invoice.finalizeInvoice();
 
             String invoiceUrl = invoice.getHostedInvoiceUrl();
