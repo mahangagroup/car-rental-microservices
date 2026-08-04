@@ -140,12 +140,25 @@ public class TripEndingNotificationScheduler {
         String dropoffTime  = b.getDropoffTime() != null ? b.getDropoffTime() : "End of day";
         String returnAddr   = "900 S Preston Rd Ste 50-331, Prosper, TX 75078";
 
-        // 1-hour reminder (between 55-75 mins before)
-        if (minsUntilEnd <= 75 && minsUntilEnd >= 45
+        // 30-minute reminder (between 20-40 mins before)
+        if (minsUntilEnd <= 40 && minsUntilEnd >= 20
                 && !Boolean.TRUE.equals(b.getTripEnding1HrSent())) {
-            emailService.sendTripEndingSoon(userEmail, b.getId(), vehicleName,
-                endDate, returnAddr, dropoffTime);
-            // Override subject via raw email with urgency
+            emailService.sendRawEmail(userEmail,
+                "🚨 30 Minutes Until Vehicle Return | MCR #"
+                    + b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase(),
+                buildUrgentHtml(b, vehicleName, dropoffTime, "30 minutes", "#b71c1c"));
+            notificationService.notifyCustomer(b.getUserId(),
+                "Trip ends in 30 minutes",
+                "Please return " + vehicleName + " by " + dropoffTime,
+                "TRIP", b.getId());
+            b.setTripEnding1HrSent(true);
+            b.setTripEndingNotificationSent(true);
+            repo.save(b);
+            System.out.println("[TripEndingScheduler] Sent 30min reminder for " + b.getId());
+
+        // 1-hour reminder (between 55-75 mins before)
+        } else if (minsUntilEnd <= 75 && minsUntilEnd >= 45
+                && !Boolean.TRUE.equals(b.getTripEnding1HrSent())) {
             emailService.sendRawEmail(userEmail,
                 "⏰ Friendly Reminder: Your rental ends in 1 hour | MCR #"
                     + b.getId().substring(Math.max(0, b.getId().length()-8)).toUpperCase(),
