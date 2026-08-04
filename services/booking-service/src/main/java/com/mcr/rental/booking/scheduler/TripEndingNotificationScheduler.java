@@ -92,7 +92,7 @@ public class TripEndingNotificationScheduler {
                               "<p>If you need more time, you can request an extension directly from your dashboard:</p>" +
                               "<div style='margin:20px 0;text-align:center;'>" +
                               "<a href='https://drivemcr.com/dashboard' style='background:#1565C0;color:white;padding:14px 28px;text-decoration:none;border-radius:8px;font-weight:700;font-size:16px;display:inline-block;'>Request Extension →</a>" +
-                              "</div>") + +
+                              "</div>") +
                         "<p style='color:#666;font-size:14px;'>Or contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> if you need assistance.</p>" +
                         "</div>" +
                         "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental</div>" +
