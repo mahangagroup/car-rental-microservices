@@ -62,6 +62,91 @@ public class PaymentController {
      * Creates a Stripe PaymentIntent with capture_method=manual for the security deposit.
      * This authorizes (holds) the amount without charging — released after vehicle return.
      */
+    /**
+     * POST /api/payments/send-deposit-request/{bookingId}
+     * Creates a Stripe Invoice for the deposit amount and emails the customer a payment link.
+     */
+    @PostMapping("/send-deposit-request/{bookingId}")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER')")
+    public ResponseEntity<?> sendDepositRequest(@PathVariable("bookingId") String bookingId) {
+        try {
+            Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+            if (opt.isEmpty()) return ResponseEntity.notFound().build();
+            com.mcr.rental.booking.model.Booking b = opt.get();
+
+            double depositAmount = b.getDepositAmount();
+            if (depositAmount <= 0) depositAmount = 100.0;
+
+            // Get or create Stripe customer
+            String stripeCustomerId = b.getStripeCustomerId();
+            if (stripeCustomerId == null || stripeCustomerId.isBlank()) {
+                String userEmail = userClient.getUserEmail(b.getUserId());
+                String userName  = userClient.getUserName(b.getUserId());
+                com.stripe.model.Customer customer = com.stripe.model.Customer.create(
+                    com.stripe.param.CustomerCreateParams.builder()
+                        .setEmail(userEmail)
+                        .setName(userName)
+                        .putMetadata("userId", b.getUserId())
+                        .build());
+                stripeCustomerId = customer.getId();
+                b.setStripeCustomerId(stripeCustomerId);
+                bookingRepo.save(b);
+            }
+
+            String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+
+            // Create invoice item
+            com.stripe.model.InvoiceItem.create(
+                com.stripe.param.InvoiceItemCreateParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setAmount((long)(depositAmount * 100))
+                    .setCurrency("usd")
+                    .setDescription("Security Deposit — MCR Car Rental Booking #" + shortId)
+                    .build());
+
+            // Create and finalize invoice
+            com.stripe.model.Invoice invoice = com.stripe.model.Invoice.create(
+                com.stripe.param.InvoiceCreateParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setCollectionMethod(com.stripe.param.InvoiceCreateParams.CollectionMethod.SEND_INVOICE)
+                    .setDaysUntilDue(0L)
+                    .putMetadata("bookingId", bookingId)
+                    .putMetadata("type", "SECURITY_DEPOSIT")
+                    .build());
+            invoice = invoice.finalizeInvoice();
+
+            String invoiceUrl = invoice.getHostedInvoiceUrl();
+
+            // Email customer
+            String userEmail   = userClient.getUserEmail(b.getUserId());
+            String userName    = userClient.getUserName(b.getUserId());
+            String displayName = userName != null ? userName.split(" ")[0] : "there";
+            emailService.sendRawEmail(userEmail,
+                "Security Deposit Required — MCR Booking #" + shortId,
+                "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                "<div style='background:#1565C0;padding:24px;text-align:center;'>" +
+                "<h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                "<div style='padding:32px;background:#f9f9f9;'>" +
+                "<h2 style='color:#1565C0;margin-top:0;'>Security Deposit Required</h2>" +
+                "<p>Hi " + displayName + ",</p>" +
+                "<p>Please pay your refundable security deposit of <strong>$" + String.format("%.2f", depositAmount) + "</strong> to confirm your booking.</p>" +
+                "<div style='background:white;border-radius:8px;padding:16px;margin:16px 0;border:1px solid #e0e0e0;'>" +
+                "<p style='margin:0;'><strong>Booking:</strong> #" + shortId + "</p>" +
+                "<p style='margin:8px 0 0;'><strong>Deposit Amount:</strong> $" + String.format("%.2f", depositAmount) + " (fully refundable)</p>" +
+                "</div>" +
+                "<div style='text-align:center;margin:24px 0;'>" +
+                "<a href='" + invoiceUrl + "' style='background:#1565C0;color:white;padding:14px 32px;text-decoration:none;border-radius:8px;font-weight:bold;font-size:15px;display:inline-block;'>Pay Deposit Now →</a>" +
+                "</div>" +
+                "<p style='color:#666;font-size:13px;'>The deposit is fully refundable after vehicle return in good condition.</p>" +
+                "</div></div>");
+
+            System.out.println("[PaymentController] Deposit request sent for booking " + bookingId);
+            return ResponseEntity.ok(Map.of("status", "sent", "invoiceUrl", invoiceUrl, "amount", depositAmount));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/create-deposit-hold")
     public ResponseEntity<?> createDepositHold(@RequestBody Map<String, Object> body) {
         try {

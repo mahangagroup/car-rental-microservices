@@ -342,6 +342,21 @@ const AdminBookingDetail: React.FC = () => {
         sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}>
         📄 Generate Invoice
       </Button>
+      {booking.depositAmount > 0 && !booking.depositCollected && (
+        <Button variant="outlined" size="small" color="warning"
+          onClick={async () => {
+            if (!window.confirm(`Send deposit request of $${booking.depositAmount?.toFixed(2)} to customer?`)) return;
+            try {
+              await api.post(`/api/payments/send-deposit-request/${booking.id}`);
+              setSuccess("Deposit request sent to customer!");
+            } catch (e: any) {
+              setError(e?.response?.data?.error || "Failed to send deposit request.");
+            }
+          }}
+          sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}>
+          💳 Send Deposit Request
+        </Button>
+      )}
 
       {/* Generate Invoice Dialog */}
       <Dialog open={invoiceOpen} onClose={() => setInvoiceOpen(false)} maxWidth="sm" fullWidth>
