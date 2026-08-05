@@ -174,14 +174,14 @@ public class AutoExtendScheduler {
 
                 // Send SMS to customer with payment link
                 try {
-                    String customerPhone = userClient.getUserPhone(b.getUserId());
-                    if (customerPhone != null && !customerPhone.isBlank()) {
+                    String smsPhone = userClient.getUserPhone(b.getUserId());
+                    if (smsPhone != null && !smsPhone.isBlank()) {
                         String smsBody = "Hi " + (customerName != null ? customerName.split(" ")[0] : "there") + ", your MCR daily rental invoice of $"
                             + String.format("%.2f", extensionTotal)
                             + " is ready. Tap to pay and keep your vehicle: " + invoiceUrl;
-                        boolean smsSent = smsService.send(customerPhone, smsBody);
+                        boolean smsSent = smsService.send(smsPhone, smsBody);
                         if (smsSent) {
-                            System.out.println("[AutoExtend] SMS sent to " + customerPhone);
+                            System.out.println("[AutoExtend] SMS sent to " + smsPhone);
                         }
                     }
                 } catch (Exception smsEx) {
