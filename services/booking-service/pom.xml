@@ -50,6 +50,11 @@
 </dependency>
     <!-- Add to booking-service/pom.xml inside <dependencies> -->
     <dependency>
+      <groupId>com.twilio.sdk</groupId>
+      <artifactId>twilio</artifactId>
+      <version>9.3.0</version>
+    </dependency>
+    <dependency>
       <groupId>com.stripe</groupId>
       <artifactId>stripe-java</artifactId>
       <version>24.3.0</version>

@@ -6,6 +6,7 @@ import com.mcr.rental.booking.service.BookingEmailService;
 import com.mcr.rental.booking.client.UserClient;
 import com.mcr.rental.booking.client.VehicleClient;
 import com.mcr.rental.booking.client.VehicleDto;
+import com.mcr.rental.booking.service.SmsService;
 import com.stripe.Stripe;
 import com.stripe.model.Invoice;
 import com.stripe.model.InvoiceItem;
@@ -34,6 +35,7 @@ public class AutoExtendScheduler {
     private final BookingEmailService emailService;
     private final UserClient          userClient;
     private final VehicleClient       vehicleClient;
+    private final SmsService          smsService;
 
     @Value("${stripe.secret-key}")
     private String stripeSecretKey;
@@ -48,11 +50,13 @@ public class AutoExtendScheduler {
     public AutoExtendScheduler(BookingRepository bookingRepo,
                                 BookingEmailService emailService,
                                 UserClient userClient,
-                                VehicleClient vehicleClient) {
+                                VehicleClient vehicleClient,
+                                SmsService smsService) {
         this.bookingRepo   = bookingRepo;
         this.emailService  = emailService;
         this.userClient    = userClient;
         this.vehicleClient = vehicleClient;
+        this.smsService    = smsService;
     }
 
     @Scheduled(cron = "0 0 20 * * *") // 2pm CST daily // run every 2 minutes for testing // 2:40pm CST = 20:40 UTC — test run
@@ -167,6 +171,22 @@ public class AutoExtendScheduler {
                     + "</div>"
                     + "<p style='color:#666;font-size:12px;'>Full invoice URL: <a href='" + invoiceUrl + "'>" + invoiceUrl + "</a></p>"
                     + "</div>");
+
+                // Send SMS to customer with payment link
+                try {
+                    String customerPhone = userClient.getUserPhone(b.getUserId());
+                    if (customerPhone != null && !customerPhone.isBlank()) {
+                        String smsBody = "Hi " + (customerName != null ? customerName.split(" ")[0] : "there") + ", your MCR daily rental invoice of $"
+                            + String.format("%.2f", extensionTotal)
+                            + " is ready. Tap to pay and keep your vehicle: " + invoiceUrl;
+                        boolean smsSent = smsService.send(customerPhone, smsBody);
+                        if (smsSent) {
+                            System.out.println("[AutoExtend] SMS sent to " + customerPhone);
+                        }
+                    }
+                } catch (Exception smsEx) {
+                    System.err.println("[AutoExtend] SMS failed: " + smsEx.getMessage());
+                }
 
                 System.out.println("[AutoExtend] Invoice generated for booking " + b.getId()
                     + " amount=$" + extensionTotal + " newEndDate=" + newEndDateStr);
