@@ -568,6 +568,68 @@ public class AdminBookingController {
      * POST /api/admin/bookings/{id}/approve-extension
      * Admin approves a pending extension — advances end date
      */
+    @PostMapping("/api/admin/bookings/{id}/trigger-auto-extend")
+    public ResponseEntity<?> triggerAutoExtend(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+        if (!isAdmin(role)) return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+        if (!b.isAutoExtend()) return ResponseEntity.badRequest().body(Map.of("error", "autoExtend not enabled"));
+        if ("PENDING_PAYMENT".equals(b.getExtensionPaymentStatus())) return ResponseEntity.badRequest().body(Map.of("error", "Extension invoice already pending"));
+        if (b.getStripeCustomerId() == null || b.getStripeCustomerId().isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "No Stripe customer on file"));
+        try {
+            com.stripe.Stripe.apiKey = stripeSecretKey;
+            double dailyRate = b.getDailyRate();
+            double taxAmount = Math.round(dailyRate * (b.getTaxRate() / 100.0) * 100.0) / 100.0;
+            double extensionTotal = Math.round((dailyRate + taxAmount) * 100.0) / 100.0;
+            java.time.Instant newEndDate = b.getEndDate().plus(1, java.time.temporal.ChronoUnit.DAYS);
+            String newEndDateStr = newEndDate.toString();
+            String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel() : "vehicle";
+            java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d 'at' h:mma z").withZone(java.time.ZoneId.of("America/Chicago"));
+            com.stripe.model.Invoice invoice = com.stripe.model.Invoice.create(
+                com.stripe.param.InvoiceCreateParams.builder()
+                    .setCustomer(b.getStripeCustomerId())
+                    .setCollectionMethod(com.stripe.param.InvoiceCreateParams.CollectionMethod.SEND_INVOICE)
+                    .setDaysUntilDue(0L)
+                    .putMetadata("bookingId", bookingId)
+                    .putMetadata("extensionDays", "1")
+                    .putMetadata("newEndDate", newEndDateStr)
+                    .build());
+            com.stripe.model.InvoiceItem.create(
+                com.stripe.param.InvoiceItemCreateParams.builder()
+                    .setCustomer(b.getStripeCustomerId())
+                    .setInvoice(invoice.getId())
+                    .setAmount((long)(extensionTotal * 100))
+                    .setCurrency("usd")
+                    .setDescription("MCR Car Rental Daily Extension #" + shortId + " (" + vehicleName + ") to " + fmt.format(newEndDate))
+                    .build());
+            invoice = invoice.finalizeInvoice();
+            String invoiceUrl = invoice.getHostedInvoiceUrl();
+            b.setPendingExtensionEndDate(newEndDateStr);
+            b.setPendingExtensionCost(dailyRate);
+            b.setPendingExtensionTax(taxAmount);
+            b.setPendingExtensionTotal(extensionTotal);
+            b.setExtensionPaymentStatus("PENDING_PAYMENT");
+            bookingRepo.save(b);
+            String customerPhone = userClient.getUserPhone(b.getUserId());
+            String customerName = userClient.getUserName(b.getUserId());
+            String firstName = customerName != null ? customerName.split(" ")[0] : "there";
+            if (customerPhone != null && !customerPhone.isBlank()) {
+                smsService.send(customerPhone, "Hi " + firstName + ", your MCR daily rental invoice of $" + String.format("%.2f", extensionTotal) + " is ready. Tap to pay: " + invoiceUrl);
+            }
+            emailService.sendRawEmail("support@drivemcr.com",
+                "Auto-Extend Triggered Booking #" + shortId + " ($" + String.format("%.2f", extensionTotal) + ")",
+                "<div style='font-family:Arial;padding:20px;'><h2>Auto-Extend Invoice Generated</h2><p>Booking #" + shortId + " Customer: " + (customerName != null ? customerName : "") + "</p><p>Amount: $" + String.format("%.2f", extensionTotal) + "</p><p>New end: " + fmt.format(newEndDate) + "</p><p><a href='" + invoiceUrl + "'>Invoice Link</a></p></div>");
+            return ResponseEntity.ok(Map.of("status", "triggered", "amount", extensionTotal, "invoiceUrl", invoiceUrl, "newEndDate", newEndDateStr));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/approve-extension")
     public ResponseEntity<?> approveExtension(
             @PathVariable("id") String bookingId,

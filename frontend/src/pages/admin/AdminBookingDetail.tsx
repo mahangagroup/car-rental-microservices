@@ -347,6 +347,22 @@ const AdminBookingDetail: React.FC = () => {
         sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}>
         📄 Generate Invoice
       </Button>
+      {booking.autoExtend && (
+        <Button variant="outlined" size="small" color="success"
+          sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}
+          onClick={async () => {
+            if (!window.confirm("Trigger auto-extend invoice for this booking now?")) return;
+            try {
+              const r = await api.post(`/api/admin/bookings/${booking.id}/trigger-auto-extend`);
+              setSuccess(`Auto-extend invoice generated! $${r.data.amount?.toFixed(2)} invoice sent to customer.`);
+              load();
+            } catch (e: any) {
+              setError(e?.response?.data?.error || "Failed to trigger auto-extend.");
+            }
+          }}>
+          🔄 Trigger Auto-Extend Now
+        </Button>
+      )}
       {booking.depositAmount > 0 && !booking.depositCollected && (
         <Button variant="outlined" size="small" color="warning"
           onClick={async () => {
