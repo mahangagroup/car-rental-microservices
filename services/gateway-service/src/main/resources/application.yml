@@ -125,6 +125,13 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: sms
+          uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
+          predicates:
+            - Path=/api/sms/**
+          filters:
+            - PreserveHostHeader
+
         - id: contractors
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
