@@ -1035,6 +1035,27 @@ const AdminBookingDetail: React.FC = () => {
             </Box>
           </Paper>
 
+          {booking?.extensionPaymentStatus === "PENDING_ADMIN_APPROVAL" && (
+            <Alert severity="success" sx={{ mb: 2 }}
+              action={
+                <Button color="success" variant="contained" size="small" sx={{ fontWeight: 700 }}
+                  onClick={async () => {
+                    if (!window.confirm("Approve extension and advance end date?")) return;
+                    try {
+                      await api.post(`/api/admin/bookings/${booking.id}/approve-extension`);
+                      setSuccess("Extension approved! End date has been advanced.");
+                      load();
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Failed to approve extension.");
+                    }
+                  }}>
+                  ✅ Approve Extension
+                </Button>
+              }>
+              Extension payment received — pending your approval to advance end date to <strong>{booking.pendingExtensionEndDate?.substring(0,10)}</strong>
+            </Alert>
+          )}
+
           {booking?.extensionPaymentStatus === "PENDING_PAYMENT" && (
             <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, border: "2px solid", borderColor: "info.main" }}>
               <Typography variant="subtitle1" fontWeight={700} color="info.dark" mb={1}>

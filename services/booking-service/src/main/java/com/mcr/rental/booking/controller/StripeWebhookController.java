@@ -243,27 +243,53 @@ public class StripeWebhookController {
                     b.setRentalCardPaid((b.getRentalCardPaid() != 0 ? b.getRentalCardPaid() : 0) + amount);
                     b.setExtensionPaymentStatus("PAID");
 
-                    // 2. Extend trip end date if pending extension exists
+                    // 2. Extend trip — auto if autoExtend=true, else hold for admin approval
                     String pendingDate = b.getPendingExtensionEndDate();
                     if (pendingDate != null && !pendingDate.isBlank()) {
-                        try {
-                            java.time.Instant newEnd = java.time.Instant.parse(pendingDate);
-                            b.setEndDate(newEnd);
-                            // Safe additionalDays calculation — avoid divide by zero
-                            if (b.getDailyRate() > 0) {
-                                int additionalDays = (int) Math.round(b.getPendingExtensionTotal() / b.getDailyRate());
-                                b.setRentalDays(b.getRentalDays() + additionalDays);
-                            } else {
-                                b.setRentalDays(b.getRentalDays() + 1);
+                        if (b.isAutoExtend()) {
+                            // Auto-extend — advance end date immediately
+                            try {
+                                java.time.Instant newEnd = java.time.Instant.parse(pendingDate);
+                                b.setEndDate(newEnd);
+                                if (b.getDailyRate() > 0) {
+                                    int additionalDays = (int) Math.round(b.getPendingExtensionTotal() / b.getDailyRate());
+                                    b.setRentalDays(b.getRentalDays() + additionalDays);
+                                } else {
+                                    b.setRentalDays(b.getRentalDays() + 1);
+                                }
+                                b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
+                                b.setOverdueNoticeSent(false);
+                                b.setTripEndingNotificationSent(false);
+                                b.setTripEnding4HrSent(false);
+                                b.setTripEnding1HrSent(false);
+                                System.out.println("[StripeWebhook] ✅ Auto-extended booking " + finalBookingId
+                                    + " → endDate=" + newEnd);
+                            } catch (Exception e) {
+                                System.err.println("[StripeWebhook] ❌ Failed to parse pendingExtensionEndDate: " + e.getMessage());
                             }
-                            b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
-                            System.out.println("[StripeWebhook] ✅ Booking " + finalBookingId
-                                + " extended → endDate=" + newEnd
-                                + " totalDays=" + b.getRentalDays()
-                                + " grandTotal=" + b.getGrandTotal());
-                        } catch (Exception e) {
-                            System.err.println("[StripeWebhook] ❌ Failed to parse pendingExtensionEndDate '"
-                                + pendingDate + "' for booking " + finalBookingId + ": " + e.getMessage());
+                        } else {
+                            // Manual approval required — notify admin
+                            b.setExtensionPaymentStatus("PENDING_ADMIN_APPROVAL");
+                            System.out.println("[StripeWebhook] ⏳ Booking " + finalBookingId
+                                + " extension paid — awaiting admin approval");
+                            try {
+                                String userEmail = userClient.getUserEmail(b.getUserId());
+                                String userName  = userClient.getUserName(b.getUserId());
+                                String shortId   = finalBookingId.substring(Math.max(0, finalBookingId.length()-8)).toUpperCase();
+                                emailService.sendRawEmail("support@drivemcr.com",
+                                    "✅ Extension Payment Received — Approve Booking #" + shortId,
+                                    "<div style='font-family:Arial;padding:20px;'>"
+                                    + "<h2 style='color:#1565C0;'>Extension Payment Received</h2>"
+                                    + "<p>Customer <strong>" + (userName != null ? userName : userEmail) + "</strong> has paid their extension invoice.</p>"
+                                    + "<p>Booking <strong>#" + shortId + "</strong> is awaiting your approval to extend.</p>"
+                                    + "<p>New end date would be: <strong>" + pendingDate + "</strong></p>"
+                                    + "<div style='margin:20px 0;'>"
+                                    + "<a href='https://drivemcr.com/admin/bookings/" + finalBookingId + "' "
+                                    + "style='background:#1565C0;color:white;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:bold;'>Review & Approve Extension →</a>"
+                                    + "</div></div>");
+                            } catch (Exception emailEx) {
+                                System.err.println("[StripeWebhook] Failed to send approval email: " + emailEx.getMessage());
+                            }
                         }
                     } else {
                         System.err.println("[StripeWebhook] ⚠️ Invoice paid for booking " + finalBookingId

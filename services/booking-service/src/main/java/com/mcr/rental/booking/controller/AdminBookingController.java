@@ -564,6 +564,79 @@ public class AdminBookingController {
         }
     }
 
+    /**
+     * POST /api/admin/bookings/{id}/approve-extension
+     * Admin approves a pending extension — advances end date
+     */
+    @PostMapping("/api/admin/bookings/{id}/approve-extension")
+    public ResponseEntity<?> approveExtension(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        String pendingDate = b.getPendingExtensionEndDate();
+        if (pendingDate == null || pendingDate.isBlank())
+            return ResponseEntity.badRequest().body(Map.of("error", "No pending extension to approve"));
+
+        try {
+            java.time.Instant newEnd = java.time.Instant.parse(pendingDate);
+            b.setEndDate(newEnd);
+            if (b.getDailyRate() > 0) {
+                int additionalDays = (int) Math.round(b.getPendingExtensionTotal() / b.getDailyRate());
+                b.setRentalDays(b.getRentalDays() + additionalDays);
+            } else {
+                b.setRentalDays(b.getRentalDays() + 1);
+            }
+            b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
+            b.setExtensionPaymentStatus("PAID");
+            b.setPendingExtensionEndDate(null);
+            b.setPendingExtensionTotal(0);
+            b.setPendingExtensionCost(0);
+            b.setPendingExtensionTax(0);
+            b.setOverdueNoticeSent(false);
+            b.setTripEndingNotificationSent(false);
+            b.setTripEnding4HrSent(false);
+            b.setTripEnding1HrSent(false);
+            bookingRepo.save(b);
+
+            // Notify customer
+            try {
+                String userEmail = userClient.getUserEmail(b.getUserId());
+                String userName  = userClient.getUserName(b.getUserId());
+                String userPhone = userClient.getUserPhone(b.getUserId());
+                String shortId   = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                String displayName = userName != null ? userName.split(" ")[0] : "there";
+                if (userEmail != null && !userEmail.isBlank()) {
+                    emailService.sendRawEmail(userEmail,
+                        "Your extension has been approved — Booking #" + shortId,
+                        "<div style='font-family:Arial;padding:20px;max-width:600px;'>"
+                        + "<div style='background:#1565C0;padding:20px;text-align:center;'><h1 style='color:white;margin:0;'>MCR Car Rental</h1></div>"
+                        + "<div style='padding:24px;'>"
+                        + "<h2 style='color:#2e7d32;'>✅ Extension Approved!</h2>"
+                        + "<p>Hi " + displayName + ", your trip extension has been approved.</p>"
+                        + "<p>Your new return date is: <strong>" + newEnd.toString().substring(0,10) + "</strong></p>"
+                        + "</div></div>");
+                }
+                if (userPhone != null && !userPhone.isBlank()) {
+                    smsService.send(userPhone, "MCR Car Rental: Your extension has been approved! New return date: "
+                        + newEnd.toString().substring(0,10) + ". Questions? (469) 215-5413");
+                }
+            } catch (Exception notifyEx) {
+                System.err.println("[AdminBooking] Failed to notify customer of approval: " + notifyEx.getMessage());
+            }
+
+            return ResponseEntity.ok(Map.of("status", "approved", "newEndDate", newEnd.toString()));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/send-review-request")
     public ResponseEntity<?> sendReviewRequest(@PathVariable("id") String id,
                                                  @RequestHeader(value = "X-User-Role", required = false) String role) {
