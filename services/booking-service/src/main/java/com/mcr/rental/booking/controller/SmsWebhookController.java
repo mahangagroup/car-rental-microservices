@@ -43,6 +43,41 @@ public class SmsWebhookController {
         if (fromNumber == null || body == null) return ResponseEntity.ok("<Response/>");
         String phoneDigits = fromNumber.replaceAll("[^0-9]","");
         if (phoneDigits.length()==11 && phoneDigits.startsWith("1")) phoneDigits = phoneDigits.substring(1);
+
+        // If message is FROM admin — forward to last active customer
+        String adminDigits = adminNumber != null ? adminNumber.replaceAll("[^0-9]","") : "";
+        if (adminDigits.length()==11 && adminDigits.startsWith("1")) adminDigits = adminDigits.substring(1);
+        if (phoneDigits.equals(adminDigits)) {
+            // Find the most recent active booking and forward to that customer
+            java.util.List<Booking> active = bookingRepo.findByStatus("CONFIRMED");
+            // Check if body starts with a phone number to target specific customer e.g. "14053169902: your message"
+            String targetPhone = null;
+            String replyBody = body.trim();
+            if (replyBody.contains(":")) {
+                String[] parts = replyBody.split(":", 2);
+                String possiblePhone = parts[0].trim().replaceAll("[^0-9]","");
+                if (possiblePhone.length() >= 10) {
+                    targetPhone = parts[0].trim();
+                    replyBody = parts[1].trim();
+                }
+            }
+            if (targetPhone != null) {
+                smsService.send(targetPhone, replyBody);
+                System.out.println("[SmsWebhook] Admin reply forwarded to " + targetPhone);
+            } else {
+                // Forward to most recently updated active booking customer
+                active.stream().findFirst().ifPresent(b -> {
+                    try {
+                        String cp = userClient.getUserPhone(b.getUserId());
+                        if (cp != null) {
+                            smsService.send(cp, replyBody);
+                            System.out.println("[SmsWebhook] Admin reply forwarded to " + cp);
+                        }
+                    } catch (Exception ex) { System.err.println("[SmsWebhook] Forward failed: " + ex.getMessage()); }
+                });
+            }
+            return ResponseEntity.ok("<Response/>");
+        }
         String reply = body.trim().toUpperCase();
         int days = 0;
         if (reply.equals("YES")||reply.equals("Y")||reply.equals("1")) { days=1; }
