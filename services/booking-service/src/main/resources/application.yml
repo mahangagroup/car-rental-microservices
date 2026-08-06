@@ -35,6 +35,8 @@ twilio:
   account-sid: ${TWILIO_ACCOUNT_SID:}
   auth-token: ${TWILIO_AUTH_TOKEN:}
   from-number: ${TWILIO_FROM_NUMBER:}
+  admin-number: ${TWILIO_ADMIN_NUMBER:+14692155413}
+  admin-notify-mode: ${TWILIO_ADMIN_NOTIFY_MODE:ALL}
 
 stripe:
   secret-key: ${STRIPE_SECRET_KEY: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}

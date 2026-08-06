@@ -20,6 +20,15 @@ public class SmsService {
     @Value("${twilio.from-number:}")
     private String fromNumber;
 
+    @Value("${twilio.admin-number:+14692155413}")
+    private String adminNumber;
+
+    @Value("${twilio.admin-notify-mode:ALL}")
+    // ALL = notify on every SMS
+    // LIMITED = notify only on refunds/deposits
+    // NONE = no admin notifications
+    private String adminNotifyMode;
+
     private boolean enabled = false;
 
     @PostConstruct
@@ -60,6 +69,24 @@ public class SmsService {
             System.err.println("[SmsService] Failed to send SMS to " + normalized + ": " + e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * Send SMS with admin notification control.
+     * @param toNumber recipient
+     * @param body message
+     * @param important if true, notifies admin even in LIMITED mode
+     */
+    public boolean send(String toNumber, String body, boolean important) {
+        // Temporarily override mode for important messages in LIMITED mode
+        if (important && "LIMITED".equalsIgnoreCase(adminNotifyMode)) {
+            String savedMode = adminNotifyMode;
+            adminNotifyMode = "ALL";
+            boolean result = send(toNumber, body);
+            adminNotifyMode = savedMode;
+            return result;
+        }
+        return send(toNumber, body);
     }
 
     private String normalizePhone(String phone) {
