@@ -554,9 +554,9 @@ const AdminBookingDetail: React.FC = () => {
                   <Typography variant="body2" color="text.secondary">
                     Total rental paid: <strong>${booking.rentalCardPaid?.toFixed(2)}</strong>
                   </Typography>
-                  <TextField label="Stripe Invoice ID (optional)" fullWidth size="small"
+                  <TextField label="Stripe Payment ID (optional)" fullWidth size="small"
                     value={refundInvoiceId || ""} onChange={e => setRefundInvoiceId(e.target.value)}
-                    placeholder="e.g. in_1XxxxxxxxxxxxxxY (leave blank to refund latest payment)"/>
+                    placeholder="e.g. pi_3U1... or in_1X... (leave blank to refund latest payment)"/>
                   <TextField label="Refund Amount ($)" type="number" fullWidth size="small"
                     value={refundRentalAmt} onChange={e => setRefundRentalAmt(e.target.value)}
                     placeholder="e.g. 56.29"/>

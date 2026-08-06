@@ -97,11 +97,17 @@ public class PaymentController {
             com.stripe.model.Refund refund;
 
             if (invoiceId != null && !invoiceId.isBlank()) {
-                // Retrieve invoice and refund its payment
-                com.stripe.model.Invoice invoice = com.stripe.model.Invoice.retrieve(invoiceId);
-                String paymentIntentId = invoice.getPaymentIntent();
-                if (paymentIntentId == null || paymentIntentId.isBlank())
-                    return ResponseEntity.badRequest().body(Map.of("error", "Invoice has no payment attached"));
+                String paymentIntentId;
+                if (invoiceId.startsWith("pi_")) {
+                    // Direct PaymentIntent ID
+                    paymentIntentId = invoiceId;
+                } else {
+                    // Invoice ID — retrieve and get PaymentIntent
+                    com.stripe.model.Invoice invoice = com.stripe.model.Invoice.retrieve(invoiceId);
+                    paymentIntentId = invoice.getPaymentIntent();
+                    if (paymentIntentId == null || paymentIntentId.isBlank())
+                        return ResponseEntity.badRequest().body(Map.of("error", "Invoice has no payment attached"));
+                }
                 refund = com.stripe.model.Refund.create(
                     com.stripe.param.RefundCreateParams.builder()
                         .setPaymentIntent(paymentIntentId)
