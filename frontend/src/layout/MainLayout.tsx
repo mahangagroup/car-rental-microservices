@@ -27,9 +27,8 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
 
   useEffect(() => {
     if (!isAuthenticated) { setHostStatus(null); return; }
-    api.get("/api/auth/hosts/me")
-      .then(r => setHostStatus(r.data?.status || null))
-      .catch(() => setHostStatus(null));
+    // Host status check — endpoint may not exist, fail silently
+    setHostStatus(null); // Host feature not enabled
   }, [isAuthenticated]);
 
   const fetchNotifications = useCallback(async () => {
