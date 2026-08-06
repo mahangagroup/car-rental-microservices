@@ -20,7 +20,7 @@ public class SmsService {
     @Value("${twilio.from-number:}")
     private String fromNumber;
 
-    @Value("${twilio.admin-number:+14692155413}")
+    @Value("${twilio.admin-number:+19047186455}")
     private String adminNumber;
 
     @Value("${twilio.admin-notify-mode:ALL}")
