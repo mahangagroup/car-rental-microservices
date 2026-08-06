@@ -52,25 +52,27 @@ public class SmsWebhookController {
             java.util.List<Booking> active = bookingRepo.findByStatus("CONFIRMED");
             // Check if body starts with a phone number to target specific customer e.g. "14053169902: your message"
             String targetPhone = null;
-            String replyBody = body.trim();
-            if (replyBody.contains(":")) {
-                String[] parts = replyBody.split(":", 2);
+            String parsedBody = body.trim();
+            String parsedTarget = null;
+            if (parsedBody.contains(":")) {
+                String[] parts = parsedBody.split(":", 2);
                 String possiblePhone = parts[0].trim().replaceAll("[^0-9]","");
                 if (possiblePhone.length() >= 10) {
-                    targetPhone = parts[0].trim();
-                    replyBody = parts[1].trim();
+                    parsedTarget = parts[0].trim();
+                    parsedBody = parts[1].trim();
                 }
             }
-            if (targetPhone != null) {
-                smsService.send(targetPhone, replyBody);
-                System.out.println("[SmsWebhook] Admin reply forwarded to " + targetPhone);
+            final String finalReplyBody = parsedBody;
+            final String finalTarget = parsedTarget;
+            if (finalTarget != null) {
+                smsService.send(finalTarget, finalReplyBody);
+                System.out.println("[SmsWebhook] Admin reply forwarded to " + finalTarget);
             } else {
-                // Forward to most recently updated active booking customer
                 active.stream().findFirst().ifPresent(b -> {
                     try {
                         String cp = userClient.getUserPhone(b.getUserId());
                         if (cp != null) {
-                            smsService.send(cp, replyBody);
+                            smsService.send(cp, finalReplyBody);
                             System.out.println("[SmsWebhook] Admin reply forwarded to " + cp);
                         }
                     } catch (Exception ex) { System.err.println("[SmsWebhook] Forward failed: " + ex.getMessage()); }
