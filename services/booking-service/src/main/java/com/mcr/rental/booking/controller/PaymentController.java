@@ -20,6 +20,7 @@ import com.stripe.param.PaymentIntentCreateParams;
 import com.stripe.param.TransferCreateParams;
 import com.stripe.param.BalanceTransactionListParams;
 import org.springframework.beans.factory.annotation.Value;
+import com.mcr.rental.booking.service.SmsService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -41,6 +42,8 @@ public class PaymentController {
 
     @org.springframework.beans.factory.annotation.Autowired
     private BookingRepository bookingRepo;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SmsService smsService;
 
     @org.springframework.beans.factory.annotation.Autowired
     private UserClient userClient;
@@ -142,6 +145,21 @@ public class PaymentController {
                 "</div>" +
                 "<p style='color:#666;font-size:13px;'>The deposit is fully refundable after vehicle return in good condition.</p>" +
                 "</div></div>");
+
+            // Send SMS to customer with deposit payment link
+            try {
+                String customerPhone = userClient.getUserPhone(b.getUserId());
+                if (customerPhone != null && !customerPhone.isBlank()) {
+                    String firstName = userName != null ? userName.split(" ")[0] : "there";
+                    smsService.send(customerPhone,
+                        "Hi " + firstName + ", MCR Car Rental here. Your refundable security deposit of $"
+                        + String.format("%.2f", depositAmount)
+                        + " is required to confirm your booking. Pay here: " + invoiceUrl);
+                    System.out.println("[PaymentController] Deposit SMS sent to " + customerPhone);
+                }
+            } catch (Exception smsEx) {
+                System.err.println("[PaymentController] Deposit SMS failed: " + smsEx.getMessage());
+            }
 
             System.out.println("[PaymentController] Deposit request sent for booking " + bookingId);
             return ResponseEntity.ok(Map.of("status", "sent", "invoiceUrl", invoiceUrl, "amount", depositAmount));

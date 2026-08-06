@@ -13,6 +13,7 @@ import com.mcr.rental.booking.model.Booking;
 import com.mcr.rental.booking.model.TripAudit;
 import com.mcr.rental.booking.repo.TripAuditRepository;
 import com.mcr.rental.booking.service.BookingEmailService;
+import com.mcr.rental.booking.service.SmsService;
 import com.mcr.rental.booking.client.UserClient;
 import com.mcr.rental.booking.client.VehicleClient;
 import com.mcr.rental.booking.client.VehicleDto;
@@ -65,6 +66,7 @@ public class AdminBookingController {
     private final RentalContractService     contractService;
     private final S3UploadService           s3;
     private final BookingEmailService       emailService;
+    private final SmsService               smsService;
     private final TripAuditRepository       tripAuditRepo;
     private final UserClient                userClient;
     private final VehicleClient             vehicleClient;
@@ -84,6 +86,7 @@ public class AdminBookingController {
             RentalContractService contractService,
             S3UploadService s3,
             BookingEmailService emailService,
+            SmsService smsService,
             TripAuditRepository tripAuditRepo,
             UserClient userClient,
             VehicleClient vehicleClient) {
@@ -92,6 +95,7 @@ public class AdminBookingController {
         this.contractService = contractService;
         this.s3              = s3;
         this.emailService    = emailService;
+        this.smsService      = smsService;
         this.tripAuditRepo   = tripAuditRepo;
         this.userClient      = userClient;
         this.vehicleClient   = vehicleClient;
@@ -697,6 +701,11 @@ public class AdminBookingController {
                         "<p style='color:#666;font-size:13px;'>Questions? Call <a href='tel:+14692155413'>(469) 215-5413</a> or email <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a></p>" +
                         "</div></div>");
                     System.out.println("[AdminBooking] Confirmation email sent to " + userEmail);
+                    try {
+                        String cp = userClient.getUserPhone(b.getUserId());
+                        if (cp != null && !cp.isBlank())
+                            smsService.send(cp, "Hi " + displayName + ", your MCR booking #" + shortId + " is confirmed! " + vehicleName + " pickup " + (b.getStartDate() != null ? b.getStartDate().toString().substring(0,10) : "") + " at " + (b.getPickupTime() != null ? b.getPickupTime() : "") + ". Pay deposit: drivemcr.com/dashboard. Questions? (469) 215-5413");
+                    } catch (Exception sx) { System.err.println("[AdminBooking] SMS failed: " + sx.getMessage()); }
                 }
             } catch (Exception emailEx) {
                 System.err.println("[AdminBooking] Failed to send confirmation email: " + emailEx.getMessage());

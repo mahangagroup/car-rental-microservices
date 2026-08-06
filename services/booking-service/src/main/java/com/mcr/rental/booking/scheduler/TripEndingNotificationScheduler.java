@@ -6,6 +6,7 @@ import com.mcr.rental.booking.client.VehicleDto;
 import com.mcr.rental.booking.model.Booking;
 import com.mcr.rental.booking.repo.BookingRepository;
 import com.mcr.rental.booking.service.BookingEmailService;
+import com.mcr.rental.booking.service.SmsService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -24,17 +25,20 @@ public class TripEndingNotificationScheduler {
 
     private final BookingRepository   repo;
     private final BookingEmailService emailService;
+    private final SmsService          smsService;
     private final UserClient          userClient;
     private final VehicleClient       vehicleClient;
     private final com.mcr.rental.booking.service.NotificationService notificationService;
 
     public TripEndingNotificationScheduler(BookingRepository repo,
                                             BookingEmailService emailService,
+                                            SmsService smsService,
                                             UserClient userClient,
                                             VehicleClient vehicleClient,
                                             com.mcr.rental.booking.service.NotificationService notificationService) {
         this.repo                = repo;
         this.emailService        = emailService;
+        this.smsService          = smsService;
         this.userClient          = userClient;
         this.vehicleClient       = vehicleClient;
         this.notificationService = notificationService;
@@ -101,6 +105,16 @@ public class TripEndingNotificationScheduler {
 
                 b.setOverdueNoticeSent(true);
                 repo.save(b);
+                try {
+                    String op = userClient.getUserPhone(b.getUserId());
+                    if (op != null && !op.isBlank()) {
+                        String fn = userName != null ? userName.split(" ")[0] : "there";
+                        boolean ip = "PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()) || "BALANCE_DUE".equals(b.getExtensionPaymentStatus());
+                        smsService.send(op, ip
+                            ? "Hi " + fn + ", MCR: Your extension payment is overdue. Pay now: drivemcr.com/dashboard. Call (469) 215-5413"
+                            : "Hi " + fn + ", MCR: Your rental has ended. Return vehicle to 900 S Preston Rd, Prosper TX. Call (469) 215-5413");
+                    }
+                } catch (Exception sx) { System.err.println("[TripEndingScheduler] Overdue SMS failed: " + sx.getMessage()); }
                 System.out.println("[TripEndingScheduler] Sent overdue notice for " + b.getId());
             } catch (Exception e) {
                 System.err.println("[TripEndingScheduler] Overdue check failed for " + b.getId() + ": " + e.getMessage());
@@ -138,6 +152,14 @@ public class TripEndingNotificationScheduler {
 
         String userEmail   = userClient.getUserEmail(b.getUserId());
         if (userEmail == null || userEmail.isBlank()) return;
+        String userPhone = null;
+        try { userPhone = userClient.getUserPhone(b.getUserId()); } catch (Exception ignored) {}
+        String firstName = userClient.getUserName(b.getUserId());
+        firstName = firstName != null ? firstName.split(" ")[0] : "there";
+        String userPhone = null;
+        try { userPhone = userClient.getUserPhone(b.getUserId()); } catch (Exception ignored) {}
+        String firstName = userClient.getUserName(b.getUserId());
+        firstName = firstName != null ? firstName.split(" ")[0] : "there";
 
         VehicleDto vehicle  = vehicleClient.getVehicleById(b.getVehicleId());
         String vehicleName  = vehicle != null
@@ -160,6 +182,8 @@ public class TripEndingNotificationScheduler {
             b.setTripEnding1HrSent(true);
             b.setTripEndingNotificationSent(true);
             repo.save(b);
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back in 30 minutes. Return to 900 S Preston Rd, Prosper TX. Questions? (469) 215-5413");
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back in 30 minutes. Return to 900 S Preston Rd, Prosper TX. Questions? (469) 215-5413");
             System.out.println("[TripEndingScheduler] Sent 30min reminder for " + b.getId());
 
         // 1-hour reminder (between 55-75 mins before)
@@ -176,6 +200,8 @@ public class TripEndingNotificationScheduler {
             b.setTripEnding1HrSent(true);
             b.setTripEndingNotificationSent(true);
             repo.save(b);
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back in 1 hour at " + dropoffTime + ". Return to 900 S Preston Rd, Prosper TX. Questions? (469) 215-5413");
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back in 1 hour at " + dropoffTime + ". Return to 900 S Preston Rd, Prosper TX. Questions? (469) 215-5413");
             System.out.println("[TripEndingScheduler] Sent 1hr reminder for " + b.getId());
 
         // 4-hour reminder (between 3.5-4.5 hrs before)
@@ -187,6 +213,8 @@ public class TripEndingNotificationScheduler {
                 buildUrgentHtml(b, vehicleName, dropoffTime, "4 hours", "#ed6c02"));
             b.setTripEnding4HrSent(true);
             repo.save(b);
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back today at " + dropoffTime + ". To extend your trip: drivemcr.com/dashboard");
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back today at " + dropoffTime + ". To extend your trip: drivemcr.com/dashboard");
             System.out.println("[TripEndingScheduler] Sent 4hr reminder for " + b.getId());
 
         // 24-hour reminder (between 23-25 hrs before) — only if 4hr/1hr not already sent
@@ -202,6 +230,8 @@ public class TripEndingNotificationScheduler {
                 "TRIP", b.getId());
             b.setTripEndingNotificationSent(true);
             repo.save(b);
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back tomorrow at " + dropoffTime + ". To extend: drivemcr.com/dashboard");
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back tomorrow at " + dropoffTime + ". To extend: drivemcr.com/dashboard");
             System.out.println("[TripEndingScheduler] Sent 24hr reminder for " + b.getId());
         }
     }
