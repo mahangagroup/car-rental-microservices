@@ -273,15 +273,11 @@ public class StripeWebhookController {
                             System.out.println("[StripeWebhook] ⏳ Booking " + finalBookingId
                                 + " extension paid — awaiting admin approval");
                             try {
-                                String userEmail = userClient.getUserEmail(b.getUserId());
-                                String userName  = userClient.getUserName(b.getUserId());
-                                String shortId   = finalBookingId.substring(Math.max(0, finalBookingId.length()-8)).toUpperCase();
                                 emailService.sendRawEmail("support@drivemcr.com",
                                     "✅ Extension Payment Received — Approve Booking #" + shortId,
                                     "<div style='font-family:Arial;padding:20px;'>"
                                     + "<h2 style='color:#1565C0;'>Extension Payment Received</h2>"
-                                    + "<p>Customer <strong>" + (userName != null ? userName : userEmail) + "</strong> has paid their extension invoice.</p>"
-                                    + "<p>Booking <strong>#" + shortId + "</strong> is awaiting your approval to extend.</p>"
+                                    + "<p>Booking <strong>#" + shortId + "</strong> extension payment received — awaiting your approval.</p>"
                                     + "<p>New end date would be: <strong>" + pendingDate + "</strong></p>"
                                     + "<div style='margin:20px 0;'>"
                                     + "<a href='https://drivemcr.com/admin/bookings/" + finalBookingId + "' "
