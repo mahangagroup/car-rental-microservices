@@ -64,6 +64,26 @@ public class SmsService {
                 body
             ).create();
             System.out.println("[SmsService] SMS sent to " + normalized + " SID=" + message.getSid());
+
+            // Notify admin if configured and not sending TO admin
+            String adminDigits = adminNumber != null ? adminNumber.replaceAll("[^0-9]", "") : "";
+            boolean sendingToAdmin = normalized.equals(adminDigits);
+            boolean shouldNotify = !sendingToAdmin
+                && adminNumber != null && !adminNumber.isBlank()
+                && !"NONE".equalsIgnoreCase(adminNotifyMode);
+
+            if (shouldNotify) {
+                try {
+                    Message.creator(
+                        new PhoneNumber(adminNumber),
+                        new PhoneNumber(fromNumber),
+                        "[MCR] SMS to " + normalized + ": " + body
+                    ).create();
+                    System.out.println("[SmsService] Admin notified at " + adminNumber);
+                } catch (Exception adminEx) {
+                    System.err.println("[SmsService] Admin notification failed: " + adminEx.getMessage());
+                }
+            }
             return true;
         } catch (Exception e) {
             System.err.println("[SmsService] Failed to send SMS to " + normalized + ": " + e.getMessage());
