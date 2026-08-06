@@ -30,6 +30,7 @@ public class SmsWebhookController {
     private final UserClient userClient;
     private final VehicleClient vehicleClient;
     @Value("${stripe.secret-key}") private String stripeSecretKey;
+    @Value("${twilio.admin-number:+19047186455}") private String adminNumber;
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM d 'at' h:mma z").withZone(ZoneId.of("America/Chicago"));
 
     public SmsWebhookController(BookingRepository bookingRepo, SmsService smsService, UserClient userClient, VehicleClient vehicleClient) {
@@ -46,7 +47,7 @@ public class SmsWebhookController {
         int days = 0;
         if (reply.equals("YES")||reply.equals("Y")||reply.equals("1")) { days=1; }
         else { try { int p=Integer.parseInt(reply.replaceAll("[^0-9]","")); if(p>=1&&p<=14) days=p; } catch(Exception ignored){} }
-        if (days==0) { smsService.send(fromNumber,"MCR Car Rental: Reply YES to extend 1 day, or reply with number of days (e.g. 2). Pay at drivemcr.com/dashboard"); return ResponseEntity.ok("<Response/>"); }
+        if (days==0) { smsService.send(adminNumber, "[MCR] Reply from " + fromNumber + ": " + body); smsService.send(fromNumber,"MCR Car Rental: Reply YES to extend 1 day, or reply with number of days (e.g. 2). To speak with us call (469) 215-5413"); return ResponseEntity.ok("<Response/>"); }
         final String pd = phoneDigits; final int extensionDays = days;
         List<Booking> confirmed = bookingRepo.findByStatus("CONFIRMED");
         Optional<Booking> bookingOpt = confirmed.stream().filter(b->phoneMatches(b.getUserId(),pd)).filter(b->"DAILY".equals(b.getRentalType())&&b.isAutoExtend()).findFirst();
