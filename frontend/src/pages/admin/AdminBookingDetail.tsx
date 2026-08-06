@@ -72,6 +72,7 @@ const AdminBookingDetail: React.FC = () => {
   const [refundRentalAmt,  setRefundRentalAmt]  = useState("");
   const [refundRentalNote, setRefundRentalNote] = useState("");
   const [refundRentalLoading, setRefundRentalLoading] = useState(false);
+  const [refundInvoiceId,  setRefundInvoiceId]  = useState("");
   const [checkoutCharge,   setCheckoutCharge]   = useState("");
   const [checkoutChargeDesc, setCheckoutChargeDesc] = useState("");
   const [checkoutNotes,    setCheckoutNotes]    = useState("");
@@ -553,6 +554,9 @@ const AdminBookingDetail: React.FC = () => {
                   <Typography variant="body2" color="text.secondary">
                     Total rental paid: <strong>${booking.rentalCardPaid?.toFixed(2)}</strong>
                   </Typography>
+                  <TextField label="Stripe Invoice ID (optional)" fullWidth size="small"
+                    value={refundInvoiceId || ""} onChange={e => setRefundInvoiceId(e.target.value)}
+                    placeholder="e.g. in_1XxxxxxxxxxxxxxY (leave blank to refund latest payment)"/>
                   <TextField label="Refund Amount ($)" type="number" fullWidth size="small"
                     value={refundRentalAmt} onChange={e => setRefundRentalAmt(e.target.value)}
                     placeholder="e.g. 56.29"/>
@@ -571,11 +575,12 @@ const AdminBookingDetail: React.FC = () => {
                     try {
                       await api.post(`/api/payments/refund-rental/${booking.id}`, {
                         amount: parseFloat(refundRentalAmt),
-                        note: refundRentalNote
+                        note: refundRentalNote,
+                        ...(refundInvoiceId ? { invoiceId: refundInvoiceId } : {})
                       });
                       setSuccess(`Refund of $${refundRentalAmt} processed successfully.`);
                       setRefundRentalOpen(false);
-                      setRefundRentalAmt(""); setRefundRentalNote("");
+                      setRefundRentalAmt(""); setRefundRentalNote(""); setRefundInvoiceId("");
                       load();
                     } catch (e: any) {
                       setError(e?.response?.data?.error || "Refund failed.");

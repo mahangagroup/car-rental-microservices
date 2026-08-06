@@ -92,37 +92,52 @@ public class PaymentController {
             if (stripeCustomerId == null || stripeCustomerId.isBlank())
                 return ResponseEntity.badRequest().body(Map.of("error", "No Stripe customer on file for this booking"));
 
-            // Find most recent charge for this customer
-            com.stripe.model.PaymentIntentCollection intents = com.stripe.model.PaymentIntent.list(
-                com.stripe.param.PaymentIntentListParams.builder()
-                    .setCustomer(stripeCustomerId)
-                    .setLimit(10L)
-                    .build());
+            // If invoice ID provided, refund via invoice charge
+            String invoiceId = body.containsKey("invoiceId") ? body.get("invoiceId").toString().trim() : null;
+            com.stripe.model.Refund refund;
 
-            com.stripe.model.PaymentIntent refundIntent = intents.getData().stream()
-                .filter(pi -> "succeeded".equals(pi.getStatus()))
-                .findFirst().orElse(null);
-
-            if (refundIntent == null)
-                return ResponseEntity.badRequest().body(Map.of("error", "No successful payment found to refund"));
-
-            // Create refund
-            com.stripe.model.Refund refund = com.stripe.model.Refund.create(
-                com.stripe.param.RefundCreateParams.builder()
-                    .setPaymentIntent(refundIntent.getId())
-                    .setAmount((long)(refundAmount * 100))
-                    .setReason(com.stripe.param.RefundCreateParams.Reason.REQUESTED_BY_CUSTOMER)
-                    .build());
+            if (invoiceId != null && !invoiceId.isBlank()) {
+                // Retrieve invoice and refund its payment
+                com.stripe.model.Invoice invoice = com.stripe.model.Invoice.retrieve(invoiceId);
+                String paymentIntentId = invoice.getPaymentIntent();
+                if (paymentIntentId == null || paymentIntentId.isBlank())
+                    return ResponseEntity.badRequest().body(Map.of("error", "Invoice has no payment attached"));
+                refund = com.stripe.model.Refund.create(
+                    com.stripe.param.RefundCreateParams.builder()
+                        .setPaymentIntent(paymentIntentId)
+                        .setAmount((long)(refundAmount * 100))
+                        .setReason(com.stripe.param.RefundCreateParams.Reason.REQUESTED_BY_CUSTOMER)
+                        .build());
+            } else {
+                // Find most recent successful PaymentIntent for this customer
+                com.stripe.model.PaymentIntentCollection intents = com.stripe.model.PaymentIntent.list(
+                    com.stripe.param.PaymentIntentListParams.builder()
+                        .setCustomer(stripeCustomerId)
+                        .setLimit(10L)
+                        .build());
+                com.stripe.model.PaymentIntent refundIntent = intents.getData().stream()
+                    .filter(pi -> "succeeded".equals(pi.getStatus()))
+                    .findFirst().orElse(null);
+                if (refundIntent == null)
+                    return ResponseEntity.badRequest().body(Map.of("error", "No successful payment found to refund"));
+                refund = com.stripe.model.Refund.create(
+                    com.stripe.param.RefundCreateParams.builder()
+                        .setPaymentIntent(refundIntent.getId())
+                        .setAmount((long)(refundAmount * 100))
+                        .setReason(com.stripe.param.RefundCreateParams.Reason.REQUESTED_BY_CUSTOMER)
+                        .build());
+            }
 
             // Update booking
             double newPaid = Math.max(0, b.getRentalCardPaid() - refundAmount);
             b.setRentalCardPaid(newPaid);
             bookingRepo.save(b);
 
-            // Email customer
+            // Email + SMS customer
             try {
                 String userEmail = userClient.getUserEmail(b.getUserId());
                 String userName  = userClient.getUserName(b.getUserId());
+                String userPhone = userClient.getUserPhone(b.getUserId());
                 String shortId   = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
                 String displayName = userName != null ? userName.split(" ")[0] : "there";
                 if (userEmail != null) {
@@ -137,8 +152,13 @@ public class PaymentController {
                         + "<p>Please allow 5-10 business days for the refund to appear.</p>"
                         + "</div></div>");
                 }
+                if (userPhone != null && !userPhone.isBlank()) {
+                    smsService.send(userPhone, "MCR Car Rental: A refund of $"
+                        + String.format("%.2f", refundAmount)
+                        + " has been processed to your original payment method. Please allow 5-10 business days. Questions? (469) 215-5413");
+                }
             } catch (Exception emailEx) {
-                System.err.println("[PaymentController] Refund email failed: " + emailEx.getMessage());
+                System.err.println("[PaymentController] Refund notification failed: " + emailEx.getMessage());
             }
 
             return ResponseEntity.ok(Map.of(
