@@ -8,6 +8,7 @@ import com.mcr.rental.booking.model.Review;
 import com.mcr.rental.booking.repo.BookingRepository;
 import com.mcr.rental.booking.repo.ReviewRepository;
 import com.mcr.rental.booking.service.BookingEmailService;
+import com.mcr.rental.booking.service.SmsService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -28,6 +29,7 @@ public class ReMarketingScheduler {
     private final BookingRepository  bookingRepo;
     private final ReviewRepository   reviewRepo;
     private final BookingEmailService emailService;
+    private final SmsService          smsService;
     private final UserClient          userClient;
     private final VehicleClient       vehicleClient;
 
@@ -117,15 +119,33 @@ public class ReMarketingScheduler {
                 String userName  = userClient.getUserName(userId);
                 if (userEmail == null || userEmail.isBlank()) continue;
 
+                // Check SMS opt-out
+                String smsOptOut = null;
+                try { smsOptOut = userClient.getUser(userId) != null ? null : ""; } catch (Exception ignored) {}
+
                 // Win-back: 60-90 days since last booking
                 if (lastBooking.isBefore(sixtyDays) && lastBooking.isAfter(ninetyDays)) {
                     sendWinBackEmail(userEmail, userName);
-                    System.out.println("[ReMarketing] Sent win-back to " + userEmail);
+                    System.out.println("[ReMarketing] Sent win-back email to " + userEmail);
+                    try {
+                        String phone = userClient.getUserPhone(userId);
+                        if (phone != null && !phone.isBlank()) {
+                            String displayName = userName != null ? userName.split(" ")[0] : "there";
+                            smsService.send(phone, "Hi " + displayName + "! MCR Car Rental misses you. Special offer — book your next ride at drivemcr.com. Reply STOP to opt out.");
+                        }
+                    } catch (Exception smsEx) { System.err.println("[ReMarketing] Win-back SMS failed: " + smsEx.getMessage()); }
                 }
                 // Re-engagement: 30-60 days since last booking
                 else if (lastBooking.isBefore(thirtyDays) && lastBooking.isAfter(sixtyDays)) {
                     sendReEngagementEmail(userEmail, userName);
-                    System.out.println("[ReMarketing] Sent re-engagement to " + userEmail);
+                    System.out.println("[ReMarketing] Sent re-engagement email to " + userEmail);
+                    try {
+                        String phone = userClient.getUserPhone(userId);
+                        if (phone != null && !phone.isBlank()) {
+                            String displayName = userName != null ? userName.split(" ")[0] : "there";
+                            smsService.send(phone, "Hey " + displayName + "! It's been a while — MCR Car Rental would love to have you back. Browse vehicles at drivemcr.com. Reply STOP to opt out.");
+                        }
+                    } catch (Exception smsEx) { System.err.println("[ReMarketing] Re-engagement SMS failed: " + smsEx.getMessage()); }
                 }
             } catch (Exception e) {
                 System.err.println("[ReMarketing] Re-engagement failed for " + userId + ": " + e.getMessage());

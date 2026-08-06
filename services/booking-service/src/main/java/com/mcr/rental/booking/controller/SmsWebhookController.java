@@ -81,6 +81,13 @@ public class SmsWebhookController {
             return ResponseEntity.ok("<Response/>");
         }
         String reply = body.trim().toUpperCase();
+
+        // Handle STOP opt-out — Twilio handles this automatically but we log it
+        if (reply.equals("STOP") || reply.equals("UNSUBSCRIBE") || reply.equals("CANCEL") || reply.equals("QUIT")) {
+            System.out.println("[SmsWebhook] STOP received from " + fromNumber + " — Twilio will handle opt-out");
+            smsService.send(adminNumber, "[MCR] Customer " + fromNumber + " opted out of SMS (STOP)");
+            return ResponseEntity.ok("<Response/>");
+        }
         int days = 0;
         if (reply.equals("YES")||reply.equals("Y")||reply.equals("1")) { days=1; }
         else { try { int p=Integer.parseInt(reply.replaceAll("[^0-9]","")); if(p>=1&&p<=14) days=p; } catch(Exception ignored){} }
