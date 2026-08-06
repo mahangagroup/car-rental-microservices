@@ -156,10 +156,6 @@ public class TripEndingNotificationScheduler {
         try { userPhone = userClient.getUserPhone(b.getUserId()); } catch (Exception ignored) {}
         String firstName = userClient.getUserName(b.getUserId());
         firstName = firstName != null ? firstName.split(" ")[0] : "there";
-        String userPhone = null;
-        try { userPhone = userClient.getUserPhone(b.getUserId()); } catch (Exception ignored) {}
-        String firstName = userClient.getUserName(b.getUserId());
-        firstName = firstName != null ? firstName.split(" ")[0] : "there";
 
         VehicleDto vehicle  = vehicleClient.getVehicleById(b.getVehicleId());
         String vehicleName  = vehicle != null
@@ -183,7 +179,6 @@ public class TripEndingNotificationScheduler {
             b.setTripEndingNotificationSent(true);
             repo.save(b);
             if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back in 30 minutes. Return to 900 S Preston Rd, Prosper TX. Questions? (469) 215-5413");
-            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back in 30 minutes. Return to 900 S Preston Rd, Prosper TX. Questions? (469) 215-5413");
             System.out.println("[TripEndingScheduler] Sent 30min reminder for " + b.getId());
 
         // 1-hour reminder (between 55-75 mins before)
@@ -201,7 +196,6 @@ public class TripEndingNotificationScheduler {
             b.setTripEndingNotificationSent(true);
             repo.save(b);
             if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back in 1 hour at " + dropoffTime + ". Return to 900 S Preston Rd, Prosper TX. Questions? (469) 215-5413");
-            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back in 1 hour at " + dropoffTime + ". Return to 900 S Preston Rd, Prosper TX. Questions? (469) 215-5413");
             System.out.println("[TripEndingScheduler] Sent 1hr reminder for " + b.getId());
 
         // 4-hour reminder (between 3.5-4.5 hrs before)
@@ -213,7 +207,6 @@ public class TripEndingNotificationScheduler {
                 buildUrgentHtml(b, vehicleName, dropoffTime, "4 hours", "#ed6c02"));
             b.setTripEnding4HrSent(true);
             repo.save(b);
-            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back today at " + dropoffTime + ". To extend your trip: drivemcr.com/dashboard");
             if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back today at " + dropoffTime + ". To extend your trip: drivemcr.com/dashboard");
             System.out.println("[TripEndingScheduler] Sent 4hr reminder for " + b.getId());
 
@@ -230,7 +223,6 @@ public class TripEndingNotificationScheduler {
                 "TRIP", b.getId());
             b.setTripEndingNotificationSent(true);
             repo.save(b);
-            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back tomorrow at " + dropoffTime + ". To extend: drivemcr.com/dashboard");
             if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back tomorrow at " + dropoffTime + ". To extend: drivemcr.com/dashboard");
             System.out.println("[TripEndingScheduler] Sent 24hr reminder for " + b.getId());
         }
