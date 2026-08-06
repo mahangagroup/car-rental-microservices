@@ -30,7 +30,7 @@ public class SmsWebhookController {
     private final UserClient userClient;
     private final VehicleClient vehicleClient;
     @Value("${stripe.secret-key}") private String stripeSecretKey;
-    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM d at h:mma z").withZone(ZoneId.of("America/Chicago"));
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM d 'at' h:mma z").withZone(ZoneId.of("America/Chicago"));
 
     public SmsWebhookController(BookingRepository bookingRepo, SmsService smsService, UserClient userClient, VehicleClient vehicleClient) {
         this.bookingRepo = bookingRepo; this.smsService = smsService; this.userClient = userClient; this.vehicleClient = vehicleClient;
