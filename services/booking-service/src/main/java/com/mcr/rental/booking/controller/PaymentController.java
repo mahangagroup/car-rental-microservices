@@ -69,6 +69,88 @@ public class PaymentController {
      * POST /api/payments/send-deposit-request/{bookingId}
      * Creates a Stripe Invoice for the deposit amount and emails the customer a payment link.
      */
+    /**
+     * POST /api/payments/refund-rental/{bookingId}
+     * Refunds a rental payment via Stripe and records it on the booking.
+     */
+    @PostMapping("/refund-rental/{bookingId}")
+    public ResponseEntity<?> refundRentalPayment(
+            @PathVariable("bookingId") String bookingId,
+            @RequestBody Map<String, Object> body) {
+        try {
+            Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+            if (opt.isEmpty()) return ResponseEntity.notFound().build();
+            com.mcr.rental.booking.model.Booking b = opt.get();
+
+            double refundAmount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+            String note = body.getOrDefault("note", "Rental refund").toString();
+
+            if (refundAmount <= 0)
+                return ResponseEntity.badRequest().body(Map.of("error", "Invalid refund amount"));
+
+            String stripeCustomerId = b.getStripeCustomerId();
+            if (stripeCustomerId == null || stripeCustomerId.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "No Stripe customer on file for this booking"));
+
+            // Find most recent charge for this customer
+            com.stripe.model.PaymentIntentCollection intents = com.stripe.model.PaymentIntent.list(
+                com.stripe.param.PaymentIntentListParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .setLimit(10L)
+                    .build());
+
+            com.stripe.model.PaymentIntent refundIntent = intents.getData().stream()
+                .filter(pi -> "succeeded".equals(pi.getStatus()))
+                .findFirst().orElse(null);
+
+            if (refundIntent == null)
+                return ResponseEntity.badRequest().body(Map.of("error", "No successful payment found to refund"));
+
+            // Create refund
+            com.stripe.model.Refund refund = com.stripe.model.Refund.create(
+                com.stripe.param.RefundCreateParams.builder()
+                    .setPaymentIntent(refundIntent.getId())
+                    .setAmount((long)(refundAmount * 100))
+                    .setReason(com.stripe.param.RefundCreateParams.Reason.REQUESTED_BY_CUSTOMER)
+                    .build());
+
+            // Update booking
+            double newPaid = Math.max(0, b.getRentalCardPaid() - refundAmount);
+            b.setRentalCardPaid(newPaid);
+            bookingRepo.save(b);
+
+            // Email customer
+            try {
+                String userEmail = userClient.getUserEmail(b.getUserId());
+                String userName  = userClient.getUserName(b.getUserId());
+                String shortId   = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+                String displayName = userName != null ? userName.split(" ")[0] : "there";
+                if (userEmail != null) {
+                    emailService.sendRawEmail(userEmail,
+                        "Refund Processed — MCR Booking #" + shortId,
+                        "<div style='font-family:Arial;padding:20px;max-width:600px;'>"
+                        + "<div style='background:#1565C0;padding:20px;text-align:center;'><h1 style='color:white;margin:0;'>MCR Car Rental</h1></div>"
+                        + "<div style='padding:24px;'>"
+                        + "<h2 style='color:#2e7d32;'>Refund Processed</h2>"
+                        + "<p>Hi " + displayName + ", a refund of <strong>$" + String.format("%.2f", refundAmount) + "</strong> has been processed to your original payment method.</p>"
+                        + "<p>Reason: " + note + "</p>"
+                        + "<p>Please allow 5-10 business days for the refund to appear.</p>"
+                        + "</div></div>");
+                }
+            } catch (Exception emailEx) {
+                System.err.println("[PaymentController] Refund email failed: " + emailEx.getMessage());
+            }
+
+            return ResponseEntity.ok(Map.of(
+                "status", "refunded",
+                "refundId", refund.getId(),
+                "amount", refundAmount
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/send-deposit-request/{bookingId}")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER')")
     public ResponseEntity<?> sendDepositRequest(@PathVariable("bookingId") String bookingId) {

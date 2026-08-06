@@ -68,6 +68,10 @@ const AdminBookingDetail: React.FC = () => {
   const [checkoutLoading,  setCheckoutLoading]  = useState(false);
   const [depositAction,    setDepositAction]    = useState<"release"|"keep"|"partial">("release");
   const [partialRefund,    setPartialRefund]    = useState("");
+  const [refundRentalOpen, setRefundRentalOpen] = useState(false);
+  const [refundRentalAmt,  setRefundRentalAmt]  = useState("");
+  const [refundRentalNote, setRefundRentalNote] = useState("");
+  const [refundRentalLoading, setRefundRentalLoading] = useState(false);
   const [checkoutCharge,   setCheckoutCharge]   = useState("");
   const [checkoutChargeDesc, setCheckoutChargeDesc] = useState("");
   const [checkoutNotes,    setCheckoutNotes]    = useState("");
@@ -527,6 +531,11 @@ const AdminBookingDetail: React.FC = () => {
               onClick={() => { setNewDepositAmount(booking.depositAmount?.toFixed(2) || "100"); setEditDepositOpen(true); }}>
               ✏️ Edit Deposit
             </Button>
+            <Button size="small" variant="outlined" color="error"
+              sx={{ mt: 1, ml: 1, textTransform: "none", fontSize: "0.75rem" }}
+              onClick={() => setRefundRentalOpen(true)}>
+              💸 Refund Rental
+            </Button>
 
             {(booking.status === "CONFIRMED" || booking.status === "ACTIVE") && (
               <Button size="small" variant="contained" color="success"
@@ -535,6 +544,47 @@ const AdminBookingDetail: React.FC = () => {
                 🚗 Check Out
               </Button>
             )}
+
+            {/* Refund Rental Dialog */}
+            <Dialog open={refundRentalOpen} onClose={() => setRefundRentalOpen(false)} maxWidth="xs" fullWidth>
+              <DialogTitle fontWeight={700}>💸 Refund Rental Payment</DialogTitle>
+              <DialogContent>
+                <Stack spacing={2} mt={1}>
+                  <Typography variant="body2" color="text.secondary">
+                    Total rental paid: <strong>${booking.rentalCardPaid?.toFixed(2)}</strong>
+                  </Typography>
+                  <TextField label="Refund Amount ($)" type="number" fullWidth size="small"
+                    value={refundRentalAmt} onChange={e => setRefundRentalAmt(e.target.value)}
+                    placeholder="e.g. 56.29"/>
+                  <TextField label="Reason for refund" fullWidth size="small" multiline rows={2}
+                    value={refundRentalNote} onChange={e => setRefundRentalNote(e.target.value)}
+                    placeholder="e.g. Extension refund, early return..."/>
+                </Stack>
+              </DialogContent>
+              <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button onClick={() => setRefundRentalOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+                <Button variant="contained" color="error" disabled={!refundRentalAmt || refundRentalLoading}
+                  sx={{ textTransform: "none", fontWeight: 700 }}
+                  onClick={async () => {
+                    if (!window.confirm(`Refund $${refundRentalAmt} to customer?`)) return;
+                    setRefundRentalLoading(true);
+                    try {
+                      await api.post(`/api/payments/refund-rental/${booking.id}`, {
+                        amount: parseFloat(refundRentalAmt),
+                        note: refundRentalNote
+                      });
+                      setSuccess(`Refund of $${refundRentalAmt} processed successfully.`);
+                      setRefundRentalOpen(false);
+                      setRefundRentalAmt(""); setRefundRentalNote("");
+                      load();
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Refund failed.");
+                    } finally { setRefundRentalLoading(false); }
+                  }}>
+                  {refundRentalLoading ? <CircularProgress size={20} color="inherit"/> : "Process Refund"}
+                </Button>
+              </DialogActions>
+            </Dialog>
 
             {/* Check Out Dialog */}
             <Dialog open={checkoutOpen} onClose={() => setCheckoutOpen(false)} maxWidth="sm" fullWidth>
