@@ -32,6 +32,12 @@ public class BookingController {
     @org.springframework.beans.factory.annotation.Value("${stripe.secret-key}")
     private String stripeSecretKey;
 
+    @org.springframework.beans.factory.annotation.Value("${twilio.admin-number:+19047186455}")
+    private String adminNumber;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mcr.rental.booking.service.SmsService smsService;
+
     private final BookingRepository   repo;
     private final VehicleClient       vehicleClient;
     private final InsuranceService    insuranceService;
@@ -495,6 +501,14 @@ public class BookingController {
             b.setAutoExtend(false);
             b.setRentalType("WEEKLY_SUBSCRIPTION");
             repo.save(b);
+            // Notify admin
+            try {
+                String custName = userClient.getUserName(userId);
+                emailService.sendRawEmail("support@drivemcr.com",
+                    "New Weekly Subscription Booking #" + shortId,
+                    "<div style='font-family:Arial;padding:20px;'><h2>New Weekly Subscription</h2><p>" + (custName != null ? custName : userId) + " subscribed $" + String.format("%.2f", weeklyPrice) + "/wk Booking #" + shortId + "</p></div>");
+                smsService.send(adminNumber, "[MCR] " + (custName != null ? custName : "Customer") + " subscribed $" + String.format("%.2f", weeklyPrice) + "/wk Booking #" + shortId);
+            } catch (Exception nx) { System.err.println("[BookingController] Notify failed: " + nx.getMessage()); }
             return ResponseEntity.ok(Map.of("status", "created", "subscriptionId", subscription.getId(), "weeklyPrice", weeklyPrice));
         } catch (Exception e) { return ResponseEntity.status(500).body(Map.of("error", e.getMessage())); }
     }
