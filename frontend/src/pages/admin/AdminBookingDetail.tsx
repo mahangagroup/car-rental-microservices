@@ -1508,9 +1508,26 @@ const AdminBookingDetail: React.FC = () => {
               {msgSending ? "..." : "Send"}
             </Button>
           </Stack>
-          <Typography variant="caption" color="text.secondary">
-            Customer will receive an email notification with a link to reply.
-          </Typography>
+          <Stack direction="row" spacing={1} alignItems="center">
+            <Typography variant="caption" color="text.secondary">
+              Customer will receive an email notification with a link to reply.
+            </Typography>
+            <Button size="small" variant="outlined" color="success"
+              disabled={!msgInput.trim()}
+              sx={{ textTransform: "none", fontSize: "0.75rem", whiteSpace: "nowrap" }}
+              onClick={async () => {
+                if (!msgInput.trim()) return;
+                try {
+                  await api.post(`/api/admin/bookings/${booking.id}/send-sms`, { message: msgInput });
+                  setSuccess("SMS sent to customer!");
+                  setMsgInput("");
+                } catch (e: any) {
+                  setError(e?.response?.data?.error || "Failed to send SMS.");
+                }
+              }}>
+              📱 Send as SMS
+            </Button>
+          </Stack>
         </Stack>
       )}
 

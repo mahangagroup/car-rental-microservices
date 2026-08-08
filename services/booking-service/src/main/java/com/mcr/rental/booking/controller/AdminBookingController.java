@@ -568,6 +568,43 @@ public class AdminBookingController {
      * POST /api/admin/bookings/{id}/approve-extension
      * Admin approves a pending extension — advances end date
      */
+    /**
+     * POST /api/admin/bookings/{id}/send-sms
+     * Sends a manual SMS to the customer from admin
+     */
+    @PostMapping("/api/admin/bookings/{id}/send-sms")
+    public ResponseEntity<?> sendSmsToCustomer(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String message = body.getOrDefault("message", "").toString().trim();
+            if (message.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "Message cannot be empty"));
+
+            String phone = userClient.getUserPhone(b.getUserId());
+            if (phone == null || phone.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "No phone number on file for this customer"));
+
+            boolean sent = smsService.send(phone, message);
+            if (!sent)
+                return ResponseEntity.status(500).body(Map.of("error", "Failed to send SMS"));
+
+            System.out.println("[AdminBooking] Manual SMS sent to " + phone + " for booking " + bookingId);
+            return ResponseEntity.ok(Map.of("status", "sent", "phone", phone));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/trigger-auto-extend")
     public ResponseEntity<?> triggerAutoExtend(
             @PathVariable("id") String bookingId,
