@@ -243,6 +243,47 @@ public class StripeWebhookController {
                     b.setRentalCardPaid((b.getRentalCardPaid() != 0 ? b.getRentalCardPaid() : 0) + amount);
                     b.setExtensionPaymentStatus("PAID");
 
+                    // Handle subscription payment — advance end date by 7 days and notify admin
+                    if ("WEEKLY_SUBSCRIPTION".equals(b.getRentalType()) && b.getStripeSubscriptionId() != null) {
+                        java.time.Instant newEnd = b.getEndDate().plus(7, java.time.temporal.ChronoUnit.DAYS);
+                        b.setEndDate(newEnd);
+                        b.setRentalDays(b.getRentalDays() + 7);
+                        b.setOverdueNoticeSent(false);
+                        b.setTripEndingNotificationSent(false);
+                        b.setTripEnding4HrSent(false);
+                        b.setTripEnding1HrSent(false);
+                        System.out.println("[StripeWebhook] Subscription payment received for booking " + finalBookingId + " — extended to " + newEnd);
+                        try {
+                            String userEmail = userClient.getUserEmail(b.getUserId());
+                            String userName = userClient.getUserName(b.getUserId());
+                            String userPhone = userClient.getUserPhone(b.getUserId());
+                            String displayName = userName != null ? userName.split(" ")[0] : "there";
+                            // Email customer
+                            if (userEmail != null) emailService.sendRawEmail(userEmail,
+                                "Weekly Payment Received — MCR #" + shortId,
+                                "<div style='font-family:Arial;padding:20px;max-width:600px;'>"
+                                + "<div style='background:#1565C0;padding:20px;text-align:center;'><h1 style='color:white;margin:0;'>MCR Car Rental</h1></div>"
+                                + "<div style='padding:24px;'><h2 style='color:#2e7d32;'>Weekly Payment Received</h2>"
+                                + "<p>Hi " + displayName + ", your weekly rental payment of <strong>$" + String.format("%.2f", amount) + "</strong> has been received.</p>"
+                                + "<p>Your rental is extended through <strong>" + newEnd.toString().substring(0,10) + "</strong>.</p>"
+                                + "</div></div>");
+                            // SMS customer
+                            if (userPhone != null) smsService.send(userPhone,
+                                "MCR Car Rental: Weekly payment of $" + String.format("%.2f", amount) + " received. Your rental is extended through " + newEnd.toString().substring(0,10) + ". Questions? (469) 215-5413");
+                            // Notify admin
+                            emailService.sendRawEmail("support@drivemcr.com",
+                                "Weekly Subscription Payment — Booking #" + shortId + " ($" + String.format("%.2f", amount) + ")",
+                                "<div style='font-family:Arial;padding:20px;'><h2>Weekly Payment Received</h2>"
+                                + "<p>Customer: " + (userName != null ? userName : userEmail) + "</p>"
+                                + "<p>Booking: #" + shortId + " · Amount: $" + String.format("%.2f", amount) + "</p>"
+                                + "<p>Extended through: " + newEnd.toString().substring(0,10) + "</p></div>");
+                        } catch (Exception notifyEx) {
+                            System.err.println("[StripeWebhook] Subscription notify failed: " + notifyEx.getMessage());
+                        }
+                        bookingRepo.save(b);
+                        return;
+                    }
+
                     // 2. Extend trip — auto if autoExtend=true, else hold for admin approval
                     String pendingDate = b.getPendingExtensionEndDate();
                     if (pendingDate != null && !pendingDate.isBlank()) {
