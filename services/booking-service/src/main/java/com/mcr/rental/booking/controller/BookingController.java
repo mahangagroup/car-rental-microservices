@@ -29,6 +29,9 @@ public class BookingController {
 
     private static final double TAX_RATE = 8.25;
 
+    @org.springframework.beans.factory.annotation.Value("${stripe.secret-key}")
+    private String stripeSecretKey;
+
     private final BookingRepository   repo;
     private final VehicleClient       vehicleClient;
     private final InsuranceService    insuranceService;
@@ -470,6 +473,32 @@ public class BookingController {
     }
 
     // -----------------------------------------------------------------------
+    // POST /api/bookings/{id}/subscribe-weekly
+    @PostMapping("/{id}/subscribe-weekly")
+    public ResponseEntity<?> subscribeWeekly(@PathVariable("id") String id,
+                                              @RequestBody Map<String, Object> body,
+                                              @RequestHeader(value = "X-User-Id", required = false) String userId) {
+        Optional<Booking> opt = repo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+        if (!b.getUserId().equals(userId)) return ResponseEntity.status(403).body(Map.of("error", "Not authorized"));
+        if (b.getStripeCustomerId() == null || b.getStripeCustomerId().isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "No payment method on file. Please contact support."));
+        if (b.getStripeSubscriptionId() != null && !b.getStripeSubscriptionId().isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "Subscription already active"));
+        try {
+            com.stripe.Stripe.apiKey = stripeSecretKey;
+            double weeklyPrice = body.containsKey("weeklyPrice") ? Double.parseDouble(body.get("weeklyPrice").toString()) : b.getDailyRate() * 7;
+            String shortId = id.substring(Math.max(0, id.length()-8)).toUpperCase();
+            com.stripe.model.Product product = com.stripe.model.Product.create(com.stripe.param.ProductCreateParams.builder().setName("MCR Weekly Rental #" + shortId).build());
+            com.stripe.model.Price price = com.stripe.model.Price.create(com.stripe.param.PriceCreateParams.builder().setProduct(product.getId()).setUnitAmount((long)(weeklyPrice * 100)).setCurrency("usd").setRecurring(com.stripe.param.PriceCreateParams.Recurring.builder().setInterval(com.stripe.param.PriceCreateParams.Recurring.Interval.WEEK).build()).build());
+            com.stripe.model.Subscription subscription = com.stripe.model.Subscription.create(com.stripe.param.SubscriptionCreateParams.builder().setCustomer(b.getStripeCustomerId()).addItem(com.stripe.param.SubscriptionCreateParams.Item.builder().setPrice(price.getId()).build()).putMetadata("bookingId", id).setCollectionMethod(com.stripe.param.SubscriptionCreateParams.CollectionMethod.CHARGE_AUTOMATICALLY).build());
+            b.setStripeSubscriptionId(subscription.getId());
+            b.setAutoExtend(false);
+            b.setRentalType("WEEKLY_SUBSCRIPTION");
+            repo.save(b);
+            return ResponseEntity.ok(Map.of("status", "created", "subscriptionId", subscription.getId(), "weeklyPrice", weeklyPrice));
+        } catch (Exception e) { return ResponseEntity.status(500).body(Map.of("error", e.getMessage())); }
+    }
+
     // POST /api/bookings/{id}/extend-preview
     // -----------------------------------------------------------------------
     @PostMapping("/{id}/extend-preview")

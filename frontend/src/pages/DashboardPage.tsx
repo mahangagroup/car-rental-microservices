@@ -604,6 +604,31 @@ const DashboardPage: React.FC = () => {
                           sx={{ textTransform: "uppercase", letterSpacing: 0.5 }}>
                           Extend trip
                         </Typography>
+                        {!b.stripeSubscriptionId && b.rentalType !== "WEEKLY_SUBSCRIPTION" && (
+                          <Alert severity="info" sx={{ py: 0.5 }}
+                            action={
+                              <Button size="small" color="info" variant="contained" sx={{ fontWeight: 700, textTransform: "none", whiteSpace: "nowrap" }}
+                                onClick={async () => {
+                                  if (!window.confirm(`Switch to weekly subscription at $${(b.dailyRate * 7).toFixed(2)}/week? Your card will be charged automatically every week.`)) return;
+                                  try {
+                                    await api.post(`/api/bookings/${b.id}/subscribe-weekly`, { weeklyPrice: b.dailyRate * 7 });
+                                    alert("Weekly subscription activated! You will be charged automatically every week.");
+                                    window.location.reload();
+                                  } catch (e: any) {
+                                    alert(e?.response?.data?.error || "Failed to create subscription.");
+                                  }
+                                }}>
+                                Subscribe ${(b.dailyRate * 7).toFixed(2)}/wk
+                              </Button>
+                            }>
+                            Skip daily invoices — switch to weekly auto-pay
+                          </Alert>
+                        )}
+                        {b.stripeSubscriptionId && (
+                          <Alert severity="success" sx={{ py: 0.5 }}>
+                            ✅ Weekly subscription active — auto-charged ${(b.dailyRate * 7).toFixed(2)}/week
+                          </Alert>
+                        )}
                         <Stack direction="row" spacing={1}>
                           {[1, 2, 3, 7].map(days => (
                             <Button key={days} fullWidth variant="outlined" size="large"
