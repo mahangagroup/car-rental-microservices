@@ -25,6 +25,8 @@ public class StripeWebhookController {
     private final BookingRepository bookingRepo;
     private final BookingEmailService emailService;
     private final com.mcr.rental.booking.service.NotificationService notificationService;
+    private final com.mcr.rental.booking.client.UserClient userClient;
+    private final com.mcr.rental.booking.service.SmsService smsService;
 
     @Value("${stripe.webhook.secret:}")
     private String webhookSecret;
@@ -35,11 +37,15 @@ public class StripeWebhookController {
     public StripeWebhookController(AdditionalChargeRepository chargeRepo,
                                     BookingRepository bookingRepo,
                                     BookingEmailService emailService,
-                                    com.mcr.rental.booking.service.NotificationService notificationService) {
+                                    com.mcr.rental.booking.service.NotificationService notificationService,
+                                    com.mcr.rental.booking.client.UserClient userClient,
+                                    com.mcr.rental.booking.service.SmsService smsService) {
         this.chargeRepo          = chargeRepo;
         this.bookingRepo         = bookingRepo;
         this.emailService        = emailService;
         this.notificationService = notificationService;
+        this.userClient          = userClient;
+        this.smsService          = smsService;
     }
 
     @PostMapping("/webhook")
