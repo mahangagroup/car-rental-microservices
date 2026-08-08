@@ -36,11 +36,13 @@ public class ReMarketingScheduler {
     public ReMarketingScheduler(BookingRepository bookingRepo,
                                  ReviewRepository reviewRepo,
                                  BookingEmailService emailService,
+                                 SmsService smsService,
                                  UserClient userClient,
                                  VehicleClient vehicleClient) {
         this.bookingRepo  = bookingRepo;
         this.reviewRepo   = reviewRepo;
         this.emailService = emailService;
+        this.smsService   = smsService;
         this.userClient   = userClient;
         this.vehicleClient = vehicleClient;
     }
