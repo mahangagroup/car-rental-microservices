@@ -110,8 +110,10 @@ public class TripEndingNotificationScheduler {
                     if (op != null && !op.isBlank()) {
                         String fn = userName != null ? userName.split(" ")[0] : "there";
                         boolean ip = "PENDING_PAYMENT".equals(b.getExtensionPaymentStatus()) || "BALANCE_DUE".equals(b.getExtensionPaymentStatus());
+                        boolean isSub = "WEEKLY_SUBSCRIPTION".equals(b.getRentalType()) || b.getStripeSubscriptionId() != null;
                         smsService.send(op, ip
-                            ? "Hi " + fn + ", MCR: Your extension payment is overdue. Pay now: drivemcr.com/dashboard. Call (469) 215-5413"
+                            ? "Hi " + fn + ", MCR: Your extension payment is overdue. Pay now: drivemcr.com/dashboard."
+                                + (isSub ? " Call (469) 215-5413" : " Switch to weekly auto-pay and never fall behind again!")
                             : "Hi " + fn + ", MCR: Your rental has ended. Return vehicle to 900 S Preston Rd, Prosper TX. Call (469) 215-5413");
                     }
                 } catch (Exception sx) { System.err.println("[TripEndingScheduler] Overdue SMS failed: " + sx.getMessage()); }
@@ -223,7 +225,24 @@ public class TripEndingNotificationScheduler {
                 "TRIP", b.getId());
             b.setTripEndingNotificationSent(true);
             repo.save(b);
-            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone, "Hi " + firstName + ", MCR here — your vehicle is due back tomorrow at " + dropoffTime + ". To extend: drivemcr.com/dashboard");
+            if (userPhone != null && !userPhone.isBlank()) smsService.send(userPhone,
+                "Hi " + firstName + ", MCR here — your vehicle is due back tomorrow at " + dropoffTime
+                + (("WEEKLY_SUBSCRIPTION".equals(b.getRentalType()) || b.getStripeSubscriptionId() != null) ? ". To extend: drivemcr.com/dashboard"
+                : ". Tired of daily invoices? Switch to weekly auto-pay at drivemcr.com/dashboard!"));
+            // Subscription upsell email for non-subscribers
+            if (!"WEEKLY_SUBSCRIPTION".equals(b.getRentalType()) && b.getStripeSubscriptionId() == null && userEmail != null) {
+                try {
+                    double weeklyRate = b.getDailyRate() * 7;
+                    emailService.sendRawEmail(userEmail,
+                        "Tip: Switch to weekly and never miss a payment | MCR",
+                        "<div style='font-family:Arial;padding:20px;max-width:600px;'>"
+                        + "<div style='background:#1565C0;padding:20px;text-align:center;'><h1 style='color:white;margin:0;'>MCR Car Rental</h1></div>"
+                        + "<div style='padding:24px;'><h2 style='color:#1565C0;'>Skip daily invoices!</h2>"
+                        + "<p>Hi " + firstName + "! Switch to weekly auto-pay at just <strong>$" + String.format("%.2f", weeklyRate) + "/week</strong> — charged automatically, no more daily reminders.</p>"
+                        + "<div style='text-align:center;margin:20px 0;'><a href='https://drivemcr.com/dashboard' style='background:#F59E0B;color:#0f172a;padding:14px 32px;text-decoration:none;border-radius:8px;font-weight:bold;display:inline-block;'>Switch to Weekly →</a></div>"
+                        + "</div></div>");
+                } catch (Exception ignored) {}
+            }
             System.out.println("[TripEndingScheduler] Sent 24hr reminder for " + b.getId());
         }
     }
