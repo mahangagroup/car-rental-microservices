@@ -572,6 +572,131 @@ public class AdminBookingController {
      * POST /api/admin/bookings/{id}/send-sms
      * Sends a manual SMS to the customer from admin
      */
+    /**
+     * POST /api/admin/bookings/{id}/create-subscription
+     * Creates a weekly Stripe subscription for the customer
+     */
+    @PostMapping("/api/admin/bookings/{id}/create-subscription")
+    public ResponseEntity<?> createSubscription(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role,
+            @RequestBody Map<String, Object> body) {
+
+        if (!isAdmin(role)) return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            com.stripe.Stripe.apiKey = stripeSecretKey;
+            double weeklyPrice = Double.parseDouble(body.getOrDefault("weeklyPrice", "0").toString());
+            if (weeklyPrice <= 0) return ResponseEntity.badRequest().body(Map.of("error", "Invalid price"));
+
+            String stripeCustomerId = b.getStripeCustomerId();
+            if (stripeCustomerId == null || stripeCustomerId.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "No Stripe customer on file"));
+
+            String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel() : "vehicle";
+
+            // Create Stripe product and price
+            com.stripe.model.Product product = com.stripe.model.Product.create(
+                com.stripe.param.ProductCreateParams.builder()
+                    .setName("MCR Weekly Rental — " + vehicleName + " #" + shortId)
+                    .build());
+
+            com.stripe.model.Price price = com.stripe.model.Price.create(
+                com.stripe.param.PriceCreateParams.builder()
+                    .setProduct(product.getId())
+                    .setUnitAmount((long)(weeklyPrice * 100))
+                    .setCurrency("usd")
+                    .setRecurring(com.stripe.param.PriceCreateParams.Recurring.builder()
+                        .setInterval(com.stripe.param.PriceCreateParams.Recurring.Interval.WEEK)
+                        .build())
+                    .build());
+
+            // Create subscription
+            com.stripe.model.Subscription subscription = com.stripe.model.Subscription.create(
+                com.stripe.param.SubscriptionCreateParams.builder()
+                    .setCustomer(stripeCustomerId)
+                    .addItem(com.stripe.param.SubscriptionCreateParams.Item.builder()
+                        .setPrice(price.getId())
+                        .build())
+                    .putMetadata("bookingId", bookingId)
+                    .setCollectionMethod(com.stripe.param.SubscriptionCreateParams.CollectionMethod.CHARGE_AUTOMATICALLY)
+                    .build());
+
+            // Save subscription ID on booking
+            b.setStripeSubscriptionId(subscription.getId());
+            b.setAutoExtend(false); // disable auto-extend since subscription handles it
+            b.setRentalType("WEEKLY_SUBSCRIPTION");
+            bookingRepo.save(b);
+
+            // Notify customer
+            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userName  = userClient.getUserName(b.getUserId());
+            String userPhone = userClient.getUserPhone(b.getUserId());
+            String displayName = userName != null ? userName.split(" ")[0] : "there";
+
+            if (userEmail != null) {
+                emailService.sendRawEmail(userEmail,
+                    "Weekly Rental Subscription Active — MCR #" + shortId,
+                    "<div style='font-family:Arial;padding:20px;max-width:600px;'>"
+                    + "<div style='background:#1565C0;padding:20px;text-align:center;'><h1 style='color:white;margin:0;'>MCR Car Rental</h1></div>"
+                    + "<div style='padding:24px;'>"
+                    + "<h2 style='color:#1565C0;'>🔁 Weekly Subscription Active</h2>"
+                    + "<p>Hi " + displayName + ", your weekly rental subscription is now active!</p>"
+                    + "<p>You will be automatically charged <strong>$" + String.format("%.2f", weeklyPrice) + "/week</strong> every week.</p>"
+                    + "<p>Vehicle: <strong>" + vehicleName + "</strong></p>"
+                    + "<p>No more daily invoices — just keep driving!</p>"
+                    + "<p>To cancel, contact us at support@drivemcr.com or (469) 215-5413.</p>"
+                    + "</div></div>");
+            }
+            if (userPhone != null && !userPhone.isBlank()) {
+                smsService.send(userPhone, "Hi " + displayName + "! Your MCR weekly rental subscription is active — $"
+                    + String.format("%.2f", weeklyPrice) + "/week auto-charged. No more daily invoices! Questions? (469) 215-5413");
+            }
+
+            return ResponseEntity.ok(Map.of("status", "created", "subscriptionId", subscription.getId(), "weeklyPrice", weeklyPrice));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    /**
+     * POST /api/admin/bookings/{id}/cancel-subscription
+     */
+    @PostMapping("/api/admin/bookings/{id}/cancel-subscription")
+    public ResponseEntity<?> cancelSubscription(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+
+        if (!isAdmin(role)) return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            com.stripe.Stripe.apiKey = stripeSecretKey;
+            String subId = b.getStripeSubscriptionId();
+            if (subId == null || subId.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "No subscription on file"));
+
+            com.stripe.model.Subscription sub = com.stripe.model.Subscription.retrieve(subId);
+            sub.cancel();
+
+            b.setStripeSubscriptionId(null);
+            b.setRentalType("DAILY");
+            b.setAutoExtend(true);
+            bookingRepo.save(b);
+
+            return ResponseEntity.ok(Map.of("status", "cancelled"));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/send-sms")
     public ResponseEntity<?> sendSmsToCustomer(
             @PathVariable("id") String bookingId,

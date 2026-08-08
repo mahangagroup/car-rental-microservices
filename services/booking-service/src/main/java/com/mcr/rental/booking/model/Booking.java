@@ -38,7 +38,8 @@ public class Booking {
     private Double  extraMileRate;
 
     private boolean rideshareBooking;
-    private boolean autoExtend         = false; // if true, system auto-generates daily extension invoice
+    private boolean autoExtend         = false;
+    private String  stripeSubscriptionId = null; // if true, system auto-generates daily extension invoice
     private String  depositPaymentIntentId;
     private String  renterAddress;
     private String  extensionPaymentStatus;
@@ -230,6 +231,8 @@ public class Booking {
     public void setRideshareBooking(boolean rideshareBooking) { this.rideshareBooking = rideshareBooking; }
     public boolean isAutoExtend()              { return autoExtend; }
     public void    setAutoExtend(boolean v)    { this.autoExtend = v; }
+    public String  getStripeSubscriptionId()   { return stripeSubscriptionId; }
+    public void    setStripeSubscriptionId(String v) { this.stripeSubscriptionId = v; }
 
     public int getRiskScore() { return riskScore; }
     public void setRiskScore(int riskScore) { this.riskScore = riskScore; }

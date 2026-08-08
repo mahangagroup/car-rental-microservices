@@ -72,6 +72,9 @@ const AdminBookingDetail: React.FC = () => {
   const [refundRentalAmt,  setRefundRentalAmt]  = useState("");
   const [refundRentalNote, setRefundRentalNote] = useState("");
   const [refundRentalLoading, setRefundRentalLoading] = useState(false);
+  const [subscribeOpen, setSubscribeOpen] = useState(false);
+  const [subscribePrice, setSubscribePrice] = useState("");
+  const [subscribeLoading, setSubscribeLoading] = useState(false);
   const [refundInvoiceId,  setRefundInvoiceId]  = useState("");
   const [checkoutCharge,   setCheckoutCharge]   = useState("");
   const [checkoutChargeDesc, setCheckoutChargeDesc] = useState("");
@@ -363,6 +366,29 @@ const AdminBookingDetail: React.FC = () => {
           🔄 Trigger Auto-Extend Now
         </Button>
       )}
+      {!booking.stripeSubscriptionId && (
+        <Button variant="outlined" size="small" color="secondary"
+          sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1, borderColor: "purple", color: "purple" }}
+          onClick={() => setSubscribeOpen(true)}>
+          🔁 Convert to Weekly Subscription
+        </Button>
+      )}
+      {booking.stripeSubscriptionId && (
+        <Button variant="outlined" size="small" color="error"
+          sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}
+          onClick={async () => {
+            if (!window.confirm("Cancel this subscription? Customer will no longer be auto-charged weekly.")) return;
+            try {
+              await api.post(`/api/admin/bookings/${booking.id}/cancel-subscription`);
+              setSuccess("Subscription cancelled.");
+              load();
+            } catch (e: any) {
+              setError(e?.response?.data?.error || "Failed to cancel subscription.");
+            }
+          }}>
+          ❌ Cancel Subscription
+        </Button>
+      )}
       {booking.depositAmount > 0 && !booking.depositCollected && (
         <Button variant="outlined" size="small" color="warning"
           onClick={async () => {
@@ -603,6 +629,45 @@ const AdminBookingDetail: React.FC = () => {
                     } finally { setRefundRentalLoading(false); }
                   }}>
                   {refundRentalLoading ? <CircularProgress size={20} color="inherit"/> : "Process Refund"}
+                </Button>
+              </DialogActions>
+            </Dialog>
+
+            {/* Subscribe Dialog */}
+            <Dialog open={subscribeOpen} onClose={() => setSubscribeOpen(false)} maxWidth="xs" fullWidth>
+              <DialogTitle fontWeight={700}>🔁 Convert to Weekly Subscription</DialogTitle>
+              <DialogContent>
+                <Stack spacing={2} mt={1}>
+                  <Typography variant="body2" color="text.secondary">
+                    Customer will be automatically charged every week. Current daily rate: <strong>${booking.dailyRate?.toFixed(2)}/day</strong> (${(booking.dailyRate * 7)?.toFixed(2)}/week)
+                  </Typography>
+                  <TextField label="Weekly subscription price ($)" type="number" fullWidth size="small"
+                    value={subscribePrice} onChange={e => setSubscribePrice(e.target.value)}
+                    placeholder={`e.g. ${(booking.dailyRate * 7)?.toFixed(2)}`}/>
+                  <Typography variant="caption" color="text.secondary">
+                    Customer will receive an email with the subscription confirmation. Card on file will be charged weekly.
+                  </Typography>
+                </Stack>
+              </DialogContent>
+              <DialogActions sx={{ px: 3, pb: 2 }}>
+                <Button onClick={() => setSubscribeOpen(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+                <Button variant="contained" disabled={!subscribePrice || subscribeLoading}
+                  sx={{ textTransform: "none", fontWeight: 700, backgroundColor: "purple" }}
+                  onClick={async () => {
+                    setSubscribeLoading(true);
+                    try {
+                      const r = await api.post(`/api/admin/bookings/${booking.id}/create-subscription`, {
+                        weeklyPrice: parseFloat(subscribePrice)
+                      });
+                      setSuccess(`Weekly subscription created! Customer will be charged $${subscribePrice}/week automatically.`);
+                      setSubscribeOpen(false);
+                      setSubscribePrice("");
+                      load();
+                    } catch (e: any) {
+                      setError(e?.response?.data?.error || "Failed to create subscription.");
+                    } finally { setSubscribeLoading(false); }
+                  }}>
+                  {subscribeLoading ? <CircularProgress size={20} color="inherit"/> : "Create Subscription"}
                 </Button>
               </DialogActions>
             </Dialog>
