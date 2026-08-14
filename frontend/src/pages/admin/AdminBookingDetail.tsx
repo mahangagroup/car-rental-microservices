@@ -340,6 +340,21 @@ const AdminBookingDetail: React.FC = () => {
         sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1 }}>
         🧾 Send Receipt
       </Button>
+      <Button variant="outlined" size="small" color="warning"
+        sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}
+        onClick={async () => {
+          try {
+            const r = await api.post(`/api/bookings/${booking.id}/audit/identity/start`);
+            if (r.data?.verificationUrl) {
+              await navigator.clipboard.writeText(r.data.verificationUrl);
+              setSuccess("Verification link copied! Paste it to the customer.");
+            }
+          } catch (e: any) {
+            setError(e?.response?.data?.error || "Failed to generate verification link.");
+          }
+        }}>
+        🪪 Copy Verify Link
+      </Button>
       <Button variant="outlined" size="small" color="secondary"
         onClick={() => {
           setInvoiceAmount(booking.grandTotal?.toFixed(2) || "");
