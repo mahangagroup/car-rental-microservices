@@ -224,10 +224,24 @@ const DashboardPage: React.FC = () => {
             </Typography>
           </Box>
           {!userProfile.dlValid && userProfile.dlStatus !== "PENDING_REVIEW" && (
-            <Button size="small" variant="outlined" color="warning"
-              onClick={() => navigate("/vehicles")}
-              sx={{ textTransform: "none", fontSize: "0.7rem", borderRadius: 2, whiteSpace: "nowrap" }}>
-              Verify now
+            <Button size="small" variant="contained" color="warning"
+              onClick={async () => {
+                const activeBooking = activeBookings[0];
+                if (!activeBooking) {
+                  alert("You need an active booking to verify your identity.");
+                  return;
+                }
+                try {
+                  const r = await api.post(`/api/bookings/${activeBooking.id}/audit/identity/start`);
+                  if (r.data?.verificationUrl) {
+                    window.location.href = r.data.verificationUrl;
+                  }
+                } catch (e: any) {
+                  alert(e?.response?.data?.error || "Failed to start verification. Please try again.");
+                }
+              }}
+              sx={{ textTransform: "none", fontSize: "0.7rem", borderRadius: 2, whiteSpace: "nowrap", fontWeight: 700 }}>
+              Verify ID with Stripe →
             </Button>
           )}
         </Paper>
@@ -293,6 +307,66 @@ const DashboardPage: React.FC = () => {
                 {item.label}
               </Button>
             ))}
+          </Stack>
+        </Paper>
+      )}
+
+      {/* ── Subscription upsell banner ── */}
+      {activeBookings.some((b: any) => b.rentalType === "DAILY" && !b.stripeSubscriptionId) && (
+        <Paper sx={{ p: 2, mb: 2, borderRadius: 3, background: "linear-gradient(135deg, #1565C0, #1976D2)", color: "white" }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+            <Box>
+              <Typography fontWeight={700} fontSize={15}>🔁 Skip daily invoices — go weekly!</Typography>
+              <Typography variant="body2" sx={{ opacity: 0.85, mt: 0.5 }}>
+                Auto-pay weekly and never worry about missed payments. Same great vehicle, less hassle.
+              </Typography>
+            </Box>
+            <Button variant="contained" size="small"
+              sx={{ backgroundColor: "#F59E0B", color: "#0f172a", fontWeight: 700, textTransform: "none", whiteSpace: "nowrap",
+                "&:hover": { backgroundColor: "#d97706" } }}
+              onClick={() => {
+                const dailyBooking = activeBookings.find((b: any) => b.rentalType === "DAILY" && !b.stripeSubscriptionId);
+                if (dailyBooking) {
+                  setExtendBooking(dailyBooking);
+                  setExpandedId(dailyBooking.id);
+                  setTimeout(() => {
+                    document.getElementById("subscribe-banner-" + dailyBooking.id)?.scrollIntoView({ behavior: "smooth" });
+                  }, 300);
+                }
+              }}>
+              Subscribe Now →
+            </Button>
+          </Stack>
+        </Paper>
+      )}
+
+      {/* ── Identity verification banner — show above booking if not verified ── */}
+      {activeBookings.length > 0 && !userProfile?.dlValid && userProfile?.dlStatus !== "PENDING_REVIEW" && (
+        <Paper sx={{ p: 2, mb: 2, borderRadius: 3, border: "2px solid #f57c00", backgroundColor: "#fff8e1" }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
+            <Box>
+              <Typography fontWeight={700} fontSize={14} color="#e65100">
+                Identity verification required
+              </Typography>
+              <Typography variant="caption" color="#bf360c">
+                Verify your ID with Stripe to activate your booking. Takes 2 minutes.
+              </Typography>
+            </Box>
+            <Button variant="contained" size="small"
+              sx={{ backgroundColor: "#f57c00", fontWeight: 700, textTransform: "none", whiteSpace: "nowrap",
+                "&:hover": { backgroundColor: "#e65100" } }}
+              onClick={async () => {
+                const activeBooking = activeBookings[0];
+                if (!activeBooking) return;
+                try {
+                  const r = await api.post(`/api/bookings/${activeBooking.id}/audit/identity/start`);
+                  if (r.data?.verificationUrl) window.location.href = r.data.verificationUrl;
+                } catch (e: any) {
+                  alert(e?.response?.data?.error || "Failed to start verification.");
+                }
+              }}>
+              Verify ID now →
+            </Button>
           </Stack>
         </Paper>
       )}
