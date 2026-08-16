@@ -288,7 +288,8 @@ const TripAuditPage: React.FC = () => {
       {/* Header */}
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={3}>
         <Box>
-          <Typography variant="h5" fontWeight={700}>Trip Audit</Typography>
+          <Typography variant="h5" fontWeight={700}>Booking Services</Typography>
+          <Typography variant="caption" color="text.secondary">Identity Verification · Trip Check-in · Messages</Typography>
           <Typography variant="body2" color="text.secondary">
             Booking #{bookingId?.slice(-8).toUpperCase()} ·{" "}
             {dayjs(booking.startDate).format("MMM D")} → {dayjs(booking.endDate).format("MMM D, YYYY")}

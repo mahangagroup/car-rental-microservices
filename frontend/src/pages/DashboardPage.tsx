@@ -530,9 +530,18 @@ const DashboardPage: React.FC = () => {
                   <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                     <Button variant="outlined" size="small" startIcon={<ChatIcon/>}
                       onClick={() => navigate(`/bookings/${b.id}/audit`)}
-                      sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem",
-                        position: "relative" }}>
+                      sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem", position: "relative" }}>
                       Messages{unread > 0 ? ` (${unread})` : ""}
+                    </Button>
+                    <Button variant="outlined" size="small"
+                      onClick={() => navigate(`/bookings/${b.id}/audit`)}
+                      sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem" }}>
+                      🪪 ID Verification
+                    </Button>
+                    <Button variant="outlined" size="small"
+                      onClick={() => navigate(`/bookings/${b.id}/audit`)}
+                      sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem" }}>
+                      🚗 Trip Check-in
                     </Button>
                     {b.status === "CONFIRMED" && (
                       <Button variant="outlined" size="small" startIcon={<CalendarMonthIcon/>}
