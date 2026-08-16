@@ -177,6 +177,42 @@ public class PaymentController {
         }
     }
 
+    /**
+     * POST /api/payments/pay-deposit
+     * Creates a PaymentIntent for the security deposit
+     */
+    @PostMapping("/pay-deposit")
+    public ResponseEntity<?> payDeposit(@RequestBody Map<String, Object> body) {
+        try {
+            String bookingId = body.getOrDefault("bookingId", "").toString();
+            Optional<com.mcr.rental.booking.model.Booking> opt = bookingRepo.findById(bookingId);
+            if (opt.isEmpty()) return ResponseEntity.notFound().build();
+            com.mcr.rental.booking.model.Booking b = opt.get();
+
+            double amount = b.getDepositAmount() > 0 ? b.getDepositAmount() : 100.0;
+
+            com.stripe.param.PaymentIntentCreateParams params = com.stripe.param.PaymentIntentCreateParams.builder()
+                .setAmount((long)(amount * 100))
+                .setCurrency("usd")
+                .setAutomaticPaymentMethods(com.stripe.param.PaymentIntentCreateParams.AutomaticPaymentMethods.builder().setEnabled(true).build())
+                .putMetadata("bookingId", bookingId)
+                .putMetadata("type", "SECURITY_DEPOSIT")
+                .build();
+
+            com.stripe.model.PaymentIntent intent = com.stripe.model.PaymentIntent.create(params);
+
+            b.setDepositPaymentIntentId(intent.getId());
+            bookingRepo.save(b);
+
+            return ResponseEntity.ok(Map.of(
+                "clientSecret", intent.getClientSecret(),
+                "amount", amount
+            ));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/send-deposit-request/{bookingId}")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'DELEGATE_MANAGER')")
     public ResponseEntity<?> sendDepositRequest(@PathVariable("bookingId") String bookingId) {

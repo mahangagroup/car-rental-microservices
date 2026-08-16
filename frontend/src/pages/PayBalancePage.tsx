@@ -36,7 +36,31 @@ const PayBalanceForm: React.FC<{ booking: any; onSuccess: () => void }> = ({ boo
       setProcessing(false); }
   };
 
-  const balanceDue = (booking?.grandTotal || 0) - (booking?.rentalCashPaid || 0) - (booking?.rentalCardPaid || 0);
+  const searchParams = new URLSearchParams(window.location.search);
+  const isDeposit = searchParams.get("type") === "deposit";
+  const balanceDue = isDeposit
+    ? (booking?.depositAmount || 0)
+    : (booking?.grandTotal || 0) - (booking?.rentalCashPaid || 0) - (booking?.rentalCardPaid || 0);
+
+  const handlePay2 = async () => {
+    if (!stripe || !elements) return;
+    setProcessing(true); setError(null);
+    try {
+      const endpoint = isDeposit ? "/api/payments/pay-deposit" : "/api/payments/pay-balance";
+      const { data } = await api.post(endpoint, { bookingId: booking.id, amount: balanceDue });
+      const result = await stripe.confirmCardPayment(data.clientSecret, {
+        payment_method: { card: elements.getElement(CardElement)! }
+      });
+      if (result.error) {
+        setError(result.error.message || "Payment failed.");
+      } else {
+        onSuccess();
+      }
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Payment failed.");
+    } finally { setProcessing(false); }
+  };
+
   if (balanceDue <= 0.01) return (
     <Box maxWidth={480} mx="auto" px={2} py={8} textAlign="center">
       <Typography variant="h6">No balance due on this booking.</Typography>

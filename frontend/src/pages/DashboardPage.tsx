@@ -512,6 +512,20 @@ const DashboardPage: React.FC = () => {
                     </Alert>
                   )}
 
+                  {/* Pay Deposit button — show when deposit not collected */}
+                  {!b.depositCollected && b.depositAmount > 0 && (
+                    <Alert severity="warning" sx={{ mb: 2, borderRadius: 2, py: 0.5 }}
+                      action={
+                        <Button size="small" color="warning" variant="contained"
+                          sx={{ fontWeight: 700, textTransform: "none", whiteSpace: "nowrap" }}
+                          onClick={() => navigate(`/pay-balance/${b.id}?type=deposit`)}>
+                          Pay ${b.depositAmount?.toFixed(2)} deposit
+                        </Button>
+                      }>
+                      Security deposit required to confirm your booking
+                    </Alert>
+                  )}
+
                   {/* Action buttons */}
                   <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                     <Button variant="outlined" size="small" startIcon={<ChatIcon/>}
