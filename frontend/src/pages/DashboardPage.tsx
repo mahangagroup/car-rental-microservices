@@ -265,7 +265,18 @@ const DashboardPage: React.FC = () => {
               </Typography>
             </Box>
             <Button variant="contained" color="error" size="small"
-              onClick={() => navigate(`/pay-extension/${balanceBooking.id}`)}
+              onClick={() => {
+                // If pending extension — go to extension payment page
+                if (balanceBooking.extensionPaymentStatus === "PENDING_PAYMENT" && balanceBooking.pendingExtensionTotal > 0) {
+                  navigate(`/pay-extension/${balanceBooking.id}`);
+                } else if (!balanceBooking.depositCollected && balanceBooking.depositAmount > 0) {
+                  // Deposit not yet paid — go to dashboard to pay deposit
+                  navigate(`/dashboard`);
+                } else {
+                  // Rental balance due — go to pay page
+                  navigate(`/pay/${balanceBooking.id}`);
+                }
+              }}
               sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2, whiteSpace: "nowrap" }}>
               Pay now
             </Button>
@@ -525,7 +536,15 @@ const DashboardPage: React.FC = () => {
                     {(b.extensionPaymentStatus === "PENDING_PAYMENT" ||
                       b.extensionPaymentStatus === "BALANCE_DUE" || balanceDue > 0.01) && (
                       <Button variant="contained" color="error" size="small" startIcon={<PaymentIcon/>}
-                        onClick={() => navigate(`/pay-extension/${b.id}`)}
+                        onClick={() => {
+                          if (b.extensionPaymentStatus === "PENDING_PAYMENT" && b.pendingExtensionTotal > 0) {
+                            navigate(`/pay-extension/${b.id}`);
+                          } else if (!b.depositCollected && b.depositAmount > 0) {
+                            navigate(`/dashboard`);
+                          } else {
+                            navigate(`/pay/${b.id}`);
+                          }
+                        }}
                         sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem",
                           fontWeight: 700 }}>
                         Pay now

@@ -38,6 +38,9 @@ public class BookingController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.mcr.rental.booking.service.SmsService smsService;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mcr.rental.booking.repo.PromoCodeRepository promoCodeRepo;
+
     private final BookingRepository   repo;
     private final VehicleClient       vehicleClient;
     private final InsuranceService    insuranceService;
@@ -309,7 +312,24 @@ public class BookingController {
             default        -> { rate = vehicle.getDailyRate(); basePrice = rate*days; }
         }
         if (rideshare) mileageOption = "UNLIMITED";
+        // Apply promo code if provided
         double discountPercent = 0.0;
+        String promoCode = body.containsKey("promoCode") ? body.get("promoCode").toString().trim().toUpperCase() : null;
+        if (promoCode != null && !promoCode.isBlank()) {
+            try {
+                com.mcr.rental.booking.model.PromoCode promo = promoCodeRepo.findByCode(promoCode).orElse(null);
+                if (promo != null && promo.isActive()) {
+                    if ("PERCENT".equals(promo.getDiscountType())) {
+                        discountPercent = promo.getDiscountValue();
+                    } else if ("FIXED".equals(promo.getDiscountType())) {
+                        discountPercent = (promo.getDiscountValue() / basePrice) * 100.0;
+                    }
+                    System.out.println("[Booking] Promo code " + promoCode + " applied — discount: " + discountPercent + "%");
+                }
+            } catch (Exception promoEx) {
+                System.err.println("[Booking] Promo code lookup failed: " + promoEx.getMessage());
+            }
+        }
         double totalPrice  = basePrice - (basePrice * discountPercent / 100.0);
         double taxAmount   = totalPrice * (TAX_RATE / 100.0);
         double grandTotal  = totalPrice + taxAmount;
