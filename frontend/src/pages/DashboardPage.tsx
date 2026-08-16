@@ -337,8 +337,9 @@ const DashboardPage: React.FC = () => {
                   setExtendBooking(dailyBooking);
                   setExpandedId(dailyBooking.id);
                   setTimeout(() => {
-                    document.getElementById("subscribe-banner-" + dailyBooking.id)?.scrollIntoView({ behavior: "smooth" });
-                  }, 300);
+                    const el = document.getElementById("subscribe-section-" + dailyBooking.id);
+                    if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+                  }, 500);
                 }
               }}>
               Subscribe Now →
@@ -755,7 +756,7 @@ const DashboardPage: React.FC = () => {
                           Extend trip
                         </Typography>
                         {!b.stripeSubscriptionId && b.rentalType !== "WEEKLY_SUBSCRIPTION" && (
-                          <Alert severity="info" sx={{ py: 0.5 }}
+                          <Alert id={"subscribe-section-" + b.id} severity="info" sx={{ py: 0.5 }}
                             action={
                               <Button size="small" color="info" variant="contained" sx={{ fontWeight: 700, textTransform: "none", whiteSpace: "nowrap" }}
                                 onClick={async () => {
