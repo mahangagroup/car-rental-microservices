@@ -268,8 +268,6 @@ const DashboardPage: React.FC = () => {
               onClick={() => {
                 if (balanceBooking.extensionPaymentStatus === "PENDING_PAYMENT" && balanceBooking.pendingExtensionTotal > 0) {
                   navigate(`/pay-extension/${balanceBooking.id}`);
-                } else if (!balanceBooking.depositCollected && balanceBooking.depositAmount > 0) {
-                  navigate(`/pay-balance/${balanceBooking.id}?type=deposit`);
                 } else {
                   navigate(`/pay-balance/${balanceBooking.id}`);
                 }
@@ -627,8 +625,6 @@ const DashboardPage: React.FC = () => {
                         onClick={() => {
                           if (b.extensionPaymentStatus === "PENDING_PAYMENT" && b.pendingExtensionTotal > 0) {
                             navigate(`/pay-extension/${b.id}`);
-                          } else if (!b.depositCollected && b.depositAmount > 0) {
-                            navigate(`/pay-balance/${b.id}?type=deposit`);
                           } else {
                             navigate(`/pay-balance/${b.id}`);
                           }
