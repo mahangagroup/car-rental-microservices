@@ -107,6 +107,17 @@ const PhotoUploadSection: React.FC<{
 
 const TripAuditPage: React.FC = () => {
   const { bookingId }    = useParams<{ bookingId: string }>();
+
+  useEffect(() => {
+    const hash = window.location.hash;
+    if (hash) {
+      setTimeout(() => {
+        const el = document.querySelector(hash);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 800);
+    }
+  }, []);
+
   const { userId, roles } = useAuth() as any;
   const navigate          = useNavigate();
   const isAdmin           = roles?.includes("ADMIN") || roles?.includes("DELEGATE_MANAGER");
@@ -318,7 +329,7 @@ const TripAuditPage: React.FC = () => {
         <Stepper activeStep={activeStep} orientation="vertical">
 
           {/* Step 0: Identity Verification — skipped for renewal bookings */}
-          {!isRenewal && <Step completed={identityDone}>
+          {!isRenewal && <Step completed={identityDone} id="section-identity">
             <StepLabel>
               <Stack direction="row" spacing={1} alignItems="center">
                 <Typography fontWeight={600}>Identity Verification</Typography>
@@ -381,7 +392,7 @@ const TripAuditPage: React.FC = () => {
           </Step>}
 
           {/* Step 2: Check-In — for renewals shows as Mileage & Condition Check */}
-          <Step completed={checkinDone} active={checkinReady && !checkinDone}>
+          <Step completed={checkinDone} active={checkinReady && !checkinDone} id="section-checkin">
             <StepLabel>
               <Stack direction="row" spacing={1} alignItems="center">
                 <Typography fontWeight={600}>Check-In</Typography>

@@ -534,12 +534,12 @@ const DashboardPage: React.FC = () => {
                       Messages{unread > 0 ? ` (${unread})` : ""}
                     </Button>
                     <Button variant="outlined" size="small"
-                      onClick={() => navigate(`/bookings/${b.id}/audit`)}
+                      onClick={() => navigate(`/bookings/${b.id}/audit#section-identity`)}
                       sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem" }}>
                       🪪 ID Verification
                     </Button>
                     <Button variant="outlined" size="small"
-                      onClick={() => navigate(`/bookings/${b.id}/audit`)}
+                      onClick={() => navigate(`/bookings/${b.id}/audit#section-checkin`)}
                       sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem" }}>
                       🚗 Trip Check-in
                     </Button>
