@@ -348,8 +348,9 @@ const DashboardPage: React.FC = () => {
 
       {/* ── Identity verification tracker ── */}
       {activeBookings.map((b: any) => {
-        const isVerified = userProfile?.dlValid;
-        const isPending = userProfile?.dlStatus === "PENDING_REVIEW";
+        const audit = auditData[b.id];
+        const isVerified = audit?.identityStatus === "VERIFIED" || audit?.identityStatus === "APPROVED";
+        const isPending = audit?.identityStatus === "SUBMITTED" || audit?.identityStatus === "PENDING_REVIEW" || audit?.identityStatus === "PENDING";
         const hoursToStart = dayjs(b.startDate).diff(dayjs(), "hour");
         const isUrgent = !isVerified && !isPending && hoursToStart <= 24 && hoursToStart >= 0;
         const isOverdue = !isVerified && !isPending && hoursToStart < 0;
