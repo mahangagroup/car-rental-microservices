@@ -1020,6 +1020,10 @@ public class BookingController {
             b.setRentalCashPaid(Double.parseDouble(body.get("rentalCashPaid").toString()));
         if (body.containsKey("depositCardPaid"))
             b.setDepositCardPaid(Double.parseDouble(body.get("depositCardPaid").toString()));
+        if (body.containsKey("depositCashPaid"))
+            b.setDepositCashPaid(Double.parseDouble(body.get("depositCashPaid").toString()));
+        if (body.containsKey("depositCollected"))
+            b.setDepositCollected(Boolean.parseBoolean(body.get("depositCollected").toString()));
         if (body.containsKey("depositAmount"))
             b.setDepositAmount(Double.parseDouble(body.get("depositAmount").toString()));
         if (body.containsKey("grandTotal"))
