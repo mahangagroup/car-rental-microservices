@@ -355,6 +355,20 @@ const AdminBookingDetail: React.FC = () => {
         }}>
         🪪 Copy Verify Link
       </Button>
+      <Button variant="outlined" size="small" color="success"
+        sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}
+        onClick={async () => {
+          if (!window.confirm("Mark identity as manually verified for this booking?")) return;
+          try {
+            await api.post(`/api/bookings/${booking.id}/audit/identity/manual-verify`);
+            setSuccess("Identity marked as verified.");
+            load();
+          } catch (e: any) {
+            setError(e?.response?.data?.error || "Failed to mark identity verified.");
+          }
+        }}>
+        ✅ Mark ID Verified
+      </Button>
       <Button variant="outlined" size="small" color="secondary"
         onClick={() => {
           setInvoiceAmount(booking.grandTotal?.toFixed(2) || "");

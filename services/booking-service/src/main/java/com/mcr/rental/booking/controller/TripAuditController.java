@@ -86,6 +86,23 @@ public class TripAuditController {
 
     // ── Identity Verification ───────────────────────────────────────────────
 
+    // POST /audit/identity/manual-verify — admin manually marks identity as verified
+    @PostMapping("/identity/manual-verify")
+    public ResponseEntity<?> manualVerifyIdentity(
+            @PathVariable("bookingId") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+        try {
+            TripAudit audit = getOrCreate(bookingId, null);
+            audit.setIdentityStatus("VERIFIED");
+            audit.setIdentityVerifiedAt(java.time.Instant.now());
+            auditRepo.save(audit);
+            System.out.println("[TripAudit] Identity manually verified for booking " + bookingId);
+            return ResponseEntity.ok(Map.of("status", "VERIFIED", "bookingId", bookingId));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     // POST /audit/identity/start — create Stripe Identity session
     @PostMapping("/identity/start")
     public ResponseEntity<?> startIdentityVerification(
