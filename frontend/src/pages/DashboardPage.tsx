@@ -351,6 +351,74 @@ const DashboardPage: React.FC = () => {
         </Paper>
       )}
 
+      {/* ── Identity verification tracker ── */}
+      {activeBookings.map((b: any) => {
+        const isVerified = userProfile?.dlValid;
+        const isPending = userProfile?.dlStatus === "PENDING_REVIEW";
+        const hoursToStart = dayjs(b.startDate).diff(dayjs(), "hour");
+        const isUrgent = !isVerified && !isPending && hoursToStart <= 24 && hoursToStart >= 0;
+        const isOverdue = !isVerified && !isPending && hoursToStart < 0;
+
+        if (isVerified) return (
+          <Paper key={b.id + "-id"} sx={{ p: 1.5, mb: 1.5, borderRadius: 3, border: "2px solid #2e7d32", backgroundColor: "#f1f8e9" }}>
+            <Stack direction="row" alignItems="center" spacing={1.5}>
+              <Box sx={{ width: 32, height: 32, borderRadius: "50%", backgroundColor: "#2e7d32", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700 }}>✓</Box>
+              <Box>
+                <Typography fontWeight={700} fontSize={13} color="#2e7d32">Identity Verified</Typography>
+                <Typography variant="caption" color="#388e3c">Your identity has been confirmed — you are all set!</Typography>
+              </Box>
+            </Stack>
+          </Paper>
+        );
+
+        if (isPending) return (
+          <Paper key={b.id + "-id"} sx={{ p: 1.5, mb: 1.5, borderRadius: 3, border: "2px solid #1565C0", backgroundColor: "#e3f2fd" }}>
+            <Stack direction="row" alignItems="center" spacing={1.5}>
+              <Box sx={{ width: 32, height: 32, borderRadius: "50%", backgroundColor: "#1565C0", display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontSize: 14 }}>⏳</Box>
+              <Box>
+                <Typography fontWeight={700} fontSize={13} color="#1565C0">Identity Under Review</Typography>
+                <Typography variant="caption" color="#1976D2">We are reviewing your documents — usually within 24 hours</Typography>
+              </Box>
+            </Stack>
+          </Paper>
+        );
+
+        const bgColor = isUrgent || isOverdue ? "#ffebee" : "#fff8e1";
+        const borderColor = isUrgent || isOverdue ? "#c62828" : "#f57c00";
+        const textColor = isUrgent || isOverdue ? "#c62828" : "#e65100";
+        const btnColor = isUrgent || isOverdue ? "#c62828" : "#f57c00";
+        const label = isOverdue ? "Identity Verification Overdue"
+          : isUrgent ? "Identity Verification Required — Trip starts soon!"
+          : "Identity Verification Required";
+        const sub = isOverdue ? "Your trip has started but verification is incomplete"
+          : isUrgent ? "Trip starts in " + hoursToStart + " hour" + (hoursToStart !== 1 ? "s" : "") + " — verify now!"
+          : "Complete before your trip on " + dayjs(b.startDate).format("MMM D");
+
+        return (
+          <Paper key={b.id + "-id"} sx={{ p: 1.5, mb: 1.5, borderRadius: 3, border: "2px solid " + borderColor, backgroundColor: bgColor }}>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1}>
+              <Stack direction="row" alignItems="center" spacing={1.5}>
+                <Box sx={{ width: 32, height: 32, borderRadius: "50%", backgroundColor: btnColor, display: "flex", alignItems: "center", justifyContent: "center", color: "white", fontWeight: 700, fontSize: 14 }}>!</Box>
+                <Box>
+                  <Typography fontWeight={700} fontSize={13} color={textColor}>{label}</Typography>
+                  <Typography variant="caption" color={textColor}>{sub}</Typography>
+                </Box>
+              </Stack>
+              <Button size="small" variant="contained"
+                sx={{ backgroundColor: btnColor, fontWeight: 700, textTransform: "none", whiteSpace: "nowrap", "&:hover": { backgroundColor: btnColor } }}
+                onClick={async () => {
+                  try {
+                    const r = await api.post("/api/bookings/" + b.id + "/audit/identity/start");
+                    if (r.data?.verificationUrl) window.location.href = r.data.verificationUrl;
+                  } catch (e: any) { alert(e?.response?.data?.error || "Failed to start verification."); }
+                }}>
+                Verify ID now
+              </Button>
+            </Stack>
+          </Paper>
+        );
+      })}
+
       {/* ── Identity verification banner — show above booking if not verified ── */}
       {activeBookings.length > 0 && !userProfile?.dlValid && userProfile?.dlStatus !== "PENDING_REVIEW" && (
         <Paper sx={{ p: 2, mb: 2, borderRadius: 3, border: "2px solid #f57c00", backgroundColor: "#fff8e1" }}>
