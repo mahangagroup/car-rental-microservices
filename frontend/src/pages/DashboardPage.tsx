@@ -77,6 +77,7 @@ const DashboardPage: React.FC = () => {
 
   // Extend state
   const [extendBooking,   setExtendBooking]   = useState<any>(null);
+  const [auditData,       setAuditData]       = useState<Record<string, any>>({});
   const [newEndDate,      setNewEndDate]      = useState<any>(null);
   const [extendPreview,   setExtendPreview]   = useState<any>(null);
   const [extendLoading,   setExtendLoading]   = useState(false);
