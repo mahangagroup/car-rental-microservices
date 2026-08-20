@@ -927,14 +927,40 @@ public class AdminBookingController {
             Booking b = new Booking();
             b.setUserId(body.getOrDefault("userId", "").toString());
             b.setVehicleId(body.getOrDefault("vehicleId", "").toString());
-            String startStr = body.get("startDate").toString();
-            String endStr   = body.get("endDate").toString();
-            if (!startStr.contains("T")) startStr = startStr + "T17:00:00Z";
-            if (!endStr.contains("T"))   endStr   = endStr   + "T17:00:00Z";
+            String startStr   = body.get("startDate").toString();
+            String endStr     = body.get("endDate").toString();
+            String pickupTime = body.getOrDefault("pickupTime", "10:00").toString();
+            String dropoffTime2 = body.getOrDefault("dropoffTime", "18:00").toString();
+
+            // Incorporate pickup/dropoff times into start/end dates
+            if (!startStr.contains("T")) {
+                try {
+                    String[] pt = pickupTime.split(":");
+                    int ph = Integer.parseInt(pt[0]), pm = Integer.parseInt(pt[1]);
+                    // Convert CST to UTC (CST = UTC-6, CDT = UTC-5; use UTC-5 for CDT)
+                    int utcH = (ph + 5) % 24;
+                    startStr = startStr + String.format("T%02d:%02d:00Z", utcH, pm);
+                } catch (Exception ex) { startStr = startStr + "T17:00:00Z"; }
+            }
+            if (!endStr.contains("T")) {
+                try {
+                    String[] dt = dropoffTime2.split(":");
+                    int dh = Integer.parseInt(dt[0]), dm = Integer.parseInt(dt[1]);
+                    int utcH = (dh + 5) % 24;
+                    // If dropoff is midnight or after, it spills to next day
+                    boolean nextDay = (dh + 5) >= 24;
+                    if (nextDay) {
+                        java.time.LocalDate endD = java.time.LocalDate.parse(endStr).plusDays(1);
+                        endStr = endD.toString() + String.format("T%02d:%02d:00Z", utcH, dm);
+                    } else {
+                        endStr = endStr + String.format("T%02d:%02d:00Z", utcH, dm);
+                    }
+                } catch (Exception ex) { endStr = endStr + "T23:00:00Z"; }
+            }
             b.setStartDate(Instant.parse(startStr));
             b.setEndDate(Instant.parse(endStr));
-            b.setPickupTime(body.getOrDefault("pickupTime", "10:00").toString());
-            b.setDropoffTime(body.getOrDefault("dropoffTime", "10:00").toString());
+            b.setPickupTime(pickupTime);
+            b.setDropoffTime(dropoffTime2);
             b.setRentalType(body.getOrDefault("rentalType", "DAILY").toString());
             b.setMileageOption(body.getOrDefault("mileageOption", "UNLIMITED").toString());
             b.setRideshareBooking(Boolean.parseBoolean(body.getOrDefault("rideshareBooking","false").toString()));
