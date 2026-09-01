@@ -810,6 +810,8 @@ public class PaymentController {
                     .setAmount((long)(balanceDue * 100))
                     .setCurrency("usd")
                     .setDescription("Balance payment for booking #" + bookingId.substring(Math.max(0,bookingId.length()-8)).toUpperCase())
+                    .putMetadata("bookingId", bookingId)
+                    .putMetadata("type", "RENTAL_PAYMENT")
                     .build();
             com.stripe.model.PaymentIntent pi = com.stripe.model.PaymentIntent.create(params);
             return ResponseEntity.ok(java.util.Map.of("clientSecret", pi.getClientSecret()));
