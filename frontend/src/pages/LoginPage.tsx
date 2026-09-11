@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { GoogleOAuthProvider, GoogleLogin } from "@react-oauth/google";
 import {
   Box, Paper, TextField, Button, Typography, Stack,
   Divider, Alert, CircularProgress
@@ -21,7 +20,7 @@ const LoginPage: React.FC = () => {
   const [mode, setMode] = useState<Mode>("login");
 
   // Login
-  const [email, setEmail]       = useState("");
+  const [email, setEmail]       = useState(localStorage.getItem("mcr_saved_email") || "");
   const [password, setPassword] = useState("");
 
   // Forgot / OTP
@@ -44,6 +43,11 @@ const LoginPage: React.FC = () => {
     try {
       const res = await api.post("/api/auth/login", { email, password });
       setTokens(res.data.accessToken, res.data.refreshToken);
+                if (localStorage.getItem("mcr_remember")) {
+                  localStorage.setItem("mcr_saved_email", email);
+                } else {
+                  localStorage.removeItem("mcr_saved_email");
+                }
       // Check for pending bookings after login
       try {
         const { userId: uid } = res.data;
@@ -129,6 +133,19 @@ const LoginPage: React.FC = () => {
                 Forgot password?
               </Button>
               {error && <Alert severity="error">{error}</Alert>}
+              <Stack direction="row" alignItems="center" justifyContent="space-between">
+                <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer", fontSize: 14 }}>
+                  <input type="checkbox" id="rememberMe"
+                    defaultChecked={!!localStorage.getItem("mcr_remember")}
+                    onChange={e => {
+                      if (e.target.checked) localStorage.setItem("mcr_remember", "1");
+                      else localStorage.removeItem("mcr_remember");
+                    }}
+                    style={{ width: 16, height: 16 }}
+                  />
+                  Remember me on this device
+                </label>
+              </Stack>
               <Button
                 type="submit" variant="contained" fullWidth
                 disabled={loading}
@@ -138,40 +155,7 @@ const LoginPage: React.FC = () => {
               </Button>
             </Stack>
           </form>
-          <Divider sx={{ my: 2 }}>or</Divider>
-          <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID || "202873429506-aau93hal3s9d7ne39pnm4tvlfefcdikf.apps.googleusercontent.com"}>
-            <Box sx={{ width: "100%", display: "flex", justifyContent: "center" }}>
-              <GoogleLogin
-                onSuccess={async (credentialResponse) => {
-                  try {
-                    const res = await api.post("/api/auth/google", {
-                      idToken: credentialResponse.credential
-                    });
-                    setTokens(res.data.accessToken, res.data.refreshToken);
-                    const uid = res.data.userId;
-                    try {
-                      const bRes = await api.get(`/api/bookings/user/${uid}`);
-                      const bookings = Array.isArray(bRes.data) ? bRes.data : [];
-                      const pending = bookings.find((b: any) =>
-                        ["LICENSE_REVIEW","REQUESTED"].includes(b.status)
-                      );
-                      if (redirectTo) navigate(redirectTo);
-                      else if (pending) navigate(`/book/${pending.vehicleId}?resume=${pending.id}`);
-                      else navigate("/dashboard");
-                    } catch { navigate(redirectTo || "/dashboard"); }
-                  } catch (e: any) {
-                    setError(e?.response?.data?.error || "Google login failed.");
-                  }
-                }}
-                onError={() => setError("Google login failed.")}
-                width="368"
-                text="continue_with"
-                shape="rectangular"
-                size="large"
-              />
-            </Box>
-          </GoogleOAuthProvider>
-          <Divider sx={{ my: 2 }} />
+
           <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
             <Typography variant="body2" color="text.secondary">Don't have an account?</Typography>
             <Button
