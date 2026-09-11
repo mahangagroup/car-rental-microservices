@@ -744,11 +744,31 @@ public class BookingController {
                 System.err.println("[ExtendCustomer] Failed to notify customer of renewal: " + e.getMessage());
             }
 
+            // Create PaymentIntent with bookingId metadata so webhook can auto-record payment
+            String renewalClientSecret = null;
+            try {
+                com.stripe.Stripe.apiKey = stripeSecretKey;
+                com.stripe.param.PaymentIntentCreateParams piParams =
+                    com.stripe.param.PaymentIntentCreateParams.builder()
+                        .setAmount((long)(totalCost * 100))
+                        .setCurrency("usd")
+                        .setDescription("MCR Car Rental renewal #" + renewal.getId().substring(Math.max(0, renewal.getId().length()-8)).toUpperCase())
+                        .putMetadata("bookingId", renewal.getId())
+                        .putMetadata("type", "RENTAL_PAYMENT")
+                        .setAutomaticPaymentMethods(com.stripe.param.PaymentIntentCreateParams.AutomaticPaymentMethods.builder().setEnabled(true).build())
+                        .build();
+                com.stripe.model.PaymentIntent pi = com.stripe.model.PaymentIntent.create(piParams);
+                renewalClientSecret = pi.getClientSecret();
+            } catch (Exception piEx) {
+                System.err.println("[ExtendCustomer] Failed to create PaymentIntent for renewal: " + piEx.getMessage());
+            }
+
             return ResponseEntity.ok(Map.of(
                 "status", "renewal_pending",
                 "renewalBookingId", renewal.getId(),
                 "message", "Your extension has been submitted for approval. You'll receive a new agreement to sign shortly.",
-                "totalCost", totalCost
+                "totalCost", totalCost,
+                "clientSecret", renewalClientSecret != null ? renewalClientSecret : ""
             ));
         }
 
