@@ -1233,16 +1233,14 @@ public class AdminBookingController {
             return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
 
         List<RentalContract> contracts = contractRepo.findByBookingId(bookingId);
+        String type   = body.getOrDefault("type", "CASH").toString();
+        double amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
+
         if (!contracts.isEmpty()) {
             RentalContract c = contracts.get(contracts.size() - 1);
-            String type   = body.getOrDefault("type", "CASH").toString();
-            double amount = Double.parseDouble(body.getOrDefault("amount", "0").toString());
-
             if ("CASH".equals(type)) c.setCashPaid(c.getCashPaid() + amount);
             else                      c.setCardPaid(c.getCardPaid() + amount);
-
             c.setBalanceDue(Math.max(0, c.getTotalAmount() - c.getCashPaid() - c.getCardPaid()));
-
             List<String> notes = c.getPaymentNotes() != null ? new ArrayList<>(c.getPaymentNotes()) : new ArrayList<>();
             notes.add(type + " $" + amount
                 + (body.containsKey("reference") ? " ref:" + body.get("reference") : "")
@@ -1252,6 +1250,21 @@ public class AdminBookingController {
             c.setUpdatedAt(Instant.now());
             contractRepo.save(c);
         }
+
+        // Also update booking payment fields so Payment Ledger reflects correctly
+        bookingRepo.findById(bookingId).ifPresent(b -> {
+            if ("CASH".equalsIgnoreCase(type)) {
+                b.setRentalCashPaid(b.getRentalCashPaid() + amount);
+            } else {
+                b.setRentalCardPaid(b.getRentalCardPaid() + amount);
+            }
+            double totalPaid = b.getRentalCardPaid() + b.getRentalCashPaid();
+            if (totalPaid >= b.getGrandTotal() - 0.01) {
+                b.setRentalFeeCollected(true);
+            }
+            bookingRepo.save(b);
+            System.out.println("[AdminBooking] Payment recorded on booking " + bookingId + " type=" + type + " amount=" + amount);
+        });
 
         return ResponseEntity.ok(Map.of("status", "recorded", "message", "Payment recorded successfully"));
     }
