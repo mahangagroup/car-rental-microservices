@@ -79,6 +79,7 @@ const DashboardPage: React.FC = () => {
   const [extendBooking,   setExtendBooking]   = useState<any>(null);
   const [auditData,       setAuditData]       = useState<Record<string, any>>({});
   const [newEndDate,      setNewEndDate]      = useState<any>(null);
+  const [newDropoffTime,  setNewDropoffTime]  = useState<string>("");
   const [extendPreview,   setExtendPreview]   = useState<any>(null);
   const [extendLoading,   setExtendLoading]   = useState(false);
   const [extendError,     setExtendError]     = useState<string|null>(null);
@@ -808,6 +809,22 @@ const DashboardPage: React.FC = () => {
                             onChange={(d: Dayjs | null) => { setNewEndDate(d); setExtendPreview(null); }}
                             minDate={dayjs(b.endDate).add(1, "day")}
                             slotProps={{ textField: { fullWidth: true, size: "small" } }}/>
+                          <TextField select fullWidth size="small" label="Return time (optional)"
+                            value={newDropoffTime}
+                            onChange={e => { setNewDropoffTime(e.target.value); setExtendPreview(null); }}
+                            SelectProps={{ native: true }}>
+                            <option value="">Same as current ({b.dropoffTime || "06:00"})</option>
+                            <option value="07:00">7:00 AM</option>
+                            <option value="08:00">8:00 AM</option>
+                            <option value="09:00">9:00 AM</option>
+                            <option value="10:00">10:00 AM</option>
+                            <option value="12:00">12:00 PM</option>
+                            <option value="14:00">2:00 PM</option>
+                            <option value="16:00">4:00 PM</option>
+                            <option value="18:00">6:00 PM</option>
+                            <option value="20:00">8:00 PM</option>
+                            <option value="22:00">10:00 PM</option>
+                          </TextField>
                         </LocalizationProvider>
                         {newEndDate && !extendPreview && (
                           <Button fullWidth variant="contained" disabled={extendLoading}
@@ -815,7 +832,9 @@ const DashboardPage: React.FC = () => {
                               setExtendLoading(true); setExtendError(null);
                               try {
                                 const r = await api.post(`/api/bookings/${b.id}/extend-preview`, {
-                                  newEndDate: newEndDate.toISOString()
+                                  newEndDate: newEndDate.toISOString(),
+                                dropoffTime: newDropoffTime || b.dropoffTime,
+                                  dropoffTime: newDropoffTime || b.dropoffTime
                                 });
                                 setExtendPreview(r.data);
                               } catch (e: any) {
@@ -867,7 +886,7 @@ const DashboardPage: React.FC = () => {
                                 </Typography>
                               </Stack>
                               <Typography variant="caption" color="text.secondary">
-                                New return: {dayjs(extendPreview.newEndDate).format("MMM D, YYYY")} · 6:00 PM
+                                New return: {dayjs(extendPreview.newEndDate).format("MMM D, YYYY")} · {newDropoffTime ? newDropoffTime : (b.dropoffTime || "06:00")}
                               </Typography>
                             </Box>
                           );

@@ -543,6 +543,7 @@ public class BookingController {
         Booking b = opt.get();
 
         boolean weeklyExtension = Boolean.parseBoolean(body.getOrDefault("weeklyExtension", "false").toString());
+        String newDropoffTime = body.containsKey("dropoffTime") ? body.get("dropoffTime").toString() : null;
 
         Instant newEndDate;
         if (weeklyExtension) {
@@ -553,6 +554,23 @@ public class BookingController {
                 return ResponseEntity.badRequest().body(Map.of("error", "newEndDate is required"));
             try { newEndDate = Instant.parse(newEndStr); }
             catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid date format")); }
+        }
+
+        // If customer selected a different dropoff time, adjust the end date accordingly
+        if (newDropoffTime != null && !newDropoffTime.isBlank()) {
+            try {
+                String[] parts = newDropoffTime.split(":");
+                int hour = Integer.parseInt(parts[0]);
+                int minute = Integer.parseInt(parts[1]);
+                // Convert CST to UTC (CDT = UTC-5)
+                int utcHour = (hour + 5) % 24;
+                boolean nextDay = (hour + 5) >= 24;
+                java.time.LocalDate endDate = java.time.LocalDate.ofInstant(newEndDate, java.time.ZoneId.of("America/Chicago"));
+                if (nextDay) endDate = endDate.plusDays(1);
+                newEndDate = endDate.atTime(utcHour, minute).toInstant(java.time.ZoneOffset.UTC);
+            } catch (Exception timeEx) {
+                System.err.println("[ExtendPreview] Failed to parse dropoffTime: " + timeEx.getMessage());
+            }
         }
 
         if (!newEndDate.isAfter(b.getEndDate()))
@@ -777,6 +795,10 @@ public class BookingController {
             currentEnd, newEndDate, additionalDays, extensionCost, taxAmount, totalCost, userId, "Customer extension"));
         b.setEndDate(newEndDate);
         b.setRentalDays(b.getRentalDays() + additionalDays);
+        // Update dropoff time if customer selected a new one
+        if (body.containsKey("dropoffTime") && !body.get("dropoffTime").toString().isBlank()) {
+            b.setDropoffTime(body.get("dropoffTime").toString());
+        }
         b.setTripEndingNotificationSent(false);
         b.setTripEnding4HrSent(false);
         b.setTripEnding1HrSent(false);
