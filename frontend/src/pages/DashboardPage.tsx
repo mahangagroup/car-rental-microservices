@@ -581,7 +581,7 @@ const DashboardPage: React.FC = () => {
                       sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem" }}>
                       🚗 Trip Check-in
                     </Button>
-                    {b.status === "CONFIRMED" && (
+                    {b.status === "CONFIRMED" && b.extensionPaymentStatus !== "PENDING_ADMIN_APPROVAL" && (
                       <Button variant="outlined" size="small" startIcon={<CalendarMonthIcon/>}
                         onClick={() => {
                           setExtendBooking(isExtending ? null : b);
@@ -748,6 +748,11 @@ const DashboardPage: React.FC = () => {
                   <Box sx={{ borderTop: "1px solid", borderColor: "divider", p: 2,
                     backgroundColor: "#fafafa" }}>
                     {extendError && <Alert severity="error" sx={{ mb: 2 }}>{extendError}</Alert>}
+                    {b.extensionPaymentStatus === "PENDING_ADMIN_APPROVAL" && (
+                      <Alert severity="info" sx={{ mb: 2, borderRadius: 2 }}>
+                        ⏳ Your extension payment was received and is awaiting approval. Your trip dates will be updated shortly. Questions? Call (469) 215-5413.
+                      </Alert>
+                    )}
                     {extendSuccess && <Alert severity="success" sx={{ mb: 2 }}>Trip extended!</Alert>}
 
                     {!extendPreview && !extendSecret && (
