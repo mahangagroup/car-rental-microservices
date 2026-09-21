@@ -581,9 +581,13 @@ const DashboardPage: React.FC = () => {
                       sx={{ textTransform: "none", borderRadius: 2, fontSize: "0.78rem" }}>
                       🚗 Trip Check-in
                     </Button>
-                    {b.status === "CONFIRMED" && b.extensionPaymentStatus !== "PENDING_ADMIN_APPROVAL" && (
+                    {b.status === "CONFIRMED" && (
                       <Button variant="outlined" size="small" startIcon={<CalendarMonthIcon/>}
                         onClick={() => {
+                          if (b.extensionPaymentStatus === "PENDING_ADMIN_APPROVAL") {
+                            setExtendBooking(isExtending ? null : b);
+                            return;
+                          }
                           setExtendBooking(isExtending ? null : b);
                           setExtendPreview(null); setExtendError(null);
                           setExtendSecret(null);  setNewEndDate(null);
