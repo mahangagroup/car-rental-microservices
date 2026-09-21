@@ -844,7 +844,7 @@ public class AdminBookingController {
                         + "<div style='padding:24px;'>"
                         + "<h2 style='color:#2e7d32;'>✅ Extension Approved!</h2>"
                         + "<p>Hi " + displayName + ", your trip extension has been approved.</p>"
-                        + "<p>Your new return date is: <strong>" + newEnd.toString().substring(0,10) + "</strong></p>"
+                        + "<p>Your new return date is: <strong>" + java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a z").withZone(java.time.ZoneId.of("America/Chicago")).format(newEnd) + "</strong></p>"
                         + "</div></div>");
                 }
                 if (userPhone != null && !userPhone.isBlank()) {

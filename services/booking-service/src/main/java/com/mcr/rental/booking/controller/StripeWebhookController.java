@@ -325,7 +325,7 @@ public class StripeWebhookController {
                                     "<div style='font-family:Arial;padding:20px;'>"
                                     + "<h2 style='color:#1565C0;'>Extension Payment Received</h2>"
                                     + "<p>Booking <strong>#" + shortId + "</strong> extension payment received — awaiting your approval.</p>"
-                                    + "<p>New end date would be: <strong>" + pendingDate + "</strong></p>"
+                                    + "<p>New end date would be: <strong>" + java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a z").withZone(java.time.ZoneId.of("America/Chicago")).format(java.time.Instant.parse(pendingDate)) + "</strong></p>"
                                     + "<div style='margin:20px 0;'>"
                                     + "<a href='https://drivemcr.com/admin/bookings/" + finalBookingId + "' "
                                     + "style='background:#1565C0;color:white;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:bold;'>Review & Approve Extension →</a>"
