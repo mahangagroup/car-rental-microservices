@@ -132,9 +132,10 @@ public class StripeWebhookController {
                     }
                 }
 
-                if (intent != null) {
-                    String bookingId      = intent.getMetadata().get("bookingId");
-                    double amount         = intent.getAmountReceived() / 100.0;
+                final PaymentIntent finalIntent = intent;
+                if (finalIntent != null) {
+                    String bookingId      = finalIntent.getMetadata().get("bookingId");
+                    double amount         = finalIntent.getAmountReceived() / 100.0;
 
                     String shortId = bookingId != null
                         ? bookingId.substring(Math.max(0, bookingId.length() - 8)).toUpperCase()
@@ -156,10 +157,10 @@ public class StripeWebhookController {
 
                     if (bookingId != null) {
                         bookingRepo.findById(bookingId).ifPresent(b -> {
-                            String type = intent.getMetadata().getOrDefault("type", "rental");
+                            String type = finalIntent.getMetadata().getOrDefault("type", "rental");
                             if ("SECURITY_DEPOSIT".equals(type)) {
                                 b.setDepositCardPaid(amount);
-                                b.setDepositPaymentIntentId(intent.getId());
+                                b.setDepositPaymentIntentId(finalIntent.getId());
                                 b.setDepositCollected(true);
                             } else {
                                 b.setRentalCardPaid(amount);
