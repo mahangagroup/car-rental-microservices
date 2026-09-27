@@ -757,6 +757,18 @@ const DashboardPage: React.FC = () => {
                         ⏳ Your extension payment was received and is awaiting approval. Your trip dates will be updated shortly. Questions? Call (469) 215-5413.
                       </Alert>
                     )}
+                    {balanceDue > 0.01 && b.extensionPaymentStatus !== "PENDING_ADMIN_APPROVAL" && (
+                      <Alert severity="warning" sx={{ mb: 2, borderRadius: 2 }}
+                        action={
+                          <Button size="small" color="warning" variant="contained"
+                            sx={{ fontWeight: 700, textTransform: "none" }}
+                            onClick={() => navigate(`/pay-balance/${b.id}`)}>
+                            Pay ${balanceDue.toFixed(2)}
+                          </Button>
+                        }>
+                        You have an outstanding balance of <strong>${balanceDue.toFixed(2)}</strong>. Please pay your balance before extending.
+                      </Alert>
+                    )}
                     {extendSuccess && <Alert severity="success" sx={{ mb: 2 }}>Trip extended!</Alert>}
 
                     {!extendPreview && !extendSecret && (
