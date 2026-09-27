@@ -584,6 +584,16 @@ public class BookingController {
                 " that must be paid before extending further. Please pay your balance first."));
         }
 
+        // Use custom weekly rate if set — bypasses daily rate calculation
+        double effectiveExtensionCost;
+        long extensionDays2 = java.time.Duration.between(b.getEndDate(), newEndDate).toDays();
+        if (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) {
+            double weeks = extensionDays2 / 7.0;
+            effectiveExtensionCost = Math.round(b.getCustomWeeklyRate() * weeks * 100.0) / 100.0;
+        } else {
+            effectiveExtensionCost = -1; // use normal calculation
+        }
+
         RentalSettings extSettings = settingsRepo.findById("global").orElse(new RentalSettings());
         int bufferHours = extSettings.getDropoffBufferHours();
         Instant bufferedNewEnd = newEndDate.plusSeconds(bufferHours * 3600L);
@@ -606,7 +616,12 @@ public class BookingController {
 
         int additionalDays = (int) java.time.Duration.between(currentEnd, newEndDate).toDays();
         double extensionCost;
-        if (weeklyExtension) {
+
+        // Use custom weekly rate if set — flat price override
+        if (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) {
+            double weeks = additionalDays / 7.0;
+            extensionCost = Math.round(b.getCustomWeeklyRate() * weeks * 100.0) / 100.0;
+        } else if (weeklyExtension) {
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             extensionCost = (vehicle != null && vehicle.getWeeklyRate() != null)
                 ? vehicle.getWeeklyRate()
@@ -614,7 +629,10 @@ public class BookingController {
         } else {
             extensionCost = additionalDays * b.getDailyRate();
         }
-        double taxAmount     = Math.round(extensionCost * (TAX_RATE / 100.0) * 100.0) / 100.0;
+
+        // Use booking taxRate (0 if custom weekly rate with no tax)
+        double effectiveTaxRate = (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) ? 0.0 : TAX_RATE;
+        double taxAmount     = Math.round(extensionCost * (effectiveTaxRate / 100.0) * 100.0) / 100.0;
         double totalCost     = Math.round((extensionCost + taxAmount) * 100.0) / 100.0;
 
         return ResponseEntity.ok(Map.of(
@@ -659,7 +677,12 @@ public class BookingController {
         Instant currentEnd = b.getEndDate();
         int additionalDays = (int) java.time.Duration.between(currentEnd, newEndDate).toDays();
         double extensionCost;
-        if (weeklyExtension) {
+
+        // Use custom weekly rate if set — flat price override
+        if (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) {
+            double weeks = additionalDays / 7.0;
+            extensionCost = Math.round(b.getCustomWeeklyRate() * weeks * 100.0) / 100.0;
+        } else if (weeklyExtension) {
             VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
             extensionCost = (vehicle != null && vehicle.getWeeklyRate() != null)
                 ? vehicle.getWeeklyRate()
@@ -667,7 +690,9 @@ public class BookingController {
         } else {
             extensionCost = additionalDays * b.getDailyRate();
         }
-        double taxAmount     = Math.round(extensionCost * (TAX_RATE / 100.0) * 100.0) / 100.0;
+
+        double effectiveTaxRate = (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) ? 0.0 : TAX_RATE;
+        double taxAmount     = Math.round(extensionCost * (effectiveTaxRate / 100.0) * 100.0) / 100.0;
         double totalCost     = Math.round((extensionCost + taxAmount) * 100.0) / 100.0;
 
         // ── Check $500 threshold — create renewal booking instead ──────────
@@ -1066,6 +1091,10 @@ public class BookingController {
             b.setDepositCashPaid(Double.parseDouble(body.get("depositCashPaid").toString()));
         if (body.containsKey("depositCollected"))
             b.setDepositCollected(Boolean.parseBoolean(body.get("depositCollected").toString()));
+        if (body.containsKey("customWeeklyRate")) {
+            Object v = body.get("customWeeklyRate");
+            b.setCustomWeeklyRate(v == null ? null : Double.parseDouble(v.toString()));
+        }
         if (body.containsKey("depositAmount"))
             b.setDepositAmount(Double.parseDouble(body.get("depositAmount").toString()));
         if (body.containsKey("grandTotal"))

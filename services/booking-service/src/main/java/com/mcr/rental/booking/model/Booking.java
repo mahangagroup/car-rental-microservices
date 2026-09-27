@@ -39,6 +39,7 @@ public class Booking {
 
     private boolean rideshareBooking;
     private boolean autoExtend         = false;
+    private Double  customWeeklyRate     = null; // flat weekly rate override — bypasses dailyRate * days calculation
     private String  stripeSubscriptionId = null; // if true, system auto-generates daily extension invoice
     private String  depositPaymentIntentId;
     private String  renterAddress;
@@ -231,6 +232,8 @@ public class Booking {
     public void setRideshareBooking(boolean rideshareBooking) { this.rideshareBooking = rideshareBooking; }
     public boolean isAutoExtend()              { return autoExtend; }
     public void    setAutoExtend(boolean v)    { this.autoExtend = v; }
+    public Double  getCustomWeeklyRate()        { return customWeeklyRate; }
+    public void    setCustomWeeklyRate(Double v){ this.customWeeklyRate = v; }
     public String  getStripeSubscriptionId()   { return stripeSubscriptionId; }
     public void    setStripeSubscriptionId(String v) { this.stripeSubscriptionId = v; }
 

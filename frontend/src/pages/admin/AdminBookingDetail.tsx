@@ -603,6 +603,24 @@ const AdminBookingDetail: React.FC = () => {
               onClick={() => { setNewDepositAmount(booking.depositAmount?.toFixed(2) || "100"); setEditDepositOpen(true); }}>
               ✏️ Edit Deposit
             </Button>
+            <Button size="small" variant="outlined" color="secondary"
+              sx={{ mt: 1, ml: 1, textTransform: "none", fontSize: "0.75rem" }}
+              onClick={async () => {
+                const rate = window.prompt("Set custom weekly rate (leave blank to clear):", booking.customWeeklyRate?.toFixed(2) || "");
+                if (rate === null) return;
+                try {
+                  await api.put(`/api/bookings/${booking.id}`, {
+                    customWeeklyRate: rate.trim() === "" ? null : parseFloat(rate),
+                    taxRate: rate.trim() === "" ? 8.25 : 0.0
+                  });
+                  setSuccess(rate.trim() === "" ? "Custom rate cleared." : `Custom weekly rate set to $${parseFloat(rate).toFixed(2)}/wk`);
+                  load();
+                } catch (e: any) {
+                  setError(e?.response?.data?.error || "Failed to set custom rate.");
+                }
+              }}>
+              💲 {booking.customWeeklyRate ? `Custom: $${booking.customWeeklyRate?.toFixed(2)}/wk` : "Set Custom Rate"}
+            </Button>
             <Button size="small" variant="outlined" color="error"
               sx={{ mt: 1, ml: 1, textTransform: "none", fontSize: "0.75rem" }}
               onClick={() => setRefundRentalOpen(true)}>
