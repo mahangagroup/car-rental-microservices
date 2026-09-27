@@ -171,7 +171,6 @@ public class StripeWebhookController {
                             System.out.println("[StripeWebhook] Auto-recorded payment on booking " + bookingId);
                         });
                     }
-                }
                 } // end if (intent != null)
             } catch (Exception e) {
                 System.err.println("[StripeWebhook] Error processing payment_intent.succeeded: " + e.getMessage());
