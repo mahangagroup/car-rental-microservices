@@ -109,9 +109,28 @@ public class StripeWebhookController {
         // ── payment_intent.succeeded ──────────────────────────────────────────
         if ("payment_intent.succeeded".equals(event.getType())) {
             try {
-                EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
-                if (deserializer.getObject().isPresent()) {
-                    PaymentIntent intent  = (PaymentIntent) deserializer.getObject().get();
+                // Use Gson fallback to handle guest checkout PaymentIntents
+                PaymentIntent intent = null;
+                try {
+                    EventDataObjectDeserializer deserializer = event.getDataObjectDeserializer();
+                    if (deserializer.getObject().isPresent()) {
+                        intent = (PaymentIntent) deserializer.getObject().get();
+                    }
+                } catch (Exception ignored) {}
+
+                // Fallback: parse from raw JSON
+                if (intent == null) {
+                    try {
+                        com.google.gson.JsonObject raw = com.google.gson.JsonParser.parseString(event.toJson()).getAsJsonObject();
+                        com.google.gson.JsonObject dataObj = raw.getAsJsonObject("data").getAsJsonObject("object");
+                        String piId = dataObj.get("id").getAsString();
+                        intent = PaymentIntent.retrieve(piId);
+                    } catch (Exception fallbackEx) {
+                        System.err.println("[StripeWebhook] Failed to parse payment_intent: " + fallbackEx.getMessage());
+                    }
+                }
+
+                if (intent != null) {
                     String bookingId      = intent.getMetadata().get("bookingId");
                     double amount         = intent.getAmountReceived() / 100.0;
 
@@ -153,6 +172,7 @@ public class StripeWebhookController {
                         });
                     }
                 }
+                } // end if (intent != null)
             } catch (Exception e) {
                 System.err.println("[StripeWebhook] Error processing payment_intent.succeeded: " + e.getMessage());
             }
