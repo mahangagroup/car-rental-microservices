@@ -118,13 +118,15 @@ public class StripeWebhookController {
                     }
                 } catch (Exception ignored) {}
 
-                // Fallback: parse from raw JSON
+                // Fallback: parse from raw JSON using Jackson
                 if (intent == null) {
                     try {
-                        com.google.gson.JsonObject raw = com.google.gson.JsonParser.parseString(event.toJson()).getAsJsonObject();
-                        com.google.gson.JsonObject dataObj = raw.getAsJsonObject("data").getAsJsonObject("object");
-                        String piId = dataObj.get("id").getAsString();
-                        intent = PaymentIntent.retrieve(piId);
+                        com.fasterxml.jackson.databind.JsonNode raw = new com.fasterxml.jackson.databind.ObjectMapper()
+                            .readTree(event.toJson());
+                        String piId = raw.path("data").path("object").path("id").asText();
+                        if (!piId.isBlank()) {
+                            intent = PaymentIntent.retrieve(piId);
+                        }
                     } catch (Exception fallbackEx) {
                         System.err.println("[StripeWebhook] Failed to parse payment_intent: " + fallbackEx.getMessage());
                     }
