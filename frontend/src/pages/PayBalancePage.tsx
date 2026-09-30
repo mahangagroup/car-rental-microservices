@@ -38,9 +38,10 @@ const PayBalanceForm: React.FC<{ booking: any; onSuccess: () => void }> = ({ boo
 
   const searchParams = new URLSearchParams(window.location.search);
   const isDeposit = searchParams.get("type") === "deposit";
+  const totalPaid = (booking?.rentalCashPaid || 0) + (booking?.rentalCardPaid || 0);
   const balanceDue = isDeposit
-    ? (booking?.depositAmount || 0)
-    : (booking?.grandTotal || 0) - (booking?.rentalCashPaid || 0) - (booking?.rentalCardPaid || 0);
+    ? (booking?.depositAmount || 0) - (booking?.depositCashPaid || 0) - (booking?.depositCardPaid || 0)
+    : Math.max(0, (booking?.grandTotal || 0) - totalPaid);
 
   const handlePay2 = async () => {
     if (!stripe || !elements) return;

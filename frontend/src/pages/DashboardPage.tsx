@@ -151,10 +151,10 @@ const DashboardPage: React.FC = () => {
   const totalDays         = completedBookings.reduce((sum: number, b: any) => sum + (b.rentalDays || 0), 0);
 
   const pendingBooking = activeBookings.find(b => ["LICENSE_REVIEW","REQUESTED"].includes(b.status));
-  const balanceBooking = activeBookings.find(b =>
-    b.extensionPaymentStatus === "PENDING_PAYMENT" ||
+  const balanceBooking = activeBookings.find((b: any) =>
+    (b.extensionPaymentStatus === "PENDING_PAYMENT" && (b.pendingExtensionTotal || 0) > 0.01) ||
     b.extensionPaymentStatus === "BALANCE_DUE" ||
-    (b.grandTotal - (b.rentalCardPaid||0) - (b.rentalCashPaid||0)) > 0.01
+    (Math.max(0, (b.grandTotal||0) - (b.rentalCardPaid||0) - (b.rentalCashPaid||0)) > 0.01 && b.rentalFeeCollected !== true)
   );
 
   const getVehicleName = (b: any) => {
