@@ -512,7 +512,7 @@ public class BookingController {
         if (b.getStripeSubscriptionId() != null && !b.getStripeSubscriptionId().isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "Subscription already active"));
         try {
             com.stripe.Stripe.apiKey = stripeSecretKey;
-            double weeklyPrice = body.containsKey("weeklyPrice") ? Double.parseDouble(body.get("weeklyPrice").toString()) : b.getDailyRate() * 7;
+            double weeklyPrice = body.containsKey("weeklyPrice") ? Double.parseDouble(body.get("weeklyPrice").toString()) : (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) ? b.getCustomWeeklyRate() : b.getDailyRate() * 7;
             String shortId = id.substring(Math.max(0, id.length()-8)).toUpperCase();
             com.stripe.model.Product product = com.stripe.model.Product.create(com.stripe.param.ProductCreateParams.builder().setName("MCR Weekly Rental #" + shortId).build());
             com.stripe.model.Price price = com.stripe.model.Price.create(com.stripe.param.PriceCreateParams.builder().setProduct(product.getId()).setUnitAmount((long)(weeklyPrice * 100)).setCurrency("usd").setRecurring(com.stripe.param.PriceCreateParams.Recurring.builder().setInterval(com.stripe.param.PriceCreateParams.Recurring.Interval.WEEK).build()).build());

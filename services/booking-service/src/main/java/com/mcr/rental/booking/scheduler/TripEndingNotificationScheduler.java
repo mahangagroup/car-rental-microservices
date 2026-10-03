@@ -232,7 +232,7 @@ public class TripEndingNotificationScheduler {
             // Subscription upsell email for non-subscribers
             if (!"WEEKLY_SUBSCRIPTION".equals(b.getRentalType()) && b.getStripeSubscriptionId() == null && userEmail != null) {
                 try {
-                    double weeklyRate = b.getDailyRate() * 7;
+                    double weeklyRate = (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) ? b.getCustomWeeklyRate() : b.getDailyRate() * 7;
                     emailService.sendRawEmail(userEmail,
                         "Tip: Switch to weekly and never miss a payment | MCR",
                         "<div style='font-family:Arial;padding:20px;max-width:600px;'>"
