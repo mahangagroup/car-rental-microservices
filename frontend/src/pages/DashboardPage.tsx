@@ -782,16 +782,16 @@ const DashboardPage: React.FC = () => {
                             action={
                               <Button size="small" color="info" variant="contained" sx={{ fontWeight: 700, textTransform: "none", whiteSpace: "nowrap" }}
                                 onClick={async () => {
-                                  if (!window.confirm(`Switch to weekly subscription at $${(b.dailyRate * 7).toFixed(2)}/week? Your card will be charged automatically every week.`)) return;
+                                  if (!window.confirm(`Switch to weekly subscription at $${(b.customWeeklyRate || b.dailyRate * 7).toFixed(2)}/week? Your card will be charged automatically every week.`)) return;
                                   try {
-                                    await api.post(`/api/bookings/${b.id}/subscribe-weekly`, { weeklyPrice: vehicles[b.vehicleId]?.weeklyRate || b.dailyRate * 7 });
+                                    await api.post(`/api/bookings/${b.id}/subscribe-weekly`, { weeklyPrice: b.customWeeklyRate || vehicles[b.vehicleId]?.weeklyRate || b.dailyRate * 7 });
                                     alert("Weekly subscription activated! You will be charged automatically every week.");
                                     window.location.reload();
                                   } catch (e: any) {
                                     alert(e?.response?.data?.error || "Failed to create subscription.");
                                   }
                                 }}>
-                                Subscribe ${(vehicles[b.vehicleId]?.weeklyRate || b.dailyRate * 7).toFixed(2)}/wk
+                                Subscribe ${(b.customWeeklyRate || vehicles[b.vehicleId]?.weeklyRate || b.dailyRate * 7).toFixed(2)}/wk
                               </Button>
                             }>
                             Skip daily invoices — switch to weekly auto-pay
@@ -799,7 +799,7 @@ const DashboardPage: React.FC = () => {
                         )}
                         {b.stripeSubscriptionId && (
                           <Alert severity="success" sx={{ py: 0.5 }}>
-                            ✅ Weekly subscription active — auto-charged ${(b.dailyRate * 7).toFixed(2)}/week
+                            ✅ Weekly subscription active — auto-charged ${(b.customWeeklyRate || b.dailyRate * 7).toFixed(2)}/week
                           </Alert>
                         )}
                         <Stack direction="row" spacing={1}>
