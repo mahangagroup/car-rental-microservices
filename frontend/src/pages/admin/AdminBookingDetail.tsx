@@ -253,11 +253,17 @@ const AdminBookingDetail: React.FC = () => {
     setSuccess("Copied to clipboard!");
   };
 
-  // Convert admin-picked date (yyyy-MM-dd) to 6pm CST = midnight UTC next calendar day
-  // e.g. "2026-07-11" → "2026-07-12T00:00:00Z" = Jul 11 6pm CST
+  // Convert admin-picked date (yyyy-MM-dd) to dropoff time CST
+  // Uses booking dropoffTime if available, otherwise defaults to 7am CST (12:00Z)
   const toSixPmCST = (dateStr: string): string => {
+    const dropoff = booking?.dropoffTime || "07:00";
+    const [hours, minutes] = dropoff.split(":").map(Number);
+    // Convert CST (UTC-5 CDT / UTC-6 CST) to UTC — use UTC-5 for CDT
+    const utcHour = (hours + 5) % 24;
+    const nextDay = (hours + 5) >= 24;
     const d = new Date(dateStr + "T00:00:00Z");
-    d.setUTCDate(d.getUTCDate() + 1);
+    if (nextDay) d.setUTCDate(d.getUTCDate() + 1);
+    d.setUTCHours(utcHour, minutes, 0, 0);
     return d.toISOString();
   };
 
@@ -460,7 +466,7 @@ const AdminBookingDetail: React.FC = () => {
               InputLabelProps={{ shrink: true }}
               helperText={
                 invoiceNextDate
-                  ? `Booking will auto-extend to ${invoiceNextDate} at 6:00 PM CST when paid`
+                  ? `Booking will auto-extend to ${invoiceNextDate} at ${booking?.dropoffTime || "07:00"} CST when paid`
                   : "If left blank, defaults to current end date + 1 day at 6pm CST"
               }
             />
