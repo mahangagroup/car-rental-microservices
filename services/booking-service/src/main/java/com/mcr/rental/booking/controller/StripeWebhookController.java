@@ -312,10 +312,12 @@ public class StripeWebhookController {
                         return;
                     }
 
-                    // 2. Extend trip — auto if autoExtend=true, else hold for admin approval
+                    // 2. Extend trip — auto if autoExtend=true OR invoice has nextEndDate metadata
                     String pendingDate = b.getPendingExtensionEndDate();
+                    boolean invoiceHasEndDate = invoice.getMetadata().containsKey("nextEndDate") 
+                        && !invoice.getMetadata().get("nextEndDate").isBlank();
                     if (pendingDate != null && !pendingDate.isBlank()) {
-                        if (b.isAutoExtend()) {
+                        if (b.isAutoExtend() || invoiceHasEndDate) {
                             // Auto-extend — advance end date immediately
                             try {
                                 java.time.Instant newEnd = java.time.Instant.parse(pendingDate);
