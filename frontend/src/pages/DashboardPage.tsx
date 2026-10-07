@@ -78,6 +78,7 @@ const DashboardPage: React.FC = () => {
   // Extend state
   const [extendBooking,   setExtendBooking]   = useState<any>(null);
   const [auditData,       setAuditData]       = useState<Record<string, any>>({});
+  const [bookingCharges,  setBookingCharges]  = useState<Record<string, any[]>>({});
   const [newEndDate,      setNewEndDate]      = useState<any>(null);
   const [newDropoffTime,  setNewDropoffTime]  = useState<string>("");
   const [extendPreview,   setExtendPreview]   = useState<any>(null);
@@ -549,6 +550,20 @@ const DashboardPage: React.FC = () => {
                         : "—"} pending payment — ${b.pendingExtensionTotal?.toFixed(2)}
                     </Alert>
                   )}
+
+                  {/* Additional charges */}
+                  {bookingCharges[b.id]?.filter((c: any) => c.status === "PENDING").map((charge: any) => (
+                    <Alert key={charge.id} severity="warning" sx={{ mb: 1, borderRadius: 2, py: 0.5 }}
+                      action={
+                        <Button size="small" color="warning" variant="contained"
+                          sx={{ fontWeight: 700, textTransform: "none", whiteSpace: "nowrap" }}
+                          onClick={() => window.open(charge.paymentLink, "_blank")}>
+                          Pay ${parseFloat(charge.amount).toFixed(2)}
+                        </Button>
+                      }>
+                      {charge.description || charge.type} — ${parseFloat(charge.amount).toFixed(2)}
+                    </Alert>
+                  ))}
 
                   {/* Pay Deposit button — show when deposit not collected */}
                   {!b.depositCollected && b.depositAmount > 0 && (
