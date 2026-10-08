@@ -400,12 +400,18 @@ public class AdminBookingController {
 
                 for (Booking prior : allBookings) {
                     double priorPaid = prior.getRentalCardPaid() + prior.getRentalCashPaid();
-                    if (priorPaid > 0) {
+                    double priorDeposit = prior.getDepositCardPaid() + prior.getDepositCashPaid();
+                    if (priorPaid > 0 || priorDeposit > 0) {
                         String priorShortId = prior.getId().substring(Math.max(0, prior.getId().length()-8)).toUpperCase();
                         String priorFrom = prior.getStartDate().toString().substring(0,10);
                         String priorTo = prior.getEndDate().toString().substring(0,10);
-                        priorBookingRows.append("<tr><td style='padding:8px;color:#666;'>Booking #").append(priorShortId).append(" (").append(priorFrom).append(" → ").append(priorTo).append(")</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$").append(String.format("%.2f", priorPaid)).append("</td></tr>");
-                        priorTotal += priorPaid;
+                        if (priorPaid > 0) {
+                            priorBookingRows.append("<tr><td style='padding:8px;color:#666;'>Booking #").append(priorShortId).append(" (").append(priorFrom).append(" → ").append(priorTo).append(")</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$").append(String.format("%.2f", priorPaid)).append("</td></tr>");
+                            priorTotal += priorPaid;
+                        }
+                        if (priorDeposit > 0) {
+                            priorBookingRows.append("<tr style='background:#fff3e0;'><td style='padding:8px;color:#e65100;'>Security Deposit (Booking #").append(priorShortId).append(")</td><td style='padding:8px;color:#e65100;'>$").append(String.format("%.2f", priorDeposit)).append(" — held</td></tr>");
+                        }
                     }
                 }
             } catch (Exception ignored) {}
