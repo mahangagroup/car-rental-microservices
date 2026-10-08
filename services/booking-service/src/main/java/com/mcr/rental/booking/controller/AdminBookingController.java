@@ -387,6 +387,33 @@ public class AdminBookingController {
                 ? "<tr style='background:#ffebee;'><td style='padding:8px;color:#c62828;font-weight:bold;'>Outstanding Balance</td><td style='padding:8px;color:#c62828;font-weight:bold;'>$" + String.format("%.2f", balance) + "</td></tr>"
                 : "<tr style='background:#e8f5e9;'><td style='padding:8px;color:#2e7d32;font-weight:bold;'>Balance</td><td style='padding:8px;color:#2e7d32;font-weight:bold;'>✅ Paid in Full</td></tr>";
 
+            // Fetch linked bookings (renewals) to build full stay receipt
+            StringBuilder priorBookingRows = new StringBuilder();
+            double priorTotal = 0.0;
+            try {
+                java.util.List<Booking> allBookings = bookingRepo.findAll().stream()
+                    .filter(bk -> bk.getUserId().equals(b.getUserId()))
+                    .filter(bk -> !bk.getId().equals(bookingId))
+                    .filter(bk -> "COMPLETED".equals(bk.getStatus()) || "CONFIRMED".equals(bk.getStatus()))
+                    .sorted(java.util.Comparator.comparing(Booking::getStartDate))
+                    .collect(java.util.stream.Collectors.toList());
+
+                for (Booking prior : allBookings) {
+                    double priorPaid = prior.getRentalCardPaid() + prior.getRentalCashPaid();
+                    if (priorPaid > 0) {
+                        String priorShortId = prior.getId().substring(Math.max(0, prior.getId().length()-8)).toUpperCase();
+                        String priorFrom = prior.getStartDate().toString().substring(0,10);
+                        String priorTo = prior.getEndDate().toString().substring(0,10);
+                        priorBookingRows.append("<tr><td style='padding:8px;color:#666;'>Booking #").append(priorShortId).append(" (").append(priorFrom).append(" → ").append(priorTo).append(")</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$").append(String.format("%.2f", priorPaid)).append("</td></tr>");
+                        priorTotal += priorPaid;
+                    }
+                }
+            } catch (Exception ignored) {}
+
+            String priorSection = priorBookingRows.length() > 0
+                ? "<tr><td colspan='2' style='padding:8px;font-weight:bold;color:#1565C0;background:#e3f2fd;'>Previous Bookings (Same Stay)</td></tr>" + priorBookingRows
+                : "";
+
             String html = "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
                 "<div style='background:#1565C0;padding:24px;text-align:center;'><h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
                 "<div style='padding:32px;background:#f9f9f9;'>" +
@@ -401,7 +428,8 @@ public class AdminBookingController {
                 (b.getCustomWeeklyRate() != null ? "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Custom Weekly Rate</td><td style='padding:8px;'>$" + String.format("%.2f", b.getCustomWeeklyRate()) + "/week</td></tr>" : "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Daily Rate</td><td style='padding:8px;'>$" + String.format("%.2f", b.getDailyRate()) + "/day</td></tr>") +
                 "<tr><td style='padding:8px;color:#666;'>Rental Total</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", b.getGrandTotal()) + "</td></tr>" +
                 extensionRows +
-                "<tr><td colspan='2' style='padding:8px;font-weight:bold;color:#1565C0;background:#e3f2fd;'>Payments Received</td></tr>" +
+                priorSection +
+                "<tr><td colspan='2' style='padding:8px;font-weight:bold;color:#1565C0;background:#e3f2fd;'>This Booking Payments</td></tr>" +
                 paymentRows +
                 balanceRow +
                 "</table></div>" +
