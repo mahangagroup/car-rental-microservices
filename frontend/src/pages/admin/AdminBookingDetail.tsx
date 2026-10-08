@@ -346,6 +346,18 @@ const AdminBookingDetail: React.FC = () => {
         sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1 }}>
         🧾 Send Receipt
       </Button>
+      <Button variant="outlined" size="small" color="info"
+        sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}
+        onClick={async () => {
+          try {
+            await api.post(`/api/admin/bookings/${booking.id}/send-itemized-receipt`);
+            setSuccess("Itemized receipt sent to customer!");
+          } catch (e: any) {
+            setError(e?.response?.data?.error || "Failed to send itemized receipt.");
+          }
+        }}>
+        📋 Send Itemized Receipt
+      </Button>
       <Button variant="outlined" size="small" color="warning"
         sx={{ textTransform: "none", fontSize: "0.8rem", mt: 1, ml: 1 }}
         onClick={async () => {

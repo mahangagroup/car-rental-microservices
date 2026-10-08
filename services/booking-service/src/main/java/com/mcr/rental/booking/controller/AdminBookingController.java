@@ -329,6 +329,95 @@ public class AdminBookingController {
         }
     }
 
+    @PostMapping("/api/admin/bookings/{id}/send-itemized-receipt")
+    public ResponseEntity<?> sendItemizedReceipt(
+            @PathVariable("id") String bookingId,
+            @RequestHeader(value = "X-User-Role", required = false) String role) {
+
+        if (!isAdmin(role))
+            return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+
+        Optional<Booking> opt = bookingRepo.findById(bookingId);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        Booking b = opt.get();
+
+        try {
+            String userEmail = userClient.getUserEmail(b.getUserId());
+            String userName  = userClient.getUserName(b.getUserId());
+            if (userEmail == null || userEmail.isBlank())
+                return ResponseEntity.badRequest().body(Map.of("error", "Customer email not found"));
+
+            String shortId     = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
+            String displayName = userName != null ? userName.split(" ")[0] : "there";
+            VehicleDto vehicle = vehicleClient.getVehicleById(b.getVehicleId());
+            String vehicleName = vehicle != null ? vehicle.getYear() + " " + vehicle.getMake() + " " + vehicle.getModel() : "your vehicle";
+
+            // Build payment rows
+            StringBuilder paymentRows = new StringBuilder();
+            double totalPaid = 0.0;
+
+            if (b.getRentalCardPaid() > 0) {
+                paymentRows.append("<tr><td style='padding:8px;color:#666;'>Card Payments</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$").append(String.format("%.2f", b.getRentalCardPaid())).append("</td></tr>");
+                totalPaid += b.getRentalCardPaid();
+            }
+            if (b.getRentalCashPaid() > 0) {
+                paymentRows.append("<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Cash Payments</td><td style='padding:8px;font-weight:bold;color:#2e7d32;'>$").append(String.format("%.2f", b.getRentalCashPaid())).append("</td></tr>");
+                totalPaid += b.getRentalCashPaid();
+            }
+            if (b.getDepositCardPaid() > 0) {
+                paymentRows.append("<tr><td style='padding:8px;color:#666;'>Security Deposit (Card)</td><td style='padding:8px;'>$").append(String.format("%.2f", b.getDepositCardPaid())).append("</td></tr>");
+            }
+            if (b.getDepositCashPaid() > 0) {
+                paymentRows.append("<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Security Deposit (Cash)</td><td style='padding:8px;'>$").append(String.format("%.2f", b.getDepositCashPaid())).append("</td></tr>");
+            }
+
+            // Build extension rows
+            StringBuilder extensionRows = new StringBuilder();
+            if (b.getExtensions() != null && !b.getExtensions().isEmpty()) {
+                extensionRows.append("<tr><td colspan='2' style='padding:8px;font-weight:bold;color:#1565C0;background:#e3f2fd;'>Extensions</td></tr>");
+                for (com.mcr.rental.booking.model.BookingExtension ext : b.getExtensions()) {
+                    String extFrom = ext.getOriginalEndDate() != null ? ext.getOriginalEndDate().toString().substring(0,10) : "";
+                    String extTo   = ext.getNewEndDate() != null ? ext.getNewEndDate().toString().substring(0,10) : "";
+                    extensionRows.append("<tr><td style='padding:8px;color:#666;'>Extension ").append(extFrom).append(" → ").append(extTo).append("</td><td style='padding:8px;'>$").append(String.format("%.2f", ext.getTotalCost())).append("</td></tr>");
+                }
+            }
+
+            double balance = Math.max(0, b.getGrandTotal() - totalPaid);
+            String balanceRow = balance > 0.01
+                ? "<tr style='background:#ffebee;'><td style='padding:8px;color:#c62828;font-weight:bold;'>Outstanding Balance</td><td style='padding:8px;color:#c62828;font-weight:bold;'>$" + String.format("%.2f", balance) + "</td></tr>"
+                : "<tr style='background:#e8f5e9;'><td style='padding:8px;color:#2e7d32;font-weight:bold;'>Balance</td><td style='padding:8px;color:#2e7d32;font-weight:bold;'>✅ Paid in Full</td></tr>";
+
+            String html = "<div style='font-family:Arial,sans-serif;max-width:600px;margin:0 auto;'>" +
+                "<div style='background:#1565C0;padding:24px;text-align:center;'><h1 style='color:white;margin:0;font-size:22px;'>MCR Car Rental</h1></div>" +
+                "<div style='padding:32px;background:#f9f9f9;'>" +
+                "<h2 style='color:#1565C0;margin-top:0;'>🧾 Itemized Receipt</h2>" +
+                "<p>Hi " + displayName + ", here is your full itemized receipt:</p>" +
+                "<div style='background:white;border-radius:8px;padding:20px;margin:16px 0;border:1px solid #e0e0e0;'>" +
+                "<table style='width:100%;border-collapse:collapse;'>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Booking</td><td style='padding:8px;font-weight:bold;'>#" + shortId + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Vehicle</td><td style='padding:8px;'>" + vehicleName + "</td></tr>" +
+                "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Rental Period</td><td style='padding:8px;'>" + b.getStartDate().toString().substring(0,10) + " → " + b.getEndDate().toString().substring(0,10) + "</td></tr>" +
+                "<tr><td style='padding:8px;color:#666;'>Rental Days</td><td style='padding:8px;'>" + b.getRentalDays() + " days</td></tr>" +
+                (b.getCustomWeeklyRate() != null ? "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Custom Weekly Rate</td><td style='padding:8px;'>$" + String.format("%.2f", b.getCustomWeeklyRate()) + "/week</td></tr>" : "<tr style='background:#f5f5f5;'><td style='padding:8px;color:#666;'>Daily Rate</td><td style='padding:8px;'>$" + String.format("%.2f", b.getDailyRate()) + "/day</td></tr>") +
+                "<tr><td style='padding:8px;color:#666;'>Rental Total</td><td style='padding:8px;font-weight:bold;'>$" + String.format("%.2f", b.getGrandTotal()) + "</td></tr>" +
+                extensionRows +
+                "<tr><td colspan='2' style='padding:8px;font-weight:bold;color:#1565C0;background:#e3f2fd;'>Payments Received</td></tr>" +
+                paymentRows +
+                balanceRow +
+                "</table></div>" +
+                "<p>Questions? Contact us at <a href='mailto:support@drivemcr.com'>support@drivemcr.com</a> or (469) 215-5413.</p>" +
+                "<p>Thank you for choosing MCR Car Rental!</p>" +
+                "</div>" +
+                "<div style='padding:16px;text-align:center;color:#aaa;font-size:12px;'>© 2026 MCR Car Rental · <a href='https://drivemcr.com' style='color:#aaa;'>drivemcr.com</a></div>" +
+                "</div>";
+
+            emailService.sendRawEmail(userEmail, "Itemized Receipt — MCR Car Rental #" + shortId, html);
+            return ResponseEntity.ok(Map.of("status", "sent", "to", userEmail));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PostMapping("/api/admin/bookings/{id}/send-custom-receipt")
     public ResponseEntity<?> sendCustomReceipt(
             @PathVariable("id") String bookingId,
