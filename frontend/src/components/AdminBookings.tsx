@@ -499,14 +499,12 @@ const AdminBookings: React.FC = () => {
                             )}
 
                             {/* View detail */}
-                            {(b.status === "CONFIRMED" || b.status === "REQUESTED" || b.status === "LICENSE_REVIEW") && (
-                              <Tooltip title="View booking detail">
-                                <IconButton size="small" color="secondary"
-                                  onClick={() => navigate(`/admin/bookings/${b.id}`)}>
-                                  <DescriptionIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                            )}
+                            <Tooltip title="View booking detail">
+                              <IconButton size="small" color="secondary"
+                                onClick={() => navigate(`/admin/bookings/${b.id}`)}>
+                                <DescriptionIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
 
                             {/* Extend */}
                             {b.status === "CONFIRMED" && (
