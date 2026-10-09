@@ -394,6 +394,7 @@ public class AdminBookingController {
                 java.util.List<Booking> allBookings = bookingRepo.findAll().stream()
                     .filter(bk -> bk.getUserId().equals(b.getUserId()))
                     .filter(bk -> !bk.getId().equals(bookingId))
+                    .filter(bk -> bk.getVehicleId().equals(b.getVehicleId()))
                     .filter(bk -> "COMPLETED".equals(bk.getStatus()) || "CONFIRMED".equals(bk.getStatus()))
                     .sorted(java.util.Comparator.comparing(Booking::getStartDate))
                     .collect(java.util.stream.Collectors.toList());
