@@ -978,9 +978,17 @@ public class BookingController {
         java.time.LocalDate currentEndDate  = currentEnd.atZone(java.time.ZoneId.of("America/Chicago")).toLocalDate();
         java.time.LocalDate newEndLocalDate = newEndDate.atZone(java.time.ZoneId.of("America/Chicago")).toLocalDate();
         int    additionalDays = (int) (newEndLocalDate.toEpochDay() - currentEndDate.toEpochDay());
-        double extensionCost  = additionalDays * b.getDailyRate();
-        double taxAmount      = extensionCost * (TAX_RATE / 100.0);
-        double totalCost      = extensionCost + taxAmount;
+        double extensionCost;
+        double taxAmount;
+        // Use customWeeklyRate if set — bypasses dailyRate calculation
+        if (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) {
+            extensionCost = Math.round((b.getCustomWeeklyRate() * additionalDays / 7.0) * 100.0) / 100.0;
+            taxAmount     = 0.0;
+        } else {
+            extensionCost = additionalDays * b.getDailyRate();
+            taxAmount     = extensionCost * (TAX_RATE / 100.0);
+        }
+        double totalCost = extensionCost + taxAmount;
 
         if (b.getInsurance() != null && "PROVIDER".equals(b.getInsurance().getType())) {
             double newInsuranceCost = b.getInsurance().getDailyRate() * (b.getRentalDays() + additionalDays);
