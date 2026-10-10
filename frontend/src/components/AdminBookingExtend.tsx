@@ -59,9 +59,14 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
     const newDate = date.startOf("day");
     if (!newDate.isAfter(currentEnd)) { setPreview(null); return; }
     const additionalDays = newDate.diff(currentEnd, "day");
-    const cost  = additionalDays * booking.dailyRate;
-    const tax   = cost * (TAX_RATE / 100);
-    const total = cost + tax;
+    // Use customWeeklyRate if set, otherwise fall back to dailyRate
+    const effectiveCost = (booking as any).customWeeklyRate > 0
+      ? (booking as any).customWeeklyRate * (additionalDays / 7)
+      : additionalDays * booking.dailyRate;
+    const effectiveTax = (booking as any).customWeeklyRate > 0 ? 0 : effectiveCost * (TAX_RATE / 100);
+    const cost  = Math.round(effectiveCost * 100) / 100;
+    const tax   = Math.round(effectiveTax * 100) / 100;
+    const total = Math.round((cost + tax) * 100) / 100;
     setPreview({ days: additionalDays, cost, tax, total });
   };
 
@@ -116,7 +121,7 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
               <Stack direction="row" spacing={1} mt={0.5}>
                 <Chip label={booking.status} size="small" color="success" sx={{ fontWeight: 600 }} />
                 <Typography variant="caption" color="primary.main" fontWeight={700}>
-                  ${booking.dailyRate}/day
+                  {(booking as any).customWeeklyRate > 0 ? `$${(booking as any).customWeeklyRate.toFixed(2)}/week (custom)` : `$${booking.dailyRate}/day`}
                 </Typography>
               </Stack>
             </Box>
