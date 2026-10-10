@@ -1047,7 +1047,7 @@ public class BookingController {
                         ". Pay at drivemcr.com/dashboard. Questions? (469) 215-5413";
                     smsService.send(userPhone, invoiceMsg);
                     // Also notify admin
-                    smsService.sendAdminNotification("Extension invoice sent to " + userName + " (" + userPhone + ") for $" + String.format("%.2f", totalCost));
+                    smsService.send(System.getenv("TWILIO_ADMIN_NUMBER"), "MCR Admin: Extension invoice sent to " + userName + " (" + userPhone + ") for $" + String.format("%.2f", totalCost));
                 } catch (Exception smsEx) {
                     System.err.println("[Extend] SMS failed: " + smsEx.getMessage());
                 }
