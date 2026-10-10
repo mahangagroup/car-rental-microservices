@@ -867,9 +867,19 @@ public class AdminBookingController {
         if (b.getStripeCustomerId() == null || b.getStripeCustomerId().isBlank()) return ResponseEntity.badRequest().body(Map.of("error", "No Stripe customer on file"));
         try {
             com.stripe.Stripe.apiKey = stripeSecretKey;
-            double dailyRate = b.getDailyRate();
-            double taxAmount = Math.round(dailyRate * (b.getTaxRate() / 100.0) * 100.0) / 100.0;
-            double extensionTotal = Math.round((dailyRate + taxAmount) * 100.0) / 100.0;
+            // Use customWeeklyRate if set, otherwise fall back to dailyRate
+            double dailyRate;
+            double taxAmount;
+            double extensionTotal;
+            if (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) {
+                dailyRate = Math.round((b.getCustomWeeklyRate() / 7.0) * 100.0) / 100.0;
+                taxAmount = 0.0;
+                extensionTotal = dailyRate;
+            } else {
+                dailyRate = b.getDailyRate();
+                taxAmount = Math.round(dailyRate * (b.getTaxRate() / 100.0) * 100.0) / 100.0;
+                extensionTotal = Math.round((dailyRate + taxAmount) * 100.0) / 100.0;
+            }
             java.time.Instant newEndDate = b.getEndDate().plus(1, java.time.temporal.ChronoUnit.DAYS);
             String newEndDateStr = newEndDate.toString();
             String shortId = bookingId.substring(Math.max(0, bookingId.length()-8)).toUpperCase();
