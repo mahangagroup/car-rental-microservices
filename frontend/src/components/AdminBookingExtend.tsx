@@ -70,6 +70,8 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
     setPreview({ days: additionalDays, cost, tax, total });
   };
 
+  const [showConfirm, setShowConfirm] = useState(false);
+
   const handleExtend = async () => {
     if (!booking || !newEndDate) return;
     setSaving(true); setError(null);
@@ -80,7 +82,9 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
       await api.post(`/api/bookings/${booking.id}/extend`, {
         newEndDate: combinedEnd.toISOString(),
         note,
+        sendSms: true,
       });
+      setShowConfirm(false);
       onUpdated();
       onClose();
     } catch (err: any) {
@@ -96,6 +100,38 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
   };
 
   if (!booking) return null;
+
+  const confirmDialog = showConfirm && preview ? (
+    <Dialog open={showConfirm} onClose={() => setShowConfirm(false)} maxWidth="xs" fullWidth>
+      <DialogTitle fontWeight={700}>Confirm Extension</DialogTitle>
+      <DialogContent>
+        <Stack spacing={1.5} mt={1}>
+          <Box sx={{ background: "#f5f5f5", borderRadius: 2, p: 2 }}>
+            <Typography variant="body2" color="text.secondary">Customer</Typography>
+            <Typography fontWeight={600}>{booking.userId?.slice(-8).toUpperCase()}</Typography>
+          </Box>
+          <Box sx={{ background: "#f5f5f5", borderRadius: 2, p: 2 }}>
+            <Typography variant="body2" color="text.secondary">New Return Date</Typography>
+            <Typography fontWeight={600} color="primary.main">{newEndDate?.format("MMM D, YYYY")} at {newEndTime || "18:00"}</Typography>
+          </Box>
+          <Box sx={{ background: "#f5f5f5", borderRadius: 2, p: 2 }}>
+            <Typography variant="body2" color="text.secondary">Extension Cost</Typography>
+            <Typography fontWeight={700} fontSize={18} color="success.main">${preview.total.toFixed(2)}</Typography>
+          </Box>
+          <Alert severity="info" sx={{ py: 0.5 }}>
+            Customer will receive an email + SMS with invoice link
+          </Alert>
+        </Stack>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setShowConfirm(false)} sx={{ textTransform: "none" }}>Cancel</Button>
+        <Button variant="contained" onClick={handleExtend} disabled={saving}
+          sx={{ textTransform: "none", fontWeight: 700 }}>
+          {saving ? "Sending..." : "Confirm & Send Invoice"}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  ) : null;
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -220,7 +256,7 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
           <Button onClick={handleClose} sx={{ textTransform: "none" }}>Cancel</Button>
           <Button
             variant="contained"
-            onClick={handleExtend}
+            onClick={() => { if (!preview) return; setShowConfirm(true); }}
             disabled={saving || !newEndDate || !preview}
             sx={{ textTransform: "none", fontWeight: 600 }}
           >
@@ -229,6 +265,7 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
         </DialogActions>
       </Dialog>
     </LocalizationProvider>
+    {confirmDialog}
   );
 };
 
