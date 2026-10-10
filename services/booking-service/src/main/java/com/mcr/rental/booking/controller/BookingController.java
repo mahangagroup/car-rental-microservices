@@ -1035,6 +1035,24 @@ public class BookingController {
                 vehicle != null ? vehicle.getModel() : "",
                 vehicleYear, b);
 
+            // Send SMS to customer with invoice link
+            boolean sendSms = Boolean.parseBoolean(body.getOrDefault("sendSms", "false").toString());
+            if (sendSms && userPhone != null && !userPhone.isBlank()) {
+                try {
+                    // Get invoice URL from pending extension
+                    String invoiceMsg = "Hi " + (userName != null ? userName.split(" ")[0] : "there") + 
+                        ", MCR Car Rental: Your trip extension to " + 
+                        java.time.format.DateTimeFormatter.ofPattern("MMM d").withZone(java.time.ZoneId.of("America/Chicago")).format(newEndDate) +
+                        " is ready. Amount due: $" + String.format("%.2f", totalCost) + 
+                        ". Pay at drivemcr.com/dashboard. Questions? (469) 215-5413";
+                    smsService.send(userPhone, invoiceMsg);
+                    // Also notify admin
+                    smsService.sendAdminNotification("Extension invoice sent to " + userName + " (" + userPhone + ") for $" + String.format("%.2f", totalCost));
+                } catch (Exception smsEx) {
+                    System.err.println("[Extend] SMS failed: " + smsEx.getMessage());
+                }
+            }
+
             emailService.sendRawEmail("support@drivemcr.com",
                 "📅 Trip Extension Requested #" + b.getId().substring(Math.max(0,b.getId().length()-8)).toUpperCase() + " — " + vehicleName,
                 "<div style='font-family:Arial;padding:20px;'>" +
