@@ -264,8 +264,8 @@ const AdminBookingExtend: React.FC<Props> = ({ booking, open, onClose, onUpdated
           </Button>
         </DialogActions>
       </Dialog>
-    </LocalizationProvider>
     {confirmDialog}
+    </LocalizationProvider>
   );
 };
 

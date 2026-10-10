@@ -869,7 +869,6 @@ const DashboardPage: React.FC = () => {
                               try {
                                 const r = await api.post(`/api/bookings/${b.id}/extend-preview`, {
                                   newEndDate: newEndDate.toISOString(),
-                                dropoffTime: newDropoffTime || b.dropoffTime,
                                   dropoffTime: newDropoffTime || b.dropoffTime
                                 });
                                 setExtendPreview(r.data);
