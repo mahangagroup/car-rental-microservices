@@ -312,7 +312,21 @@ public class StripeWebhookController {
                         return;
                     }
 
-                    // 2. Extend trip — auto if autoExtend=true OR invoice has nextEndDate metadata
+                    // 2. Handle balance-only payment — just record payment, don't advance date
+                    if ("BALANCE_DUE".equals(b.getExtensionPaymentStatus())) {
+                        b.setRentalCardPaid(b.getRentalCardPaid() + amount);
+                        if (b.getRentalCardPaid() >= b.getGrandTotal() - 0.01) {
+                            b.setRentalFeeCollected(true);
+                        }
+                        b.setExtensionPaymentStatus("PAID");
+                        b.setPendingExtensionTotal(0);
+                        b.setPendingExtensionCost(0);
+                        bookingRepo.save(b);
+                        System.out.println("[StripeWebhook] Balance payment recorded on booking " + finalBookingId + " amount=$" + amount);
+                        return;
+                    }
+
+                    // 3. Extend trip — auto if autoExtend=true OR invoice has nextEndDate metadata
                     String pendingDate = b.getPendingExtensionEndDate();
                     boolean invoiceHasEndDate = invoice.getMetadata().containsKey("nextEndDate") 
                         && !invoice.getMetadata().get("nextEndDate").isBlank();

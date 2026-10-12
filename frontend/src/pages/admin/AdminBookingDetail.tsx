@@ -56,6 +56,7 @@ const AdminBookingDetail: React.FC = () => {
   const [invoiceAmount,    setInvoiceAmount]    = useState("");
   const [invoiceDesc,      setInvoiceDesc]      = useState("");
   const [invoiceSending,   setInvoiceSending]   = useState(false);
+  const [invoiceBalanceOnly, setInvoiceBalanceOnly] = useState(false);
   const [invoiceDays,      setInvoiceDays]      = useState("1");
   const [invoiceNextDate,  setInvoiceNextDate]  = useState("");
   const [receiptReview,    setReceiptReview]    = useState(true);
@@ -461,8 +462,24 @@ const AdminBookingDetail: React.FC = () => {
               Creates a Stripe invoice and emails it to the customer with a Pay Now button.
               The booking will auto-extend when payment is received.
             </Alert>
+            {/* Quick collect balance button */}
+            {(() => {
+              const outstanding = Math.max(0, (booking?.grandTotal || 0) - (booking?.rentalCardPaid || 0) - (booking?.rentalCashPaid || 0));
+              return outstanding > 0.01 ? (
+                <Alert severity="warning" sx={{ cursor: "pointer" }}
+                  onClick={() => {
+                    setInvoiceAmount(outstanding.toFixed(2));
+                    setInvoiceDesc(`Balance due — Booking #${booking?.id?.slice(-8).toUpperCase()}`);
+                    setInvoiceDays("0");
+                    setInvoiceNextDate("");
+                    setInvoiceBalanceOnly(true);
+                  }}>
+                  💡 Quick fill: outstanding balance is <strong>${outstanding.toFixed(2)}</strong> — click to pre-fill
+                </Alert>
+              ) : null;
+            })()}
             <TextField label="Amount ($)" type="number" fullWidth size="small"
-              value={invoiceAmount} onChange={e => setInvoiceAmount(e.target.value)} />
+              value={invoiceAmount} onChange={e => { setInvoiceAmount(e.target.value); setInvoiceBalanceOnly(false); }} />
             <TextField label="Description" fullWidth size="small"
               value={invoiceDesc} onChange={e => setInvoiceDesc(e.target.value)} />
             <TextField label="Days until due" type="number" fullWidth size="small"
@@ -495,8 +512,7 @@ const AdminBookingDetail: React.FC = () => {
                   amount:       parseFloat(invoiceAmount),
                   description:  invoiceDesc,
                   daysUntilDue: parseInt(invoiceDays) || 1,
-                  // Convert picked date to 6pm CST (= midnight UTC next day)
-                  // If blank, backend defaults to endDate + 1 day at 6pm CST
+                  balanceOnly:  invoiceBalanceOnly,
                   nextEndDate: invoiceNextDate ? toSixPmCST(invoiceNextDate) : ""
                 });
                 setInvoiceOpen(false);

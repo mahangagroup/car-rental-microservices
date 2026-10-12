@@ -227,12 +227,21 @@ public class AdminBookingController {
             }
 
             // ── Set pending extension on booking so webhook can auto-extend ──────
-            // If nextEndDate is not provided by admin, default to endDate + 1 day at 6pm CST.
-            // This guarantees pendingExtensionEndDate is ALWAYS set before the invoice is sent,
-            // so invoice.payment_succeeded webhook can always advance the booking date on payment.
+            // If balanceOnly=true — just collect payment, don't advance end date
+            boolean balanceOnly = Boolean.parseBoolean(body.getOrDefault("balanceOnly", "false").toString());
             String nextDateStr = body.getOrDefault("nextEndDate", "").toString();
-            java.time.Instant nextEnd;
-            if (!nextDateStr.isBlank()) {
+            java.time.Instant nextEnd = null;
+
+            if (balanceOnly) {
+                // Balance payment — keep current end date, just record payment
+                nextEnd = b.getEndDate();
+                b.setPendingExtensionEndDate(null); // don't advance date
+                b.setPendingExtensionTotal(amount);
+                b.setPendingExtensionCost(amount);
+                b.setPendingExtensionTax(0.0);
+                b.setExtensionPaymentStatus("BALANCE_DUE");
+                System.out.println("[GenerateInvoice] Balance-only invoice for $" + amount + " booking=" + bookingId);
+            } else if (!nextDateStr.isBlank()) {
                 try {
                     nextEnd = java.time.Instant.parse(nextDateStr);
                 } catch (Exception e) {
@@ -245,6 +254,11 @@ public class AdminBookingController {
                         .atZone(java.time.ZoneId.of("America/Chicago"))
                         .toInstant();
                 }
+                b.setPendingExtensionEndDate(nextEnd.toString());
+                b.setPendingExtensionTotal(amount);
+                b.setPendingExtensionCost(amount / 1.0825);
+                b.setPendingExtensionTax(amount - (amount / 1.0825));
+                b.setExtensionPaymentStatus("PENDING_PAYMENT");
             } else {
                 // No date provided — default to current endDate + 1 day at 6pm CST
                 nextEnd = b.getEndDate()
@@ -253,14 +267,14 @@ public class AdminBookingController {
                     .atTime(18, 0)
                     .atZone(java.time.ZoneId.of("America/Chicago"))
                     .toInstant();
+                b.setPendingExtensionEndDate(nextEnd.toString());
+                b.setPendingExtensionTotal(amount);
+                b.setPendingExtensionCost(amount / 1.0825);
+                b.setPendingExtensionTax(amount - (amount / 1.0825));
+                b.setExtensionPaymentStatus("PENDING_PAYMENT");
                 System.out.println("[GenerateInvoice] No nextEndDate provided — defaulting to " + nextEnd
                     + " for booking " + bookingId);
             }
-            b.setPendingExtensionEndDate(nextEnd.toString());
-            b.setPendingExtensionTotal(amount);
-            b.setPendingExtensionCost(amount / 1.0825);
-            b.setPendingExtensionTax(amount - (amount / 1.0825));
-            b.setExtensionPaymentStatus("PENDING_PAYMENT");
             b.setExtensionReminder1Sent(false);
             b.setExtensionReminder2Sent(false);
             bookingRepo.save(b);
