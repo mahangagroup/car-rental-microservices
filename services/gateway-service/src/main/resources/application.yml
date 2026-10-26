@@ -62,6 +62,13 @@ spring:
           filters:
             - PreserveHostHeader
 
+        - id: admin-users
+          uri: ${AUTH_SERVICE_URL:http://auth-service.railway.internal:80}
+          predicates:
+            - Path=/api/admin/users/**
+          filters:
+            - PreserveHostHeader
+
         - id: admin
           uri: ${BOOKING_SERVICE_URL:http://booking-service.railway.internal:80}
           predicates:
