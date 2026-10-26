@@ -56,6 +56,20 @@ public class AdminUsersController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    // PUT /api/auth/admin/users/{id} — update phone, name
+    @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('ADMIN')")
+    public ResponseEntity<?> updateUser(
+            @PathVariable("id") String id,
+            @RequestBody Map<String, Object> body) {
+        return userRepository.findById(id).map(u -> {
+            if (body.containsKey("phone")) u.setPhone((String) body.get("phone"));
+            if (body.containsKey("name"))  u.setName((String) body.get("name"));
+            userRepository.save(u);
+            return ResponseEntity.ok(Map.of("status", "updated", "id", id));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     // PUT /api/auth/admin/users/{id}/roles — update roles
     @PutMapping("/{id}/roles")
     @PreAuthorize("hasAuthority('ADMIN')")
