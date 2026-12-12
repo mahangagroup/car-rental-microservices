@@ -60,6 +60,7 @@ public class Booking {
     private double  pendingExtensionCost;
     private double  pendingExtensionTax;
     private double  pendingExtensionTotal;
+    private double  extensionAmountCollected = 0.0;
     private String  renterCity;
     private String  renterState;
     private String  renterZip;
@@ -197,6 +198,8 @@ public class Booking {
     public double  getPendingExtensionTax() { return pendingExtensionTax; }
     public void    setPendingExtensionTax(double v) { this.pendingExtensionTax = v; }
     public double  getPendingExtensionTotal() { return pendingExtensionTotal; }
+    public double  getExtensionAmountCollected() { return extensionAmountCollected; }
+    public void    setExtensionAmountCollected(double v) { this.extensionAmountCollected = v; }
     public void    setPendingExtensionTotal(double v) { this.pendingExtensionTotal = v; }
     public String  getRenterAddress() { return renterAddress; }
     public void    setRenterAddress(String v) { this.renterAddress = v; }

@@ -326,70 +326,62 @@ public class StripeWebhookController {
                         return;
                     }
 
-                    // 3. Extend trip — auto if autoExtend=true OR invoice has nextEndDate metadata
+                    // 3. Partial-payment accumulation — auto-extend only when fully paid
                     String pendingDate = b.getPendingExtensionEndDate();
-                    boolean invoiceHasEndDate = invoice.getMetadata().containsKey("nextEndDate") 
-                        && !invoice.getMetadata().get("nextEndDate").isBlank();
                     if (pendingDate != null && !pendingDate.isBlank()) {
-                        if (b.isAutoExtend() || invoiceHasEndDate) {
-                            // Auto-extend — advance end date immediately
+                        // Accumulate this payment toward the extension total
+                        double collected = b.getExtensionAmountCollected() + amount;
+                        b.setExtensionAmountCollected(collected);
+                        double totalDue = b.getPendingExtensionTotal();
+                        double remaining = totalDue - collected;
+                        System.out.println("[StripeWebhook] 💰 Booking " + finalBookingId
+                            + " extension collected=" + collected + " totalDue=" + totalDue + " remaining=" + remaining);
+
+                        if (collected >= totalDue - 0.01) {
+                            // Fully paid — auto-extend now
                             try {
                                 java.time.Instant newEnd = java.time.Instant.parse(pendingDate);
                                 b.setEndDate(newEnd);
                                 if (b.getDailyRate() > 0) {
-                                    int additionalDays = (int) Math.round(b.getPendingExtensionTotal() / b.getDailyRate());
+                                    int additionalDays = (int) Math.round(totalDue / b.getDailyRate());
                                     b.setRentalDays(b.getRentalDays() + additionalDays);
                                 } else {
                                     b.setRentalDays(b.getRentalDays() + 1);
                                 }
-                                b.setGrandTotal(b.getGrandTotal() + b.getPendingExtensionTotal());
+                                b.setGrandTotal(b.getGrandTotal() + totalDue);
+                                b.setExtensionPaymentStatus("PAID");
                                 b.setOverdueNoticeSent(false);
                                 b.setTripEndingNotificationSent(false);
                                 b.setTripEnding4HrSent(false);
                                 b.setTripEnding1HrSent(false);
-                                System.out.println("[StripeWebhook] ✅ Auto-extended booking " + finalBookingId
+                                System.out.println("[StripeWebhook] ✅ Fully paid — auto-extended booking " + finalBookingId
                                     + " → endDate=" + newEnd);
+                                // Clear pending extension fields
+                                b.setPendingExtensionEndDate(null);
+                                b.setPendingExtensionTotal(0);
+                                b.setPendingExtensionCost(0);
+                                b.setPendingExtensionTax(0);
+                                b.setExtensionAmountDue(0);
+                                b.setExtensionAmountCollected(0);
+                                b.setExtensionReminder1Sent(false);
+                                b.setExtensionReminder2Sent(false);
                             } catch (Exception e) {
                                 System.err.println("[StripeWebhook] ❌ Failed to parse pendingExtensionEndDate: " + e.getMessage());
                             }
                         } else {
-                            // Manual approval required — notify admin
-                            b.setExtensionPaymentStatus("PENDING_ADMIN_APPROVAL");
-                            System.out.println("[StripeWebhook] ⏳ Booking " + finalBookingId
-                                + " extension paid — awaiting admin approval");
-                            try {
-                                emailService.sendRawEmail("support@drivemcr.com",
-                                    "✅ Extension Payment Received — Approve Booking #" + shortId,
-                                    "<div style='font-family:Arial;padding:20px;'>"
-                                    + "<h2 style='color:#1565C0;'>Extension Payment Received</h2>"
-                                    + "<p>Booking <strong>#" + shortId + "</strong> extension payment received — awaiting your approval.</p>"
-                                    + "<p>New end date would be: <strong>" + java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy h:mm a z").withZone(java.time.ZoneId.of("America/Chicago")).format(java.time.Instant.parse(pendingDate)) + "</strong></p>"
-                                    + "<div style='margin:20px 0;'>"
-                                    + "<a href='https://drivemcr.com/admin/bookings/" + finalBookingId + "' "
-                                    + "style='background:#1565C0;color:white;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:bold;'>Review & Approve Extension →</a>"
-                                    + "</div></div>");
-                            } catch (Exception emailEx) {
-                                System.err.println("[StripeWebhook] Failed to send approval email: " + emailEx.getMessage());
-                            }
+                            // Partial payment — keep pendingExtensionEndDate, update remaining balance
+                            b.setExtensionAmountDue(Math.max(0, remaining));
+                            b.setExtensionPaymentStatus("PARTIAL");
+                            System.out.println("[StripeWebhook] ⏳ Partial payment for booking " + finalBookingId
+                                + " — still owed $" + String.format("%.2f", remaining));
                         }
                     } else {
                         System.err.println("[StripeWebhook] ⚠️ Invoice paid for booking " + finalBookingId
                             + " but pendingExtensionEndDate is null — trip dates not extended");
                     }
 
-                    // 3. Clear pending extension fields
-                    b.setPendingExtensionEndDate(null);
-                    b.setPendingExtensionTotal(0);
-                    b.setPendingExtensionCost(0);
-                    b.setPendingExtensionTax(0);
-                    b.setExtensionAmountDue(0);
-                    b.setExtensionReminder1Sent(false);
-                    b.setExtensionReminder2Sent(false);
-
-                    // 4. Reset trip-ending notification flags
-                    b.setTripEndingNotificationSent(false);
-                    b.setTripEnding4HrSent(false);
-                    b.setTripEnding1HrSent(false);
+                    // 4. Reset trip-ending notification flags (only on full extension above; kept here as safety)
+                    // Already handled inside the fully-paid branch above
 
                     bookingRepo.save(b);
                     System.out.println("[StripeWebhook] ✅ Booking saved: " + finalBookingId);
