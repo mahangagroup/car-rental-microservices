@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   Box, Paper, TextField, Button, Typography, Stack,
-  Divider, Alert, CircularProgress
+  Divider, Alert, CircularProgress, ToggleButton, ToggleButtonGroup
 } from "@mui/material";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -18,6 +18,7 @@ const LoginPage: React.FC = () => {
   const sessionExpired = params.get("session") === "expired";
 
   const [mode, setMode] = useState<Mode>("login");
+  const [role, setRole] = useState<"renter" | "host">(params.get("as") === "host" ? "host" : "renter");
 
   // Login
   const [email, setEmail]       = useState(localStorage.getItem("mcr_saved_email") || "");
@@ -48,6 +49,17 @@ const LoginPage: React.FC = () => {
                 } else {
                   localStorage.removeItem("mcr_saved_email");
                 }
+      // Host sign-in: land on the host area instead of the renter dashboard
+      if (role === "host" && !redirectTo) {
+        try {
+          const h = await api.get("/api/auth/hosts/me");
+          const st = h.data?.status;
+          navigate(st === "APPROVED" ? "/host/dashboard" : st === "SUSPENDED" ? "/dashboard" : "/become-a-host");
+        } catch {
+          navigate("/become-a-host");
+        }
+        return;
+      }
       // Check for pending bookings after login
       try {
         const { userId: uid } = res.data;
@@ -115,6 +127,12 @@ const LoginPage: React.FC = () => {
           <Typography variant="body2" color="text.secondary" mb={3}>
             Sign in to your MCR Car Rental account.
           </Typography>
+          <ToggleButtonGroup exclusive fullWidth size="small" value={role}
+            onChange={(_, v) => { if (v) setRole(v); }}
+            aria-label="Sign in as" sx={{ mb: 2.5 }}>
+            <ToggleButton value="renter" sx={{ textTransform: "none", fontWeight: 600 }}>Renter</ToggleButton>
+            <ToggleButton value="host" sx={{ textTransform: "none", fontWeight: 600 }}>Host</ToggleButton>
+          </ToggleButtonGroup>
           <form onSubmit={handleLogin}>
             <Stack spacing={2}>
               <TextField
@@ -159,7 +177,7 @@ const LoginPage: React.FC = () => {
           <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
             <Typography variant="body2" color="text.secondary">Don't have an account?</Typography>
             <Button
-              size="small" onClick={() => navigate("/register")}
+              size="small" onClick={() => navigate(role === "host" ? "/register?ref=host" : "/register")}
               sx={{ textTransform: "none", fontWeight: 600, p: 0, minWidth: 0 }}
             >
               Sign up
