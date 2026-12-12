@@ -2,11 +2,11 @@ import React, { useEffect, useState, useMemo } from "react";
 import api from "../api/client";
 import BookingDialog from "../components/BookingDialog";
 import VehicleReviews from "../components/VehicleReviews";
-import TuroBanner from "../components/TuroBanner";
 import {
   Grid, Card, CardContent, CardMedia, Typography, CardActions,
   Button, Rating, Stack, Box, Chip, Skeleton, Dialog,
-  DialogTitle, DialogContent, IconButton, Divider
+  DialogTitle, DialogContent, IconButton, Divider, Slider, Switch,
+  FormControlLabel, Select, MenuItem, TextField, InputAdornment, Drawer
 } from "@mui/material";
 import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
 import LocationOnIcon    from "@mui/icons-material/LocationOn";
@@ -16,8 +16,11 @@ import LocalTaxiIcon     from "@mui/icons-material/LocalTaxi";
 import CloseIcon         from "@mui/icons-material/Close";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import VerifiedIcon           from "@mui/icons-material/Verified";
+import FavoriteBorderIcon     from "@mui/icons-material/FavoriteBorder";
+import FavoriteIcon           from "@mui/icons-material/Favorite";
+import FilterListIcon         from "@mui/icons-material/FilterList";
 import { useAuth }       from "../auth/AuthContext";
-import { useNavigate }   from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import dayjs             from "dayjs";
 import SearchIcon        from "@mui/icons-material/Search";
 
@@ -32,6 +35,19 @@ type Vehicle = {
 type BlockedRange = { startDate: string; endDate: string; reason: string; };
 
 const CAR_FALLBACK = "https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=800&q=80";
+const PAGE_SIZE = 12;
+
+const nameOf = (v: Vehicle) => v.make + " " + v.model;
+const weeklyOf = (v: Vehicle) => v.weeklyRate ? Number(v.weeklyRate) : Number(v.dailyRate) * 7;
+
+// Quick category chips
+const FILTERS = [
+  { label: "All",       match: (_v: Vehicle) => true },
+  { label: "SUVs",      match: (v: Vehicle) => /suv|yukon|xt4|explorer|tahoe|suburban|traverse|pilot|cx-5|equinox|escape|cherokee|4runner|highlander|pathfinder/i.test(nameOf(v)) },
+  { label: "Luxury",    match: (v: Vehicle) => /cadillac|bmw|mercedes|lexus|audi|infiniti|acura|lincoln|genesis|denali/i.test(nameOf(v)) },
+  { label: "Vans",      match: (v: Vehicle) => /odyssey|sienna|caravan|transit|pacifica|van/i.test(nameOf(v)) },
+  { label: "Full-Size", match: (v: Vehicle) => /yukon|tahoe|suburban|expedition|sequoia|armada|navigator/i.test(nameOf(v)) },
+];
 
 const VehiclesPage: React.FC = () => {
   const [vehicles, setVehicles]                 = useState<Vehicle[]>([]);
@@ -43,24 +59,38 @@ const VehiclesPage: React.FC = () => {
   const [reviewVehicle, setReviewVehicle]       = useState<Vehicle | null>(null);
   const { accessToken } = useAuth();
   const navigate = useNavigate();
-  const [activeFilter, setActiveFilter] = useState<string>("All");
-  const [searchLocation, setSearchLocation] = useState("Prosper, TX (DFW Area)");
-  const [searchFrom,     setSearchFrom]     = useState("");
-  const [searchTo,       setSearchTo]       = useState("");
+  const [searchParams] = useSearchParams();
 
-  const FILTERS = [
-    { label: "All",          match: (_v: Vehicle) => true },
-    { label: "SUVs",         match: (v: Vehicle) => /suv|yukon|xt4|explorer|tahoe|suburban|traverse|pilot|cx-5|equinox|escape|cherokee|4runner|highlander|pathfinder/i.test(v.make + " " + v.model) },
-    { label: "Luxury",       match: (v: Vehicle) => /cadillac|bmw|mercedes|lexus|audi|infiniti|acura|lincoln|genesis|denali/i.test(v.make + " " + v.model) },
-    { label: "Vans",         match: (v: Vehicle) => /odyssey|sienna|caravan|transit|pacifica|van/i.test(v.make + " " + v.model) },
-    { label: "Rideshare OK", match: (v: Vehicle) => !!v.rideshareEligible },
-    { label: "Full-Size",    match: (v: Vehicle) => /yukon|tahoe|suburban|expedition|sequoia|armada|navigator/i.test(v.make + " " + v.model) },
-  ];
+  // Dates chosen in the hero search (kept in the URL so searches are shareable)
+  const appliedFrom = searchParams.get("from") || "";
+  const appliedTo   = searchParams.get("to") || "";
+  const datesActive = !!appliedFrom && !!appliedTo;
 
-  const filteredVehicles = useMemo(() => {
-    const f = FILTERS.find(f => f.label === activeFilter);
-    return f ? vehicles.filter(f.match) : vehicles;
-  }, [vehicles, activeFilter]);
+  const [searchLocation, setSearchLocation] = useState(searchParams.get("location") || "Prosper, TX (DFW Area)");
+  const [searchFrom,     setSearchFrom]     = useState(appliedFrom);
+  const [searchTo,       setSearchTo]       = useState(appliedTo);
+
+  // Fleet filters
+  const [activeFilter, setActiveFilter]   = useState<string>("All");
+  const [rideshareOnly, setRideshareOnly] = useState(false);
+  const [onlyAvailable, setOnlyAvailable] = useState(true);
+  const [priceRange, setPriceRange]       = useState<[number, number] | null>(null);
+  const [minYear, setMinYear]             = useState(0);
+  const [sortBy, setSortBy]               = useState("recommended");
+  const [query, setQuery]                 = useState("");
+  const [visible, setVisible]             = useState(PAGE_SIZE);
+  const [filtersOpen, setFiltersOpen]     = useState(false);
+  const [favs, setFavs] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem("mcr_favs") || "[]"); } catch { return []; }
+  });
+
+  const toggleFav = (id: string) => {
+    setFavs(prev => {
+      const next = prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id];
+      try { localStorage.setItem("mcr_favs", JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  };
 
   useEffect(() => {
     (async () => {
@@ -118,6 +148,125 @@ const VehiclesPage: React.FC = () => {
     if (v.status === "AVAILABLE") return { label: "Available",                          color: "success" as const };
     return { label: v.status, color: "default" as const };
   };
+
+  // Weekly price slider bounds come from the real fleet
+  const priceBounds = useMemo<[number, number]>(() => {
+    if (vehicles.length === 0) return [0, 1000];
+    const prices = vehicles.map(weeklyOf);
+    return [Math.floor(Math.min(...prices) / 25) * 25, Math.ceil(Math.max(...prices) / 25) * 25];
+  }, [vehicles]);
+
+  const filteredVehicles = useMemo(() => {
+    const typeF = FILTERS.find(f => f.label === activeFilter);
+    const q = query.trim().toLowerCase();
+    const start = datesActive ? dayjs(appliedFrom).startOf("day") : null;
+    const end   = datesActive ? dayjs(appliedTo).endOf("day") : null;
+
+    const list = vehicles.filter(v => {
+      if (typeF && !typeF.match(v)) return false;
+      if (rideshareOnly && !v.rideshareEligible) return false;
+      if (q && !`${v.make} ${v.model} ${v.year}`.toLowerCase().includes(q)) return false;
+      if (minYear && v.year < minYear) return false;
+      if (priceRange) {
+        const w = weeklyOf(v);
+        if (w < priceRange[0] || w > priceRange[1]) return false;
+      }
+      if (start && end && onlyAvailable) {
+        const ranges = blockedDates[v.id] || [];
+        const clash = ranges.some(r => dayjs(r.startDate).isBefore(end) && dayjs(r.endDate).isAfter(start));
+        if (clash) return false;
+      }
+      return true;
+    });
+
+    const rating = (v: Vehicle) => v.averageRating ?? 0;
+    const sorted = [...list];
+    switch (sortBy) {
+      case "price-asc":  sorted.sort((a, b) => weeklyOf(a) - weeklyOf(b)); break;
+      case "price-desc": sorted.sort((a, b) => weeklyOf(b) - weeklyOf(a)); break;
+      case "newest":     sorted.sort((a, b) => b.year - a.year); break;
+      case "rating":     sorted.sort((a, b) => rating(b) - rating(a)); break;
+      default: // recommended: not-on-trip first, then best rated, then cheapest
+        sorted.sort((a, b) =>
+          (activeVehicleIds.includes(a.id) ? 1 : 0) - (activeVehicleIds.includes(b.id) ? 1 : 0)
+          || rating(b) - rating(a)
+          || Number(a.dailyRate) - Number(b.dailyRate));
+    }
+    return sorted;
+  }, [vehicles, activeFilter, rideshareOnly, query, minYear, priceRange, onlyAvailable,
+      datesActive, appliedFrom, appliedTo, blockedDates, sortBy, activeVehicleIds]);
+
+  // Back to page 1 whenever the filters change
+  useEffect(() => { setVisible(PAGE_SIZE); },
+    [activeFilter, rideshareOnly, query, minYear, priceRange, onlyAvailable, appliedFrom, appliedTo, sortBy]);
+
+  const clearAll = () => {
+    setActiveFilter("All"); setRideshareOnly(false); setPriceRange(null);
+    setMinYear(0); setQuery(""); setOnlyAvailable(true);
+    if (datesActive) navigate("/vehicles");
+  };
+
+  const activeTags: { key: string; label: string; onDelete: () => void }[] = [];
+  if (activeFilter !== "All") activeTags.push({ key: "type", label: activeFilter, onDelete: () => setActiveFilter("All") });
+  if (rideshareOnly) activeTags.push({ key: "ride", label: "Rideshare eligible", onDelete: () => setRideshareOnly(false) });
+  if (priceRange) activeTags.push({ key: "price", label: `$${priceRange[0]} – $${priceRange[1]} /wk`, onDelete: () => setPriceRange(null) });
+  if (minYear) activeTags.push({ key: "year", label: `${minYear} and newer`, onDelete: () => setMinYear(0) });
+  if (datesActive) activeTags.push({
+    key: "dates",
+    label: `${dayjs(appliedFrom).format("MMM D")} – ${dayjs(appliedTo).format("MMM D")}`,
+    onDelete: () => navigate("/vehicles"),
+  });
+
+  const sectionLabel = { fontSize: "0.72rem", fontWeight: 700, color: "text.secondary", letterSpacing: 0.8, textTransform: "uppercase" as const, mb: 1 };
+
+  const filterPanel = (
+    <Stack spacing={3} sx={{ p: 2.5 }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Typography variant="h6" fontWeight={700}>Filters</Typography>
+        <Button size="small" onClick={clearAll} sx={{ textTransform: "none", fontWeight: 600 }}>Clear all</Button>
+      </Stack>
+
+      <Box>
+        <Typography sx={sectionLabel}>Weekly price</Typography>
+        <Slider
+          value={priceRange ?? priceBounds}
+          min={priceBounds[0]} max={priceBounds[1]} step={25}
+          onChange={(_, val) => setPriceRange(val as [number, number])}
+          valueLabelDisplay="auto"
+          getAriaLabel={() => "Weekly price range"}
+          sx={{ mx: 1, width: "calc(100% - 16px)" }}
+        />
+        <Stack direction="row" justifyContent="space-between">
+          <Typography variant="body2" fontWeight={600}>${(priceRange ?? priceBounds)[0]}</Typography>
+          <Typography variant="body2" fontWeight={600}>${(priceRange ?? priceBounds)[1]}</Typography>
+        </Stack>
+      </Box>
+
+      <Box>
+        <Typography sx={sectionLabel}>Good to know</Typography>
+        <FormControlLabel
+          control={<Switch checked={rideshareOnly} onChange={e => setRideshareOnly(e.target.checked)} />}
+          label="Rideshare eligible" />
+        {datesActive && (
+          <FormControlLabel
+            control={<Switch checked={onlyAvailable} onChange={e => setOnlyAvailable(e.target.checked)} />}
+            label="Available for my dates" />
+        )}
+      </Box>
+
+      <Box>
+        <Typography sx={sectionLabel}>Year</Typography>
+        <Select fullWidth size="small" value={minYear}
+          onChange={e => setMinYear(Number(e.target.value))}
+          inputProps={{ "aria-label": "Minimum year" }}>
+          <MenuItem value={0}>Any year</MenuItem>
+          <MenuItem value={2024}>2024 and newer</MenuItem>
+          <MenuItem value={2022}>2022 and newer</MenuItem>
+          <MenuItem value={2020}>2020 and newer</MenuItem>
+        </Select>
+      </Box>
+    </Stack>
+  );
 
   return (
     <>
@@ -280,16 +429,20 @@ const VehiclesPage: React.FC = () => {
         </Box>
       )}
 
-      <Box mt={accessToken ? 1 : 4} mb={2} id="fleet-section" sx={{ width: "100vw", position: "relative", left: "50%", ml: "-50vw", px: { xs: 2, sm: 4, md: 8, lg: 12 } }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1.5}>
-          <Typography variant="h5" fontWeight={600}>Our Fleet</Typography>
-          <Typography variant="caption" color="text.secondary">
-            {filteredVehicles.length} vehicle{filteredVehicles.length !== 1 ? "s" : ""}
+      {/* ── Fleet: header, quick chips, filters, sort, grid ── */}
+      <Box mt={accessToken ? 1 : 4} mb={2} id="fleet-section"
+        sx={{ width: "100vw", position: "relative", left: "50%", ml: "-50vw", px: { xs: 2, sm: 4, md: 8, lg: 12 } }}>
+
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-end" mb={1.5}>
+          <Typography variant="h5" fontWeight={700}>Our Fleet</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {loading ? "Loading…" : `Showing ${Math.min(visible, filteredVehicles.length)} of ${filteredVehicles.length} vehicle${filteredVehicles.length !== 1 ? "s" : ""}`}
           </Typography>
         </Stack>
         <Box sx={{ width: 48, height: 3, backgroundColor: "primary.main", mb: 2, borderRadius: 2 }} />
-        {/* Filter chips */}
-        <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ gap: 1 }}>
+
+        {/* Quick category chips */}
+        <Stack direction="row" flexWrap="wrap" sx={{ gap: 1, mb: 2 }}>
           {FILTERS.filter(f => f.label === "All" || vehicles.some(f.match)).map(f => (
             <Chip
               key={f.label}
@@ -297,152 +450,247 @@ const VehiclesPage: React.FC = () => {
               onClick={() => setActiveFilter(f.label)}
               color={activeFilter === f.label ? "primary" : "default"}
               variant={activeFilter === f.label ? "filled" : "outlined"}
-              icon={f.label === "Rideshare OK" ? <LocalTaxiIcon sx={{ fontSize: "14px !important" }} /> : undefined}
-              sx={{
-                fontWeight: activeFilter === f.label ? 700 : 500,
-                fontSize: "0.8rem",
-                cursor: "pointer",
-                borderRadius: 2,
-                "&:hover": { backgroundColor: activeFilter === f.label ? "primary.dark" : "grey.100" }
-              }}
+              sx={{ fontWeight: activeFilter === f.label ? 700 : 500, fontSize: "0.85rem", cursor: "pointer", borderRadius: 2, height: 36 }}
             />
           ))}
+          <Chip
+            label="Rideshare OK"
+            icon={<LocalTaxiIcon sx={{ fontSize: "16px !important" }} />}
+            onClick={() => setRideshareOnly(r => !r)}
+            color={rideshareOnly ? "primary" : "default"}
+            variant={rideshareOnly ? "filled" : "outlined"}
+            sx={{ fontWeight: rideshareOnly ? 700 : 500, fontSize: "0.85rem", cursor: "pointer", borderRadius: 2, height: 36 }}
+          />
+        </Stack>
+
+        <Stack direction={{ xs: "column", md: "row" }} spacing={3} alignItems="flex-start">
+          {/* Desktop filter sidebar */}
+          <Box sx={{
+            display: { xs: "none", md: "block" }, width: 280, flexShrink: 0,
+            backgroundColor: "background.paper", borderRadius: 3,
+            boxShadow: "0 2px 12px rgba(0,0,0,0.08)", position: "sticky", top: 16,
+          }}>
+            {filterPanel}
+          </Box>
+
+          <Box sx={{ flex: 1, minWidth: 0, width: "100%" }}>
+            {/* Search + sort toolbar */}
+            <Stack direction="row" spacing={1.5} alignItems="center" mb={1.5} flexWrap="wrap" sx={{ rowGap: 1.5 }}>
+              <TextField
+                size="small" placeholder="Search make or model" value={query}
+                onChange={e => setQuery(e.target.value)}
+                sx={{ flex: 1, minWidth: 200 }}
+                inputProps={{ "aria-label": "Search make or model" }}
+                InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
+              />
+              <Button variant="outlined" startIcon={<FilterListIcon />} onClick={() => setFiltersOpen(true)}
+                sx={{ display: { xs: "inline-flex", md: "none" }, textTransform: "none", fontWeight: 600, borderRadius: 2, height: 40 }}>
+                Filters{activeTags.length ? ` (${activeTags.length})` : ""}
+              </Button>
+              <Select size="small" value={sortBy} onChange={e => setSortBy(String(e.target.value))}
+                inputProps={{ "aria-label": "Sort vehicles" }} sx={{ minWidth: 190 }}>
+                <MenuItem value="recommended">Sort: Recommended</MenuItem>
+                <MenuItem value="price-asc">Price: low to high</MenuItem>
+                <MenuItem value="price-desc">Price: high to low</MenuItem>
+                <MenuItem value="newest">Newest</MenuItem>
+                <MenuItem value="rating">Top rated</MenuItem>
+              </Select>
+            </Stack>
+
+            {activeTags.length > 0 && (
+              <Stack direction="row" flexWrap="wrap" sx={{ gap: 1, mb: 2 }}>
+                {activeTags.map(t => (
+                  <Chip key={t.key} label={t.label} onDelete={t.onDelete} color="primary" variant="outlined"
+                    sx={{ fontWeight: 600, borderRadius: 2 }} />
+                ))}
+              </Stack>
+            )}
+
+            <Grid container spacing={3}>
+              {loading
+                ? Array.from({ length: 6 }).map((_, i) => (
+                    <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={i}>
+                      <Skeleton variant="rectangular" height={200} sx={{ borderRadius: 2 }} />
+                      <Skeleton height={40} sx={{ mt: 1 }} /><Skeleton width="60%" />
+                    </Grid>
+                  ))
+                : filteredVehicles.slice(0, visible).map(v => {
+                    const statusInfo = getStatus(v);
+                    const onTrip     = isOnTrip(v.id);
+                    const block      = getCurrentBlock(v.id);
+                    // Always allow booking — blocked/on-trip dates will be grayed in calendar
+                    const canBook    = v.status === "AVAILABLE" || onTrip || !!block;
+                    const isFav      = favs.includes(v.id);
+
+                    return (
+                      <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={v.id}>
+                        <Card sx={{
+                          height: "100%", display: "flex", flexDirection: "column",
+                          borderRadius: 3, overflow: "hidden",
+                          boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
+                          transition: "transform 0.2s, box-shadow 0.2s",
+                          "&:hover": { transform: "translateY(-4px)", boxShadow: "0 12px 32px rgba(0,0,0,0.15)" },
+                        }}>
+                          <Box sx={{ position: "relative" }}>
+                            <CardMedia component="img" height="200"
+                              image={v.imageUrl || CAR_FALLBACK} alt={`${v.make} ${v.model}`}
+                              loading="lazy"
+                              sx={{ objectFit: "cover" }}
+                            />
+                            {v.rideshareEligible && (
+                              <Box sx={{ position: "absolute", top: 10, left: 10,
+                                backgroundColor: "primary.main", borderRadius: 5, px: 1.25, py: 0.4 }}>
+                                <Stack direction="row" alignItems="center" spacing={0.4}>
+                                  <LocalTaxiIcon sx={{ fontSize: 13, color: "white" }} />
+                                  <Typography variant="caption" color="white" fontWeight={700} sx={{ fontSize: "0.7rem" }}>
+                                    Rideshare OK
+                                  </Typography>
+                                </Stack>
+                              </Box>
+                            )}
+                            <IconButton
+                              aria-label={isFav ? `Remove ${nameOf(v)} from saved` : `Save ${nameOf(v)}`}
+                              onClick={() => toggleFav(v.id)}
+                              sx={{ position: "absolute", top: 6, right: 6, backgroundColor: "rgba(255,255,255,0.92)",
+                                "&:hover": { backgroundColor: "#fff" } }}>
+                              {isFav ? <FavoriteIcon sx={{ color: "#d32f2f" }} /> : <FavoriteBorderIcon />}
+                            </IconButton>
+                            {(onTrip || block) && (
+                              <Box sx={{ position: "absolute", bottom: 8, left: 8,
+                                backgroundColor: "rgba(0,0,0,0.7)", borderRadius: 2, px: 1.5, py: 0.5 }}>
+                                <Typography variant="caption" color="rgba(255,255,255,0.95)" fontWeight={700}>
+                                  {onTrip ? "🚗 Currently On Trip" : getBlockedLabel(block!.reason)}
+                                </Typography>
+                              </Box>
+                            )}
+                          </Box>
+
+                          <CardContent sx={{ pb: 1, flex: 1 }}>
+                            <Stack direction="row" justifyContent="space-between" alignItems="flex-start" spacing={1}>
+                              <Typography variant="h6" fontWeight={600} sx={{ lineHeight: 1.25 }}>{v.make} {v.model}</Typography>
+                              <Chip label={statusInfo.label} size="small" color={statusInfo.color}
+                                sx={{ fontSize: "0.7rem", fontWeight: 600, flexShrink: 0 }} />
+                            </Stack>
+                            <Stack direction="row" alignItems="center" spacing={0.5} mt={0.5}>
+                              <DirectionsCarIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                              <Typography variant="body2" color="text.secondary">{v.year}</Typography>
+                              {v.location && (
+                                <>
+                                  <Typography variant="body2" color="text.secondary" mx={0.5}>·</Typography>
+                                  <LocationOnIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                                  <Typography variant="body2" color="text.secondary">{v.location}</Typography>
+                                </>
+                              )}
+                            </Stack>
+                            <Stack direction="row" alignItems="center" spacing={0.5} mt={0.5}>
+                              <SpeedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
+                              <Typography variant="caption" color="text.secondary">
+                                {v.mileageType === "UNLIMITED"
+                                  ? "Unlimited Miles"
+                                  : v.milesPerDay ? `${v.milesPerDay} mi/day` : "Unlimited Miles"}
+                              </Typography>
+                            </Stack>
+                            <Stack direction="row" alignItems="center" spacing={1} mt={0.5} sx={{ minHeight: 24 }}>
+                              {v.averageRating ? (
+                                <>
+                                  <Rating value={v.averageRating} precision={0.5} readOnly size="small" />
+                                  <Typography variant="body2" color="text.secondary"
+                                    sx={{ cursor: "pointer", "&:hover": { color: "primary.main" } }}
+                                    onClick={() => setReviewVehicle(v)}>
+                                    {v.averageRating.toFixed(1)}
+                                  </Typography>
+                                </>
+                              ) : (
+                                <Chip label="New listing" size="small" variant="outlined" sx={{ fontSize: "0.7rem", fontWeight: 600 }} />
+                              )}
+                            </Stack>
+                            <Stack direction="row" spacing={1.5} mt={1} alignItems="baseline" flexWrap="wrap">
+                              <Typography variant="h5" fontWeight={700} color="primary.main">
+                                ${Number(v.dailyRate).toFixed(0)}
+                                <Typography component="span" variant="caption" color="text.secondary">/day</Typography>
+                              </Typography>
+                              {v.weeklyRate && (
+                                <Typography variant="body1" color="success.main" fontWeight={700}>
+                                  ${Number(v.weeklyRate).toFixed(0)}
+                                  <Typography component="span" variant="caption" color="text.secondary">/wk</Typography>
+                                </Typography>
+                              )}
+                            </Stack>
+                            {(onTrip || block) && (
+                              <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
+                                Available for future dates — select dates to see availability
+                              </Typography>
+                            )}
+                          </CardContent>
+
+                          <CardActions sx={{ px: 2, pb: 2 }}>
+                            <Stack direction="row" spacing={1} width="100%">
+                              <Button fullWidth variant="contained"
+                                disabled={!canBook}
+                                onClick={() => {
+                                  if (!accessToken) { navigate("/login"); return; }
+                                  setSelectedVehicle(v);
+                                  navigate(`/book/${v.id}`);
+                                }}
+                                sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", py: 1 }}>
+                                {v.status !== "AVAILABLE" && !onTrip && !block ? "Unavailable" : "Book Now"}
+                              </Button>
+                              <Button variant="text" size="small" onClick={() => navigate(`/vehicles/${v.id}`)}
+                                sx={{ textTransform: "none", whiteSpace: "nowrap" }}>Details</Button>
+                              <Button variant="outlined" startIcon={<StarIcon />}
+                                onClick={() => setReviewVehicle(v)}
+                                sx={{ borderRadius: 2, textTransform: "none", minWidth: "auto", px: 1.5 }}>
+                                Reviews
+                              </Button>
+                            </Stack>
+                          </CardActions>
+                        </Card>
+                      </Grid>
+                    );
+                  })}
+            </Grid>
+
+            {/* Empty state */}
+            {!loading && filteredVehicles.length === 0 && (
+              <Box sx={{ textAlign: "center", py: 8 }}>
+                <Typography variant="h6" fontWeight={700} mb={1}>No cars match these filters</Typography>
+                <Typography variant="body2" color="text.secondary" mb={2}>
+                  Try different dates, a wider price range, or clear the filters.
+                </Typography>
+                <Button variant="contained" onClick={clearAll} sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2 }}>
+                  Clear all filters
+                </Button>
+              </Box>
+            )}
+
+            {/* Load more */}
+            {!loading && filteredVehicles.length > visible && (
+              <Box sx={{ textAlign: "center", mt: 4 }}>
+                <Button variant="outlined" size="large" onClick={() => setVisible(n => n + PAGE_SIZE)}
+                  sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2, px: 4 }}>
+                  Show more ({filteredVehicles.length - visible} remaining)
+                </Button>
+              </Box>
+            )}
+          </Box>
         </Stack>
       </Box>
 
-      <Grid container spacing={3}>
-        {loading
-          ? Array.from({ length: 6 }).map((_, i) => (
-              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={i}>
-                <Skeleton variant="rectangular" height={200} sx={{ borderRadius: 2 }} />
-                <Skeleton height={40} sx={{ mt: 1 }} /><Skeleton width="60%" />
-              </Grid>
-            ))
-          : filteredVehicles.map(v => {
-              const statusInfo = getStatus(v);
-              const onTrip     = isOnTrip(v.id);
-              const block      = getCurrentBlock(v.id);
-              // Always allow booking — blocked/on-trip dates will be grayed in calendar
-              const canBook    = v.status === "AVAILABLE" || onTrip || !!block;
-
-              return (
-                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={v.id}>
-                  <Card sx={{
-                    borderRadius: 3, overflow: "hidden",
-                    boxShadow: "0 4px 20px rgba(0,0,0,0.08)",
-                    transition: "transform 0.2s, box-shadow 0.2s",
-                    "&:hover": { transform: "translateY(-4px)", boxShadow: "0 12px 32px rgba(0,0,0,0.15)" },
-                  }}>
-                    <Box sx={{ position: "relative" }}>
-                      <CardMedia component="img" height="200"
-                        image={v.imageUrl || CAR_FALLBACK} alt={`${v.make} ${v.model}`}
-                        sx={{ objectFit: "cover" }}
-                      />
-                      {onTrip && (
-                        <Box sx={{ position: "absolute", top: 8, left: 8,
-                          backgroundColor: "rgba(0,0,0,0.65)", borderRadius: 2, px: 1.5, py: 0.5 }}>
-                          <Typography variant="caption" color="warning.light" fontWeight={700}>
-                            🚗 Currently On Trip
-                          </Typography>
-                        </Box>
-                      )}
-                      {block && !onTrip && (
-                        <Box sx={{
-                          position: "absolute", top: 8, left: 8,
-                          backgroundColor: "rgba(0,0,0,0.65)", borderRadius: 2, px: 1.5, py: 0.5,
-                        }}>
-                          <Typography variant="caption" color="rgba(255,255,255,0.9)" fontWeight={700}>
-                            {getBlockedLabel(block.reason)}
-                          </Typography>
-                        </Box>
-                      )}
-                      {v.rideshareEligible && (
-                        <Box sx={{ position: "absolute", top: 8, right: 8,
-                          backgroundColor: "primary.main", borderRadius: 2, px: 1, py: 0.25 }}>
-                          <Stack direction="row" alignItems="center" spacing={0.25}>
-                            <LocalTaxiIcon sx={{ fontSize: 12, color: "white" }} />
-                            <Typography variant="caption" color="white" fontWeight={700} sx={{ fontSize: "0.65rem" }}>
-                              Rideshare OK
-                            </Typography>
-                          </Stack>
-                        </Box>
-                      )}
-                    </Box>
-
-                    <CardContent sx={{ pb: 1 }}>
-                      <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
-                        <Typography variant="h6" fontWeight={600}>{v.make} {v.model}</Typography>
-                        <Chip label={statusInfo.label} size="small" color={statusInfo.color}
-                          sx={{ fontSize: "0.7rem", fontWeight: 600 }} />
-                      </Stack>
-                      <Stack direction="row" alignItems="center" spacing={0.5} mt={0.5}>
-                        <DirectionsCarIcon sx={{ fontSize: 16, color: "text.secondary" }} />
-                        <Typography variant="body2" color="text.secondary">{v.year}</Typography>
-                        <Typography variant="body2" color="text.secondary" mx={0.5}>·</Typography>
-                        <LocationOnIcon sx={{ fontSize: 16, color: "text.secondary" }} />
-                        <Typography variant="body2" color="text.secondary">{v.location}</Typography>
-                      </Stack>
-                      <Stack direction="row" alignItems="center" spacing={0.5} mt={0.5}>
-                        <SpeedIcon sx={{ fontSize: 14, color: "text.secondary" }} />
-                        <Typography variant="caption" color="text.secondary">
-                          {v.mileageType === "UNLIMITED"
-                            ? "Unlimited Miles"
-                            : v.milesPerDay ? `${v.milesPerDay} mi/day` : "Unlimited Miles"}
-                        </Typography>
-                      </Stack>
-                      <Stack direction="row" alignItems="center" spacing={1} mt={0.5}>
-                        <Rating value={v.averageRating ?? 0} precision={0.5} readOnly size="small" />
-                        <Typography variant="body2" color="text.secondary"
-                          sx={{ cursor: "pointer", "&:hover": { color: "primary.main" } }}
-                          onClick={() => setReviewVehicle(v)}>
-                          {v.averageRating ? v.averageRating.toFixed(1) : "No reviews"}
-                        </Typography>
-                      </Stack>
-                      <Stack direction="row" spacing={1} mt={1} flexWrap="wrap">
-                        <Typography variant="h6" fontWeight={700} color="primary.main">
-                          ${Number(v.dailyRate).toFixed(0)}
-                          <Typography component="span" variant="caption" color="text.secondary">/day</Typography>
-                        </Typography>
-                        {v.weeklyRate && (
-                          <Typography variant="body2" color="success.main" fontWeight={600}>
-                            ${Number(v.weeklyRate).toFixed(0)}
-                            <Typography component="span" variant="caption" color="text.secondary">/wk</Typography>
-                          </Typography>
-                        )}
-                      </Stack>
-                      {(onTrip || block) && (
-                        <Typography variant="caption" color="text.secondary" display="block" mt={0.5}>
-                          Available for future dates — select dates to see availability
-                        </Typography>
-                      )}
-                    </CardContent>
-
-                    <CardActions sx={{ px: 2, pb: 2 }}>
-                      <Stack direction="row" spacing={1} width="100%">
-                        <Button fullWidth variant="contained"
-                          disabled={!canBook}
-                          onClick={() => {
-                            if (!accessToken) { navigate("/login"); return; }
-                            setSelectedVehicle(v);
-                            navigate(`/book/${v.id}`);
-                          }}
-                          sx={{ borderRadius: 2, fontWeight: 600, textTransform: "none", py: 1 }}>
-                          {v.status !== "AVAILABLE" && !onTrip && !block ? "Unavailable" : "Book Now"}
-                        </Button>
-                        <Button variant="text" size="small" onClick={() => navigate(`/vehicles/${v.id}`)}
-                          sx={{ textTransform: "none" }}>View Details</Button>
-                        <Button variant="outlined" startIcon={<StarIcon />}
-                          onClick={() => setReviewVehicle(v)}
-                          sx={{ borderRadius: 2, textTransform: "none", minWidth: "auto", px: 1.5 }}>
-                          Reviews
-                        </Button>
-                      </Stack>
-                    </CardActions>
-                  </Card>
-                </Grid>
-              );
-            })}
-      </Grid>
+      {/* Mobile filters drawer */}
+      <Drawer anchor="left" open={filtersOpen} onClose={() => setFiltersOpen(false)}>
+        <Box sx={{ width: 300 }}>
+          <Stack direction="row" justifyContent="flex-end" sx={{ px: 1, pt: 1 }}>
+            <IconButton aria-label="Close filters" onClick={() => setFiltersOpen(false)}><CloseIcon /></IconButton>
+          </Stack>
+          {filterPanel}
+          <Box sx={{ px: 2.5, pb: 3 }}>
+            <Button fullWidth variant="contained" onClick={() => setFiltersOpen(false)}
+              sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2, py: 1.2 }}>
+              Show {filteredVehicles.length} car{filteredVehicles.length !== 1 ? "s" : ""}
+            </Button>
+          </Box>
+        </Box>
+      </Drawer>
 
       {selectedVehicle && (
         <BookingDialog
