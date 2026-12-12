@@ -59,6 +59,9 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
           <Button color="inherit" component={RouterLink} to="/">
             Home
           </Button>
+          <Button color="inherit" component={RouterLink} to="/become-a-host">
+            List your car
+          </Button>
 
 
           {isAdmin && (
