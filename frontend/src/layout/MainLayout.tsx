@@ -28,7 +28,9 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
   useEffect(() => {
     if (!isAuthenticated) { setHostStatus(null); return; }
     // Host status check — endpoint may not exist, fail silently
-    setHostStatus(null); // Host feature not enabled
+    api.get("/api/auth/hosts/me")
+      .then(r => setHostStatus(r.data?.status ?? null))
+      .catch(() => setHostStatus(null));
   }, [isAuthenticated]);
 
   const fetchNotifications = useCallback(async () => {
@@ -59,9 +61,19 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
           <Button color="inherit" component={RouterLink} to="/">
             Home
           </Button>
-          <Button color="inherit" component={RouterLink} to="/become-a-host">
-            List your car
-          </Button>
+          {hostStatus === "APPROVED" ? (
+            <Button color="inherit" component={RouterLink} to="/host/dashboard">
+              Host dashboard
+            </Button>
+          ) : hostStatus === "PENDING" ? (
+            <Button color="inherit" disabled sx={{ opacity: 0.8 }}>
+              Host application pending
+            </Button>
+          ) : hostStatus === null ? (
+            <Button color="inherit" component={RouterLink} to="/become-a-host">
+              List your car
+            </Button>
+          ) : null}
 
 
           {isAdmin && (
