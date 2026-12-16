@@ -14,6 +14,7 @@ import PaymentsIcon         from "@mui/icons-material/Payments";
 import BarChartIcon         from "@mui/icons-material/BarChart";
 import FlagIcon             from "@mui/icons-material/Flag";
 import BuildIcon            from "@mui/icons-material/Build";
+import ReceiptLongIcon       from "@mui/icons-material/ReceiptLong";
 import AdminBookings           from "../components/AdminBookings";
 import AdminTripAudit          from "../components/AdminTripAudit";
 import AdminVehicleCalendar    from "../components/AdminVehicleCalendar";
@@ -28,6 +29,7 @@ import AdminPayments           from "../components/AdminPayments";
 import AdminFinancials         from "../components/AdminFinancials";
 import FlaggedUsersPage        from "./admin/FlaggedUsersPage";
 import AdminContractorTasks    from "../components/AdminContractorTasks";
+import AdminTolls              from "../components/AdminTolls";
 import { useAuth } from "../auth/AuthContext";
 
 const TabPanel: React.FC<{ children?: React.ReactNode; index: number; value: number }> = ({
@@ -84,6 +86,7 @@ const AdminPage: React.FC = () => {
             { icon: <BarChartIcon />,         label: "Financials" },
             { icon: <FlagIcon />,             label: "Flagged",  color: "error.main" },
             { icon: <BuildIcon />,            label: "Tasks" },
+            { icon: <ReceiptLongIcon />,     label: "Tolls" },
           ].map(({ icon, label, color }) => (
             <Tab key={label} icon={icon}
               iconPosition="start"
@@ -112,6 +115,7 @@ const AdminPage: React.FC = () => {
       <TabPanel value={tab} index={11}><AdminFinancials /></TabPanel>
       <TabPanel value={tab} index={12}><FlaggedUsersPage /></TabPanel>
       <TabPanel value={tab} index={13}><AdminContractorTasks /></TabPanel>
+      <TabPanel value={tab} index={14}><AdminTolls /></TabPanel>
     </Box>
   );
 };

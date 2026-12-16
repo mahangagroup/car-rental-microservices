@@ -38,4 +38,32 @@ public class VehicleClient {
         .onErrorResume(e -> Mono.empty())
         .block();
   }
+
+  public java.util.List<VehicleDto> getAllVehicles() {
+    try {
+      VehicleDto[] vehicles = webClient.get()
+          .uri("/api/vehicles")
+          .retrieve()
+          .bodyToMono(VehicleDto[].class)
+          .block();
+      return vehicles != null ? java.util.Arrays.asList(vehicles) : java.util.List.of();
+    } catch (Exception e) {
+      System.err.println("Failed to fetch vehicles: " + e.getMessage());
+      return java.util.List.of();
+    }
+  }
+
+  public java.util.List<java.util.Map<String, Object>> getBlockedDates(String vehicleId) {
+    try {
+      java.util.List<java.util.Map<String, Object>> list = webClient.get()
+          .uri("/api/vehicles/{id}/blocked-dates", vehicleId)
+          .retrieve()
+          .bodyToMono(new org.springframework.core.ParameterizedTypeReference<java.util.List<java.util.Map<String, Object>>>() {})
+          .block();
+      return list != null ? list : java.util.List.of();
+    } catch (Exception e) {
+      System.err.println("Failed to fetch blocked dates: " + e.getMessage());
+      return java.util.List.of();
+    }
+  }
 }
