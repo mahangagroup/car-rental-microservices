@@ -11,6 +11,7 @@ import StarIcon          from "@mui/icons-material/Star";
 import { useNavigate }  from "react-router-dom";
 import api from "../api/client";
 import dayjs from "dayjs";
+import HostEarnings from "../components/HostEarnings";
 
 const statusColor = (s: string): any => {
   if (s === "CONFIRMED" || s === "ACTIVE") return "success";
@@ -125,6 +126,8 @@ const HostDashboardPage: React.FC = () => {
         ))}
       </Grid>
 
+      <HostEarnings />
+
       {/* Commission breakdown */}
       <Paper variant="outlined" sx={{ p: 2, mb: 3, borderRadius: 2, backgroundColor: "grey.50" }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center">
@@ -208,7 +211,7 @@ const HostDashboardPage: React.FC = () => {
                   </TableCell>
                   <TableCell>
                     <Typography variant="body2" fontWeight={600} color="success.main">
-                      ${((b.grandTotal || 0) * (1 - commission/100)).toFixed(2)}
+                      {b.hostNet != null ? "$" + Number(b.hostNet).toFixed(2) : "\u2014"}
                     </Typography>
                   </TableCell>
                   <TableCell>

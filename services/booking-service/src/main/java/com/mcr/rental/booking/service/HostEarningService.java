@@ -311,4 +311,72 @@ public class HostEarningService {
         out.put("bookings", due.size());
         return out;
     }
+
+    // ---------------------------------------------------------------- host-facing
+
+    /** What a host sees on their own dashboard. VOID rows are hidden. */
+    public Map<String, Object> hostSummary(String hostId) {
+        Map<String, Object> m = blankRow(hostId);
+        List<HostEarning> mine = new ArrayList<>();
+        for (HostEarning e : earnings.findByHostId(hostId)) {
+            if ("VOID".equals(e.status)) continue;
+            mine.add(e);
+            String key = e.status.toLowerCase();
+            m.put(key, round2((Double) m.get(key) + e.net));
+            m.put("bookings", (Integer) m.get("bookings") + 1);
+        }
+        mine.sort((a, b) -> {
+            Instant x = a.tripEnd == null ? Instant.EPOCH : a.tripEnd;
+            Instant y = b.tripEnd == null ? Instant.EPOCH : b.tripEnd;
+            return y.compareTo(x);
+        });
+        HostPayoutAccount a = accounts.findByHostId(hostId).orElse(null);
+        if (a != null && a.stripeAccountId != null && !a.stripeAccountId.isBlank() && !a.payoutsEnabled) {
+            try {
+                refresh(a);
+            } catch (Exception ignored) {
+                // keep the stored value if Stripe is unreachable
+            }
+        }
+        m.put("hasAccount", a != null && a.stripeAccountId != null && !a.stripeAccountId.isBlank());
+        m.put("payoutsEnabled", a != null && a.payoutsEnabled);
+        m.put("commissionRate", a != null && a.commissionRate != null ? a.commissionRate : defaultCommission);
+        m.put("holdDays", holdDays);
+        m.put("earnings", mine);
+        return m;
+    }
+
+    /** Trimmed bookings on this host's cars: no renter details. */
+    public List<Map<String, Object>> hostBookings(String hostId) {
+        Map<String, String> carName = new HashMap<>();
+        for (var v : vehicleClient.getAllVehicles()) {
+            if (hostId.equals(v.getHostId())) carName.put(v.getId(), vehicleName(v));
+        }
+        Map<String, HostEarning> byBooking = new HashMap<>();
+        for (HostEarning e : earnings.findByHostId(hostId)) byBooking.put(e.bookingId, e);
+        List<Booking> mine = new ArrayList<>();
+        for (Booking b : bookings.findAll()) {
+            if (carName.containsKey(b.getVehicleId())) mine.add(b);
+        }
+        mine.sort((x, y) -> {
+            Instant a = x.getStartDate() == null ? Instant.EPOCH : x.getStartDate();
+            Instant c = y.getStartDate() == null ? Instant.EPOCH : y.getStartDate();
+            return c.compareTo(a);
+        });
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Booking b : mine) {
+            HostEarning e = byBooking.get(b.getId());
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", b.getId());
+            m.put("vehicleId", b.getVehicleId());
+            m.put("vehicleName", carName.get(b.getVehicleId()));
+            m.put("startDate", b.getStartDate());
+            m.put("endDate", b.getEndDate());
+            m.put("grandTotal", b.getGrandTotal());
+            m.put("status", b.getStatus());
+            m.put("hostNet", (e == null || "VOID".equals(e.status)) ? null : e.net);
+            out.add(m);
+        }
+        return out;
+    }
 }
