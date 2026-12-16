@@ -48,7 +48,7 @@ public class TollService {
     private final BookingRepository bookingRepo;
     private final VehicleClient vehicleClient;
 
-    @Value("${stripe.secret.key:${STRIPE_SECRET_KEY:}}")
+    @Value("${stripe.secret-key}")
     private String stripeKey;
 
     public TollService(TollRepository tollRepo, BookingRepository bookingRepo, VehicleClient vehicleClient) {

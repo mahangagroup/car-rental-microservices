@@ -71,6 +71,10 @@ public class VehicleDto {
 
   public Boolean getEligibleDelivery() { return eligibleDelivery; }
   public void setEligibleDelivery(Boolean eligibleDelivery) { this.eligibleDelivery = eligibleDelivery; }
+
+    private String hostId;
+    public String getHostId() { return hostId; }
+    public void setHostId(String hostId) { this.hostId = hostId; }
 }
 
 

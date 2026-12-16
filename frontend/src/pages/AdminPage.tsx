@@ -30,6 +30,7 @@ import AdminFinancials         from "../components/AdminFinancials";
 import FlaggedUsersPage        from "./admin/FlaggedUsersPage";
 import AdminContractorTasks    from "../components/AdminContractorTasks";
 import AdminTolls              from "../components/AdminTolls";
+import AdminHostPayouts              from "../components/AdminHostPayouts";
 import { useAuth } from "../auth/AuthContext";
 
 const TabPanel: React.FC<{ children?: React.ReactNode; index: number; value: number }> = ({
@@ -87,6 +88,7 @@ const AdminPage: React.FC = () => {
             { icon: <FlagIcon />,             label: "Flagged",  color: "error.main" },
             { icon: <BuildIcon />,            label: "Tasks" },
             { icon: <ReceiptLongIcon />,     label: "Tolls" },
+            { icon: <ReceiptLongIcon />,     label: "Host payouts" },
           ].map(({ icon, label, color }) => (
             <Tab key={label} icon={icon}
               iconPosition="start"
@@ -116,6 +118,7 @@ const AdminPage: React.FC = () => {
       <TabPanel value={tab} index={12}><FlaggedUsersPage /></TabPanel>
       <TabPanel value={tab} index={13}><AdminContractorTasks /></TabPanel>
       <TabPanel value={tab} index={14}><AdminTolls /></TabPanel>
+      <TabPanel value={tab} index={15}><AdminHostPayouts /></TabPanel>
     </Box>
   );
 };
