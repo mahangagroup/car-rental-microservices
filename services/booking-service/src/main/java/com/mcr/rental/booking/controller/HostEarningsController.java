@@ -58,7 +58,7 @@ public class HostEarningsController {
         }
     }
 
-    @GetMapping("/{hostId}")
+    @GetMapping("/{hostId}/statement")
     public ResponseEntity<?> bookings(@PathVariable("hostId") String hostId,
                                       @RequestHeader(value = "Authorization", required = false) String auth,
                                       @RequestHeader(value = "X-User-Id", required = false) String userId,

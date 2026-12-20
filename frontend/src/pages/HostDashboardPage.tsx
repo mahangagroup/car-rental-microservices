@@ -46,7 +46,7 @@ const HostDashboardPage: React.FC = () => {
 
         // Get bookings for host vehicles
         if (myVehicles.length > 0) {
-          const bRes = await api.get("/api/bookings/host/" + hRes.data.id);
+          const bRes = await api.get("/api/bookings/host/" + hRes.data.id + "/statement");
           setBookings(Array.isArray(bRes.data) ? bRes.data : []);
         }
       } catch (e: any) {
