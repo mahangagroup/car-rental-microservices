@@ -194,7 +194,7 @@ public class CollectionsService {
     }
 
     private void contactRenter(Booking b, String subject, String sms, String htmlBody, String by) {
-        String payLink = "https://drivemcr.com/pay-extension/" + b.getId();
+        String payLink = payLinkFor(b);
         sms = sms.replace("https://drivemcr.com/dashboard", payLink);
         htmlBody = htmlBody.replace("https://drivemcr.com/dashboard", payLink);
         String phone = safe(() -> userClient.getUserPhone(b.getUserId()));
@@ -589,5 +589,41 @@ public class CollectionsService {
         log(bookingId, "NOTE", adminId == null ? "ADMIN" : adminId,
                 "Phone changed from " + (old == null || old.isBlank() ? "none" : old) + " to " + phone);
         return phone;
+    }
+
+    /** Stripe hosted invoice link for the full balance. Falls back to the site pay page if Stripe fails. */
+    private String payLinkFor(Booking b) {
+        String fallback = "https://drivemcr.com/pay-extension/" + b.getId();
+        try {
+            long cents = Math.round(balance(b) * 100.0);
+            if (cents <= 0) return fallback;
+            String customerId = customerFor(b);
+            for (Invoice inv : Invoice.list(com.stripe.param.InvoiceListParams.builder()
+                    .setCustomer(customerId).setStatus(com.stripe.param.InvoiceListParams.Status.OPEN)
+                    .setLimit(20L).build()).getData()) {
+                if (inv.getMetadata() != null && b.getId().equals(inv.getMetadata().get("bookingId"))
+                        && inv.getAmountDue() != null && inv.getAmountDue() == cents
+                        && inv.getHostedInvoiceUrl() != null) {
+                    return inv.getHostedInvoiceUrl();
+                }
+            }
+            Invoice invoice = Invoice.create(InvoiceCreateParams.builder()
+                    .setCustomer(customerId)
+                    .setCollectionMethod(InvoiceCreateParams.CollectionMethod.SEND_INVOICE)
+                    .setDaysUntilDue(7L)
+                    .putMetadata("bookingId", b.getId())
+                    .setDescription("MCR Car Rental - Booking #" + shortId(b))
+                    .build());
+            InvoiceItem.create(InvoiceItemCreateParams.builder()
+                    .setCustomer(customerId).setInvoice(invoice.getId())
+                    .setAmount(cents).setCurrency("usd")
+                    .setDescription("MCR Car Rental - Booking #" + shortId(b) + " balance")
+                    .build());
+            invoice = invoice.finalizeInvoice();
+            return invoice.getHostedInvoiceUrl() == null ? fallback : invoice.getHostedInvoiceUrl();
+        } catch (Exception e) {
+            System.err.println("[Collections] pay link failed, using site link: " + e.getMessage());
+            return fallback;
+        }
     }
 }
