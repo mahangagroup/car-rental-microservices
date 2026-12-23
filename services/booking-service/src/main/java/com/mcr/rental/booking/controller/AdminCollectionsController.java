@@ -115,4 +115,50 @@ public class AdminCollectionsController {
             return err(e);
         }
     }
+
+    @PostMapping("/{bookingId}/invoice")
+    public ResponseEntity<?> invoice(@RequestHeader(value = "X-User-Role", required = false) String role,
+                                     @RequestHeader(value = "X-User-Id", required = false) String uid,
+                                     @PathVariable("bookingId") String bookingId,
+                                     @RequestBody Map<String, Object> body) {
+        if (!admin(role)) return deny();
+        try {
+            double amount = Double.parseDouble(String.valueOf(body.get("amount")));
+            Object note = body.get("note");
+            return ResponseEntity.ok(svc.createInvoice(bookingId, amount, note == null ? null : note.toString(), uid));
+        } catch (Exception e) {
+            return err(e);
+        }
+    }
+
+    @PostMapping("/{bookingId}/record-payment")
+    public ResponseEntity<?> recordPayment(@RequestHeader(value = "X-User-Role", required = false) String role,
+                                           @RequestHeader(value = "X-User-Id", required = false) String uid,
+                                           @PathVariable("bookingId") String bookingId,
+                                           @RequestBody Map<String, Object> body) {
+        if (!admin(role)) return deny();
+        try {
+            double amount = Double.parseDouble(String.valueOf(body.get("amount")));
+            Object method = body.get("method");
+            Object ref = body.get("reference");
+            String source = (method == null ? "manual" : method.toString())
+                    + (ref == null || ref.toString().isBlank() ? "" : ", ref " + ref);
+            return ResponseEntity.ok(Map.of("message", svc.applyPayment(bookingId, amount, source, uid)));
+        } catch (Exception e) {
+            return err(e);
+        }
+    }
+
+    @PostMapping("/{bookingId}/link-invoice")
+    public ResponseEntity<?> linkInvoice(@RequestHeader(value = "X-User-Role", required = false) String role,
+                                         @RequestHeader(value = "X-User-Id", required = false) String uid,
+                                         @PathVariable("bookingId") String bookingId,
+                                         @RequestBody Map<String, Object> body) {
+        if (!admin(role)) return deny();
+        try {
+            return ResponseEntity.ok(Map.of("message", svc.linkInvoice(bookingId, String.valueOf(body.get("invoiceId")), uid)));
+        } catch (Exception e) {
+            return err(e);
+        }
+    }
 }

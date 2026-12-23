@@ -98,6 +98,30 @@ export function AdminCollections() {
     return "Promise cleared.";
   }, r.bookingId);
 
+  const sendInvoice = (r: any) => act("inv" + r.bookingId, async () => {
+    const a = window.prompt("Invoice amount for " + (r.renter || "the renter") + " (balance " + money(r.balance) + "):", String(r.balance));
+    if (!a) return;
+    const n = window.prompt("Description (optional):", "") || "";
+    const res = await api.post("/api/admin/collections/" + r.bookingId + "/invoice", { amount: Number(a), note: n });
+    return "Invoice sent and the link was texted to the renter. " + (res.data.url || "");
+  }, r.bookingId);
+
+  const recordPayment = (r: any) => act("pay" + r.bookingId, async () => {
+    const a = window.prompt("Amount received outside Stripe (cash, Zelle, etc.). Do NOT use this for a Stripe invoice, those credit themselves:", "");
+    if (!a) return;
+    const method = window.prompt("How was it paid (cash, Zelle, Cash App...)?", "cash") || "manual";
+    const ref = window.prompt("Reference (optional):", "") || "";
+    const res = await api.post("/api/admin/collections/" + r.bookingId + "/record-payment", { amount: Number(a), method, reference: ref });
+    return res.data.message;
+  }, r.bookingId);
+
+  const linkInvoice = (r: any) => act("lnk" + r.bookingId, async () => {
+    const id = window.prompt("Stripe invoice id to attach to this booking (starts with in_, found on the invoice page in Stripe):", "");
+    if (!id) return;
+    const res = await api.post("/api/admin/collections/" + r.bookingId + "/link-invoice", { invoiceId: id });
+    return res.data.message;
+  }, r.bookingId);
+
   const runNow = () => act("run", async () => {
     const r = await api.post("/api/admin/collections/run");
     return "Checked: " + r.data.remindersSent + " reminders sent, " + r.data.pausedByPromise + " paused by promise." +
@@ -173,6 +197,9 @@ export function AdminCollections() {
                             {r.phone && <Button size="small" href={"tel:" + r.phone}>Call</Button>}
                             {r.phone && <Button size="small" href={"sms:" + r.phone}>Text</Button>}
                             <Button size="small" variant="contained" disabled={!!busy} onClick={() => remind(r)}>Remind now</Button>
+                            <Button size="small" variant="outlined" disabled={!!busy} onClick={() => sendInvoice(r)}>Send invoice</Button>
+                            <Button size="small" disabled={!!busy} onClick={() => recordPayment(r)}>Record payment</Button>
+                            <Button size="small" disabled={!!busy} onClick={() => linkInvoice(r)}>Link invoice</Button>
                             <Button size="small" disabled={!!busy} onClick={() => promise(r)}>Promise</Button>
                             {promised && <Button size="small" disabled={!!busy} onClick={() => clearPromise(r)}>Clear promise</Button>}
                             <Button size="small" disabled={!!busy} onClick={() => note(r)}>Note</Button>

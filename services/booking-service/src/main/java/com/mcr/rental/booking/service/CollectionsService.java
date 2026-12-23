@@ -20,6 +20,15 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Supplier;
+import com.stripe.exception.StripeException;
+import com.stripe.model.Customer;
+import com.stripe.model.Invoice;
+import com.stripe.model.InvoiceItem;
+import com.stripe.param.CustomerCreateParams;
+import com.stripe.param.CustomerListParams;
+import com.stripe.param.InvoiceCreateParams;
+import com.stripe.param.InvoiceItemCreateParams;
+import com.stripe.param.InvoiceUpdateParams;
 
 /**
  * Tracks bookings with an unpaid extension balance, sends a repeating 24h/48h/72h reminder ladder
@@ -65,16 +74,19 @@ public class CollectionsService {
         return Math.round(v * 100.0) / 100.0;
     }
 
+    /** What the renter still owes. The webhook lowers extensionAmountDue after a partial payment, so the
+     *  pending total minus the collected amount is the reliable figure. */
     private static double balance(Booking b) {
-        double due = b.getExtensionAmountDue() > 0 ? b.getExtensionAmountDue() : b.getPendingExtensionTotal();
-        return Math.max(0.0, round2(due - b.getExtensionAmountCollected()));
+        double total = b.getPendingExtensionTotal();
+        if (total > 0) return Math.max(0.0, round2(total - b.getExtensionAmountCollected()));
+        return Math.max(0.0, round2(b.getExtensionAmountDue()));
     }
 
     private static boolean unpaid(Booking b) {
         String st = b.getStatus();
         if (!"CONFIRMED".equals(st) && !"ACTIVE".equals(st)) return false;
         String ps = b.getExtensionPaymentStatus();
-        return ("PENDING_PAYMENT".equals(ps) || "BALANCE_DUE".equals(ps))
+        return ("PENDING_PAYMENT".equals(ps) || "BALANCE_DUE".equals(ps) || "PARTIAL".equals(ps))
                 && b.getEndDate() != null && balance(b) > 0;
     }
 
@@ -386,5 +398,156 @@ public class CollectionsService {
         c.promiseNote = null;
         cases.save(c);
         log(bookingId, "NOTE", adminId == null ? "ADMIN" : adminId, "Promise to pay cleared, automatic reminders resume");
+    }
+
+    // ------------------------------------------------------------ payments
+
+    /** The same accounting the Stripe webhook does when an invoice for this booking is paid. */
+    public synchronized String applyPayment(String bookingId, double amount, String source, String adminId) {
+        if (amount <= 0) throw new IllegalArgumentException("Amount must be more than zero");
+        Booking b = bookings.findById(bookingId).orElseThrow(() -> new IllegalStateException("Booking not found"));
+        String pendingDate = b.getPendingExtensionEndDate();
+        if (pendingDate == null || pendingDate.isBlank())
+            throw new IllegalStateException("This booking has no pending extension to apply a payment to");
+        double collected = b.getExtensionAmountCollected() + amount;
+        b.setExtensionAmountCollected(collected);
+        double totalDue = b.getPendingExtensionTotal();
+        double remaining = totalDue - collected;
+        String result;
+        if (collected >= totalDue - 0.01) {
+            Instant newEnd = Instant.parse(pendingDate);
+            b.setEndDate(newEnd);
+            if (b.getDailyRate() > 0) {
+                int additionalDays = (int) Math.round(totalDue / b.getDailyRate());
+                b.setRentalDays(b.getRentalDays() + additionalDays);
+            } else {
+                b.setRentalDays(b.getRentalDays() + 1);
+            }
+            b.setGrandTotal(b.getGrandTotal() + totalDue);
+            b.setExtensionPaymentStatus("PAID");
+            b.setOverdueNoticeSent(false);
+            b.setTripEndingNotificationSent(false);
+            b.setTripEnding4HrSent(false);
+            b.setTripEnding1HrSent(false);
+            b.setPendingExtensionEndDate(null);
+            b.setPendingExtensionTotal(0);
+            b.setPendingExtensionCost(0);
+            b.setPendingExtensionTax(0);
+            b.setExtensionAmountDue(0);
+            b.setExtensionAmountCollected(0);
+            b.setExtensionReminder1Sent(false);
+            b.setExtensionReminder2Sent(false);
+            result = "Paid in full. Trip extended to " + newEnd + ".";
+        } else {
+            b.setExtensionAmountDue(Math.max(0, remaining));
+            b.setExtensionPaymentStatus("PARTIAL");
+            result = String.format("Partial payment recorded. $%.2f still owed.", remaining);
+        }
+        bookings.save(b);
+        log(bookingId, "PAYMENT", adminId == null ? "ADMIN" : adminId,
+                String.format("$%.2f received (%s). ", amount, source) + result);
+        return result;
+    }
+
+    private String customerFor(Booking b) throws StripeException {
+        String existing = b.getStripeCustomerId();
+        if (existing != null && !existing.isBlank()) return existing;
+        String email = safe(() -> userClient.getUserEmail(b.getUserId()));
+        if (email == null || email.isBlank())
+            throw new IllegalStateException("This renter has no email on file, so Stripe cannot invoice them");
+        String name = safe(() -> userClient.getUserName(b.getUserId()));
+        List<Customer> found = Customer.list(CustomerListParams.builder().setEmail(email).setLimit(1L).build()).getData();
+        String id = !found.isEmpty()
+                ? found.get(0).getId()
+                : Customer.create(CustomerCreateParams.builder().setEmail(email).setName(name).build()).getId();
+        b.setStripeCustomerId(id);
+        bookings.save(b);
+        return id;
+    }
+
+    /** A Stripe invoice for any amount up to the balance. It carries the bookingId so the webhook credits it. */
+    public synchronized Map<String, Object> createInvoice(String bookingId, double amount, String note, String adminId)
+            throws StripeException {
+        Booking b = bookings.findById(bookingId).orElseThrow(() -> new IllegalStateException("Booking not found"));
+        if (!unpaid(b)) throw new IllegalStateException("This booking has no unpaid balance");
+        double bal = balance(b);
+        if (amount <= 0) throw new IllegalArgumentException("Amount must be more than zero");
+        if (amount > bal + 0.01)
+            throw new IllegalArgumentException(String.format("That is more than the $%.2f balance", bal));
+        String customerId = customerFor(b);
+        String sid = shortId(b);
+        String desc = (note == null || note.isBlank()) ? "MCR Car Rental - Booking #" + sid + " payment" : note.trim();
+        Invoice invoice = Invoice.create(InvoiceCreateParams.builder()
+                .setCustomer(customerId)
+                .setCollectionMethod(InvoiceCreateParams.CollectionMethod.SEND_INVOICE)
+                .setDaysUntilDue(3L)
+                .putMetadata("bookingId", bookingId)
+                .setDescription("MCR Car Rental - Booking #" + sid)
+                .build());
+        InvoiceItem.create(InvoiceItemCreateParams.builder()
+                .setCustomer(customerId)
+                .setInvoice(invoice.getId())
+                .setAmount(Math.round(amount * 100.0))
+                .setCurrency("usd")
+                .setDescription(desc)
+                .build());
+        invoice = invoice.sendInvoice();
+        String url = invoice.getHostedInvoiceUrl() == null ? "" : invoice.getHostedInvoiceUrl();
+        String by = adminId == null ? "ADMIN" : adminId;
+        log(bookingId, "INVOICE", by,
+                String.format("Stripe invoice for $%.2f sent (%s) %s", amount, invoice.getId(), url));
+
+        String phone = safe(() -> userClient.getUserPhone(b.getUserId()));
+        String first = firstName(safe(() -> userClient.getUserName(b.getUserId())));
+        if (phone != null && !phone.isBlank() && !url.isEmpty()) {
+            String sms = "Hi " + first + ", MCR Car Rental: here is your " + String.format("$%.2f", amount)
+                    + " payment link: " + url;
+            try {
+                smsService.send(phone, sms);
+                log(bookingId, "SMS", by, sms);
+                try {
+                    smsService.send(adminNumber, "[Copy to " + first + "] " + sms);
+                } catch (Exception ignored) {
+                    // the copy is best effort
+                }
+            } catch (Exception e) {
+                log(bookingId, "SMS_FAILED", by, String.valueOf(e.getMessage()));
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("url", url);
+        out.put("invoiceId", invoice.getId());
+        return out;
+    }
+
+    /** Attaches a hand-made Stripe invoice to this booking. If it is already paid, credits it now. */
+    public synchronized String linkInvoice(String bookingId, String invoiceId, String adminId) throws StripeException {
+        Booking b = bookings.findById(bookingId).orElseThrow(() -> new IllegalStateException("Booking not found"));
+        if (invoiceId == null || !invoiceId.trim().startsWith("in_"))
+            throw new IllegalArgumentException("Enter the Stripe invoice id (it starts with in_)");
+        String id = invoiceId.trim();
+        Invoice inv = Invoice.retrieve(id);
+        String linked = inv.getMetadata() == null ? null : inv.getMetadata().get("bookingId");
+        if (linked != null && !linked.equals(bookingId))
+            throw new IllegalStateException("That invoice is already linked to a different booking");
+        String by = adminId == null ? "ADMIN" : adminId;
+        if (linked != null) {
+            return "That invoice is already linked to this booking, so it is credited automatically when paid.";
+        }
+        for (CollectionEvent e : events.findByBookingIdOrderByAtDesc(bookingId)) {
+            if ("PAYMENT".equals(e.type) && e.text != null && e.text.contains(id))
+                return "That invoice was already credited to this booking.";
+        }
+        boolean paid = "paid".equals(inv.getStatus());
+        Long cents = paid ? inv.getAmountPaid() : inv.getAmountDue();
+        double amount = (cents == null ? 0 : cents) / 100.0;
+        if (paid) {
+            String applied = applyPayment(bookingId, amount, "Stripe invoice " + id, by);
+            inv.update(InvoiceUpdateParams.builder().putMetadata("bookingId", bookingId).build());
+            return String.format("Invoice was already paid. Credited $%.2f. ", amount) + applied;
+        }
+        inv.update(InvoiceUpdateParams.builder().putMetadata("bookingId", bookingId).build());
+        log(bookingId, "INVOICE", by, "Linked existing Stripe invoice " + id + String.format(" ($%.2f). Credited when paid.", amount));
+        return String.format("Linked. When the $%.2f invoice is paid, it is credited to this booking automatically.", amount);
     }
 }
