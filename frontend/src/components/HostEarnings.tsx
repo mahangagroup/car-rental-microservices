@@ -19,6 +19,21 @@ export default function HostEarnings() {
       .catch(() => setError("Could not load your earnings right now."));
   }, []);
 
+  const [reqBusy, setReqBusy] = useState(false);
+
+  const requestService = async () => {
+    setReqBusy(true);
+    try {
+      await api.post("/api/bookings/host/service-request");
+      const r = await api.get("/api/bookings/host/earnings");
+      setData(r.data);
+    } catch (e: any) {
+      setError(e?.response?.data?.error || "Could not send your request.");
+    } finally {
+      setReqBusy(false);
+    }
+  };
+
   const setup = async () => {
     setBusy(true);
     try {
@@ -61,6 +76,27 @@ export default function HostEarnings() {
             : "Add your bank details with Stripe so we can send your earnings. It takes about 5 minutes."}
         </Alert>
       )}
+
+      <Paper variant="outlined" sx={{ p: 2, mb: 2, borderRadius: 2 }}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2} alignItems={{ sm: "center" }}>
+          <Box sx={{ flex: 1 }}>
+            <Typography variant="subtitle1" fontWeight={700}>
+              {data.serviceLevel === "FULL" ? "You are on Full service" : "Full service (trial)"}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {data.serviceLevel === "FULL"
+                ? "MCR cleans and preps your car for every trip and keeps " + data.commissionRate + "% of each booking. Insurance stays with you and the renter."
+                : "Want us to do the work? MCR cleans and preps your car for every trip and keeps " + data.fullServiceCommission + "%, so you keep " + (100 - data.fullServiceCommission) + "% before card processing. Insurance stays with you and the renter. It applies to bookings made after we approve it."}
+            </Typography>
+            {data.serviceLevel !== "FULL" && data.serviceRequestStatus === "DECLINED" && (
+              <Typography variant="caption" color="text.secondary">Your last request was not approved. You can ask again.</Typography>
+            )}
+          </Box>
+          {data.serviceLevel !== "FULL" && (data.serviceRequestStatus === "PENDING"
+            ? <Chip color="warning" label="Request sent, waiting for approval" />
+            : <Button variant="outlined" disabled={reqBusy} onClick={requestService}>Request Full service</Button>)}
+        </Stack>
+      </Paper>
 
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
         Each booking pays your share of the rental price: MCR keeps {data.commissionRate}% and the card processing fee is

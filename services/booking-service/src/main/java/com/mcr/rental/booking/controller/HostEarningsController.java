@@ -72,6 +72,22 @@ public class HostEarningsController {
         }
     }
 
+    @PostMapping("/service-request")
+    public ResponseEntity<?> serviceRequest(@RequestHeader(value = "Authorization", required = false) String auth,
+                                            @RequestHeader(value = "X-User-Id", required = false) String userId,
+                                            @RequestHeader(value = "X-User-Role", required = false) String role) {
+        Map<String, Object> host = resolveHost(auth, userId, role);
+        if (host == null) return notHost();
+        try {
+            svc.requestFullService(String.valueOf(host.get("id")));
+            return ResponseEntity.ok(Map.of("ok", true));
+        } catch (IllegalStateException e) {
+            return ResponseEntity.status(400).body(Map.of("error", String.valueOf(e.getMessage())));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of("error", String.valueOf(e.getMessage())));
+        }
+    }
+
     @PostMapping("/payout-setup")
     public ResponseEntity<?> payoutSetup(@RequestHeader(value = "Authorization", required = false) String auth,
                                          @RequestHeader(value = "X-User-Id", required = false) String userId,

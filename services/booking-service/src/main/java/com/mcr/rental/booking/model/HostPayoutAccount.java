@@ -12,4 +12,7 @@ public class HostPayoutAccount {
     public String stripeAccountId;
     public boolean payoutsEnabled;
     public Double commissionRate;   // null = use the default
+    public String serviceLevel;            // null or STANDARD, or FULL (MCR cleans and preps)
+    public String serviceRequestStatus;    // null, PENDING, APPROVED or DECLINED
+    public java.time.Instant serviceRequestedAt;
 }

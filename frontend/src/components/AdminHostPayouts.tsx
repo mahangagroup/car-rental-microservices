@@ -84,6 +84,16 @@ export function AdminHostPayouts() {
     return "Onboarding link created. Send it to the host.";
   });
 
+  const service = (h: any, action: string) => run("svc" + h.hostId, async () => {
+    const q = action === "APPROVE"
+      ? "Approve Full service for this host? Their rate changes on bookings made from now on."
+      : action === "DECLINE" ? "Decline this request?"
+      : "End Full service? The standard rate applies to bookings made from now on.";
+    if (!window.confirm(q)) throw new Error("Cancelled");
+    await api.post("/api/admin/host-earnings/service", { hostId: h.hostId, action });
+    return action === "APPROVE" ? "Full service approved." : action === "DECLINE" ? "Request declined." : "Back to Standard.";
+  });
+
   const saveAcct = () => run("acct", async () => {
     await api.post("/api/admin/host-earnings/account", {
       hostId: acct.hostId, stripeAccountId: acct.stripeAccountId, commissionRate: acct.commissionRate,
@@ -142,6 +152,8 @@ export function AdminHostPayouts() {
                       <Typography variant="caption" color="text.secondary">
                         {h.bookings} bookings, MCR keeps {h.commissionRate}%
                       </Typography>
+                      {h.serviceLevel === "FULL" && <Chip size="small" color="primary" label="Full service" sx={{ ml: 1 }} />}
+                      {h.serviceRequestStatus === "PENDING" && <Chip size="small" color="warning" label="Full service requested" sx={{ ml: 1 }} />}
                     </TableCell>
                     <TableCell align="right">{money(h.pending)}</TableCell>
                     <TableCell align="right"><b>{money(h.payable)}</b></TableCell>
@@ -158,6 +170,15 @@ export function AdminHostPayouts() {
                         </Button>
                         <Button size="small" disabled={!h.payable || !!busy} onClick={() => markManual(h)}>Mark paid</Button>
                         <Button size="small" disabled={!!busy} onClick={() => onboard(h.hostId, "")}>Set up payouts</Button>
+                        {h.serviceRequestStatus === "PENDING" && (
+                          <>
+                            <Button size="small" color="success" variant="contained" disabled={!!busy} onClick={() => service(h, "APPROVE")}>Approve Full service</Button>
+                            <Button size="small" color="error" disabled={!!busy} onClick={() => service(h, "DECLINE")}>Decline</Button>
+                          </>
+                        )}
+                        {h.serviceLevel === "FULL" && (
+                          <Button size="small" disabled={!!busy} onClick={() => service(h, "END")}>End Full service</Button>
+                        )}
                         <Button size="small" disabled={!!busy}
                           onClick={() => setAcct({ hostId: h.hostId, stripeAccountId: h.stripeAccountId || "", commissionRate: h.commissionRate, email: "" })}>
                           Edit

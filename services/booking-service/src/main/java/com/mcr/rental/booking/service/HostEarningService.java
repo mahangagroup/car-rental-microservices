@@ -38,6 +38,9 @@ public class HostEarningService {
     private String stripeKey;
     @Value("${host.default-commission:15.0}")
     private double defaultCommission;
+
+    @Value("${host.full-service-commission:30.0}")
+    private double fullServiceCommission;
     @Value("${host.stripe-fee-percent:2.9}")
     private double feePercent;
     @Value("${host.stripe-fee-fixed:0.30}")
@@ -131,7 +134,7 @@ public class HostEarningService {
             e.vehicleId = b.getVehicleId();
             e.vehicleName = car[1];
             e.gross = round2(b.getTotalPrice());
-            e.commissionRate = rateByHost.getOrDefault(e.hostId, defaultCommission);
+            if (isNew) e.commissionRate = rateByHost.getOrDefault(e.hostId, defaultCommission);   // existing rows keep their rate
             e.commission = round2(e.gross * e.commissionRate / 100.0);
             if (!e.feeOverridden) {
                 boolean card = b.getRentalCardPaid() > 0
@@ -188,8 +191,51 @@ public class HostEarningService {
             m.put("stripeAccountId", a == null ? null : a.stripeAccountId);
             m.put("payoutsEnabled", a != null && a.payoutsEnabled);
             m.put("commissionRate", a != null && a.commissionRate != null ? a.commissionRate : defaultCommission);
+            m.put("serviceLevel", a != null && "FULL".equals(a.serviceLevel) ? "FULL" : "STANDARD");
+            m.put("serviceRequestStatus", a == null ? null : a.serviceRequestStatus);
         }
         return new ArrayList<>(byHost.values());
+    }
+
+    /** A host asks to move to Full service (MCR cleans and preps, MCR keeps the full-service rate). */
+    public synchronized void requestFullService(String hostId) {
+        HostPayoutAccount a = accounts.findByHostId(hostId).orElseGet(() -> {
+            HostPayoutAccount n = new HostPayoutAccount();
+            n.hostId = hostId;
+            return n;
+        });
+        if ("FULL".equals(a.serviceLevel)) throw new IllegalStateException("You already have Full service");
+        if ("PENDING".equals(a.serviceRequestStatus))
+            throw new IllegalStateException("Your request is already waiting for approval");
+        a.serviceRequestStatus = "PENDING";
+        a.serviceRequestedAt = Instant.now();
+        accounts.save(a);
+    }
+
+    /** Approve or decline. Approval sets the full-service rate for bookings made from now on. */
+    public synchronized void decideFullService(String hostId, boolean approve) {
+        HostPayoutAccount a = accounts.findByHostId(hostId)
+                .orElseThrow(() -> new IllegalStateException("Host not found"));
+        if (!"PENDING".equals(a.serviceRequestStatus))
+            throw new IllegalStateException("There is no pending request for this host");
+        if (approve) {
+            a.serviceLevel = "FULL";
+            a.commissionRate = fullServiceCommission;
+            a.serviceRequestStatus = "APPROVED";
+        } else {
+            a.serviceRequestStatus = "DECLINED";
+        }
+        accounts.save(a);
+    }
+
+    /** Back to Standard: the default rate applies to bookings made from now on. */
+    public synchronized void endFullService(String hostId) {
+        HostPayoutAccount a = accounts.findByHostId(hostId)
+                .orElseThrow(() -> new IllegalStateException("Host not found"));
+        a.serviceLevel = null;
+        a.commissionRate = null;
+        a.serviceRequestStatus = null;
+        accounts.save(a);
     }
 
     private Map<String, Object> blankRow(String hostId) {
@@ -342,6 +388,9 @@ public class HostEarningService {
         m.put("payoutsEnabled", a != null && a.payoutsEnabled);
         m.put("commissionRate", a != null && a.commissionRate != null ? a.commissionRate : defaultCommission);
         m.put("holdDays", holdDays);
+        m.put("serviceLevel", a != null && "FULL".equals(a.serviceLevel) ? "FULL" : "STANDARD");
+        m.put("serviceRequestStatus", a == null ? null : a.serviceRequestStatus);
+        m.put("fullServiceCommission", fullServiceCommission);
         m.put("earnings", mine);
         return m;
     }

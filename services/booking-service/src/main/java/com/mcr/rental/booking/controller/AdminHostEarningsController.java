@@ -115,6 +115,23 @@ public class AdminHostEarningsController {
         }
     }
 
+    @PostMapping("/service")
+    public ResponseEntity<?> service(@RequestHeader(value = "X-User-Role", required = false) String role,
+                                     @RequestBody Map<String, Object> body) {
+        if (!admin(role)) return deny();
+        try {
+            String hostId = String.valueOf(body.get("hostId"));
+            String action = String.valueOf(body.get("action"));
+            if ("APPROVE".equals(action)) svc.decideFullService(hostId, true);
+            else if ("DECLINE".equals(action)) svc.decideFullService(hostId, false);
+            else if ("END".equals(action)) svc.endFullService(hostId);
+            else throw new IllegalArgumentException("Unknown action");
+            return ResponseEntity.ok(Map.of("ok", true));
+        } catch (Exception e) {
+            return err(e);
+        }
+    }
+
     @PostMapping("/account")
     public ResponseEntity<?> account(@RequestHeader(value = "X-User-Role", required = false) String role,
                                      @RequestBody Map<String, Object> body) {
