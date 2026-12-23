@@ -194,6 +194,9 @@ public class CollectionsService {
     }
 
     private void contactRenter(Booking b, String subject, String sms, String htmlBody, String by) {
+        String payLink = "https://drivemcr.com/pay-extension/" + b.getId();
+        sms = sms.replace("https://drivemcr.com/dashboard", payLink);
+        htmlBody = htmlBody.replace("https://drivemcr.com/dashboard", payLink);
         String phone = safe(() -> userClient.getUserPhone(b.getUserId()));
         String email = safe(() -> userClient.getUserEmail(b.getUserId()));
         boolean any = false;
