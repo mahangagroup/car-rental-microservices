@@ -577,6 +577,7 @@ public class CollectionsService {
         String phone = normalizePhone(rawPhone);
         String old = safe(() -> userClient.getUserPhone(b.getUserId()));
         HttpHeaders h = new HttpHeaders();
+        h.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         if (auth != null) h.set("Authorization", auth);
         if (adminId != null) h.set("X-User-Id", adminId);
         h.set("X-User-Role", role == null ? "ADMIN" : role);
