@@ -23,9 +23,12 @@ import java.util.Map;
 public class TripCityWebhookController {
 
     private final TripCitySyncService tripcitySyncService;
+    private final com.mcr.rental.booking.service.TripCityTrackerService tripCityTracker;
 
-    public TripCityWebhookController(TripCitySyncService tripcitySyncService) {
+    public TripCityWebhookController(TripCitySyncService tripcitySyncService,
+                                     com.mcr.rental.booking.service.TripCityTrackerService tripCityTracker) {
         this.tripcitySyncService = tripcitySyncService;
+        this.tripCityTracker = tripCityTracker;
     }
 
     /**
@@ -51,8 +54,16 @@ public class TripCityWebhookController {
         // Only process emails that look like TripCity trip notifications
         if (!isTripCityEmail(subject, from, text)) {
             System.out.println("TripCityWebhook: not a TripCity trip email, skipping");
+            if (subject.toLowerCase().contains("forwarding confirmation")) {
+                String conf = text.isBlank() ? stripHtml(html) : text;
+                System.out.println("TripCityWebhook FORWARDING CONFIRMATION: " + conf.substring(0, Math.min(800, conf.length())));
+            }
             return ResponseEntity.ok(Map.of("status", "skipped", "reason", "not a tripcity trip email"));
         }
+
+        String trackerBody = text.isBlank() ? stripHtml(html) : text;
+        Map<String, Object> tracked = tripCityTracker.handleEmail(subject, trackerBody);
+        if (tracked != null) return ResponseEntity.ok(tracked);
 
         try {
             // Use plain text body preferably, fall back to HTML
