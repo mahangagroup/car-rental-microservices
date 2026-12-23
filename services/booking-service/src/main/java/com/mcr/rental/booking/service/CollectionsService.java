@@ -183,6 +183,12 @@ public class CollectionsService {
             try {
                 smsService.send(phone, sms);
                 log(b.getId(), "SMS", by, sms);
+                try {
+                    String who = safe(() -> userClient.getUserName(b.getUserId()));
+                    smsService.send(adminNumber, "[Copy to " + (who == null ? "renter" : who) + "] " + sms);
+                } catch (Exception ignored) {
+                    // the copy is best effort
+                }
             } catch (Exception e) {
                 log(b.getId(), "SMS_FAILED", by, String.valueOf(e.getMessage()));
             }
@@ -192,6 +198,11 @@ public class CollectionsService {
             try {
                 emailService.sendRawEmail(email, subject, htmlBody);
                 log(b.getId(), "EMAIL", by, subject);
+                try {
+                    emailService.sendRawEmail(adminEmail, "[Copy to renter] " + subject, htmlBody);
+                } catch (Exception ignored) {
+                    // the copy is best effort
+                }
             } catch (Exception e) {
                 log(b.getId(), "EMAIL_FAILED", by, String.valueOf(e.getMessage()));
             }
