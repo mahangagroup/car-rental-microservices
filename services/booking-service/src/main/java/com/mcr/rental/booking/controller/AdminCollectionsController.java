@@ -161,4 +161,18 @@ public class AdminCollectionsController {
             return err(e);
         }
     }
+
+    @PostMapping("/{bookingId}/phone")
+    public ResponseEntity<?> phone(@RequestHeader(value = "X-User-Role", required = false) String role,
+                                   @RequestHeader(value = "X-User-Id", required = false) String uid,
+                                   @RequestHeader(value = "Authorization", required = false) String auth,
+                                   @PathVariable("bookingId") String bookingId,
+                                   @RequestBody Map<String, Object> body) {
+        if (!admin(role)) return deny();
+        try {
+            return ResponseEntity.ok(Map.of("phone", svc.updatePhone(bookingId, String.valueOf(body.get("phone")), uid, auth, role)));
+        } catch (Exception e) {
+            return err(e);
+        }
+    }
 }

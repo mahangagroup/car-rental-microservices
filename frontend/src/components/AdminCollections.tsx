@@ -122,6 +122,13 @@ export function AdminCollections() {
     return res.data.message;
   }, r.bookingId);
 
+  const editPhone = (r: any) => act("ph" + r.bookingId, async () => {
+    const p = window.prompt("New phone number for " + (r.renter || "the renter") + " (now: " + (r.phone || "none") + "):", r.phone || "");
+    if (!p || p === r.phone) return;
+    const res = await api.post("/api/admin/collections/" + r.bookingId + "/phone", { phone: p });
+    return "Phone updated to " + res.data.phone + ". Reminders and invoice links now go to this number.";
+  }, r.bookingId);
+
   const runNow = () => act("run", async () => {
     const r = await api.post("/api/admin/collections/run");
     return "Checked: " + r.data.remindersSent + " reminders sent, " + r.data.pausedByPromise + " paused by promise." +
@@ -202,6 +209,7 @@ export function AdminCollections() {
                             <Button size="small" disabled={!!busy} onClick={() => linkInvoice(r)}>Link invoice</Button>
                             <Button size="small" disabled={!!busy} onClick={() => promise(r)}>Promise</Button>
                             {promised && <Button size="small" disabled={!!busy} onClick={() => clearPromise(r)}>Clear promise</Button>}
+                            <Button size="small" disabled={!!busy} onClick={() => editPhone(r)}>Edit phone</Button>
                             <Button size="small" disabled={!!busy} onClick={() => note(r)}>Note</Button>
                             <Button size="small" onClick={() => toggle(r.bookingId)}>{open === r.bookingId ? "Hide" : "History"}</Button>
                           </Stack>

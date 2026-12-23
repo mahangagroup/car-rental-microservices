@@ -20,6 +20,10 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.*;
 import java.util.function.Supplier;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.web.client.RestTemplate;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Customer;
 import com.stripe.model.Invoice;
@@ -54,6 +58,9 @@ public class CollectionsService {
     private String adminNumber;
     @Value("${collections.admin-email:mahangagroup@gmail.com}")
     private String adminEmail;
+    @Value("${auth.service.url:http://auth-service.railway.internal:80}")
+    private String authUrl;
+    private final RestTemplate rest = new RestTemplate();
 
     public CollectionsService(BookingRepository bookings, CollectionCaseRepository cases,
                               CollectionEventRepository events, UserClient userClient,
@@ -194,7 +201,7 @@ public class CollectionsService {
             any = true;
             try {
                 smsService.send(phone, sms);
-                log(b.getId(), "SMS", by, sms);
+                log(b.getId(), "SMS", by, "To " + phone + ": " + sms);
                 try {
                     String who = safe(() -> userClient.getUserName(b.getUserId()));
                     smsService.send(adminNumber, "[Copy to " + (who == null ? "renter" : who) + "] " + sms);
@@ -504,7 +511,7 @@ public class CollectionsService {
                     + " payment link: " + url;
             try {
                 smsService.send(phone, sms);
-                log(bookingId, "SMS", by, sms);
+                log(bookingId, "SMS", by, "To " + phone + ": " + sms);
                 try {
                     smsService.send(adminNumber, "[Copy to " + first + "] " + sms);
                 } catch (Exception ignored) {
@@ -549,5 +556,34 @@ public class CollectionsService {
         inv.update(InvoiceUpdateParams.builder().putMetadata("bookingId", bookingId).build());
         log(bookingId, "INVOICE", by, "Linked existing Stripe invoice " + id + String.format(" ($%.2f). Credited when paid.", amount));
         return String.format("Linked. When the $%.2f invoice is paid, it is credited to this booking automatically.", amount);
+    }
+
+    // ------------------------------------------------------------ phone
+
+    private static String normalizePhone(String raw) {
+        if (raw == null) throw new IllegalArgumentException("Enter a phone number");
+        String t = raw.trim();
+        boolean plus = t.startsWith("+");
+        String digits = t.replaceAll("\\D", "");
+        if (!plus && digits.length() == 10) return "+1" + digits;
+        if (!plus && digits.length() == 11 && digits.startsWith("1")) return "+" + digits;
+        if (plus && digits.length() >= 8 && digits.length() <= 15) return "+" + digits;
+        throw new IllegalArgumentException("That does not look like a valid phone number");
+    }
+
+    /** Changes the renter's phone on their profile (same update you used before) and logs old and new. */
+    public String updatePhone(String bookingId, String rawPhone, String adminId, String auth, String role) {
+        Booking b = bookings.findById(bookingId).orElseThrow(() -> new IllegalStateException("Booking not found"));
+        String phone = normalizePhone(rawPhone);
+        String old = safe(() -> userClient.getUserPhone(b.getUserId()));
+        HttpHeaders h = new HttpHeaders();
+        if (auth != null) h.set("Authorization", auth);
+        if (adminId != null) h.set("X-User-Id", adminId);
+        h.set("X-User-Role", role == null ? "ADMIN" : role);
+        rest.exchange(authUrl + "/api/auth/admin/users/" + b.getUserId(), HttpMethod.PUT,
+                new HttpEntity<>(Map.of("phone", phone), h), Map.class);
+        log(bookingId, "NOTE", adminId == null ? "ADMIN" : adminId,
+                "Phone changed from " + (old == null || old.isBlank() ? "none" : old) + " to " + phone);
+        return phone;
     }
 }
