@@ -1,0 +1,208 @@
+import { useCallback, useEffect, useState, Fragment } from "react";
+import {
+  Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Table, TableBody, TableCell,
+  TableHead, TableRow, Typography,
+} from "@mui/material";
+import api from "../api/client";
+
+const money = (n: number) => "$" + (n || 0).toFixed(2);
+const msgOf = (e: any) => e?.response?.data?.error || e?.message || "Something went wrong";
+const when = (x?: string) => (x ? new Date(x).toLocaleString() : "never");
+
+function overdueLabel(h: number) {
+  if (h <= 0) return "Due in " + Math.max(1, Math.round(-h)) + "h";
+  if (h < 24) return Math.round(h) + "h overdue";
+  return Math.floor(h / 24) + "d overdue";
+}
+
+function severity(h: number): { color: "default" | "warning" | "error" | "info"; bar: string } {
+  if (h >= 72) return { color: "error", bar: "#b71c1c" };
+  if (h >= 24) return { color: "warning", bar: "#e65100" };
+  if (h > 0) return { color: "info", bar: "#f9a825" };
+  return { color: "default", bar: "transparent" };
+}
+
+export function AdminCollections() {
+  const [rows, setRows] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
+  const [events, setEvents] = useState<any[]>([]);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api.get("/api/admin/collections");
+      setRows(r.data || []);
+    } catch (e) {
+      setMsg({ type: "error", text: msgOf(e) });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(load, 60000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  const loadEvents = async (id: string) => {
+    const r = await api.get("/api/admin/collections/" + id + "/events");
+    setEvents(r.data || []);
+  };
+
+  const act = async (key: string, fn: () => Promise<string | void>, id?: string) => {
+    setBusy(key);
+    try {
+      const text = await fn();
+      if (text) setMsg({ type: "success", text });
+      await load();
+      if (id && open === id) await loadEvents(id);
+    } catch (e) {
+      setMsg({ type: "error", text: msgOf(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const toggle = async (id: string) => {
+    if (open === id) { setOpen(null); return; }
+    setOpen(id);
+    try { await loadEvents(id); } catch (e) { setMsg({ type: "error", text: msgOf(e) }); }
+  };
+
+  const remind = (r: any) => act("rem" + r.bookingId, async () => {
+    if (!window.confirm("Text and email " + (r.renter || "the renter") + " a payment reminder for " + money(r.balance) + " now?")) return;
+    await api.post("/api/admin/collections/" + r.bookingId + "/remind");
+    return "Reminder sent.";
+  }, r.bookingId);
+
+  const note = (r: any) => act("note" + r.bookingId, async () => {
+    const t = window.prompt("Note (for example: called, left voicemail):", "");
+    if (!t) return;
+    await api.post("/api/admin/collections/" + r.bookingId + "/note", { note: t });
+    return "Note saved.";
+  }, r.bookingId);
+
+  const promise = (r: any) => act("pr" + r.bookingId, async () => {
+    const d = window.prompt("They promised to pay by (YYYY-MM-DD). Automatic reminders pause until the end of that day:", "");
+    if (!d) return;
+    const n = window.prompt("Note (optional):", "") || "";
+    await api.post("/api/admin/collections/" + r.bookingId + "/promise", { date: d, note: n });
+    return "Promise saved. Reminders paused until " + d + ".";
+  }, r.bookingId);
+
+  const clearPromise = (r: any) => act("cp" + r.bookingId, async () => {
+    await api.post("/api/admin/collections/" + r.bookingId + "/clear-promise");
+    return "Promise cleared.";
+  }, r.bookingId);
+
+  const runNow = () => act("run", async () => {
+    const r = await api.post("/api/admin/collections/run");
+    return "Checked: " + r.data.remindersSent + " reminders sent, " + r.data.pausedByPromise + " paused by promise." +
+      (r.data.quietHours ? " (Texts only go out 8am to 8pm Central.)" : "");
+  });
+
+  const overdue = rows.filter((r) => r.hoursOverdue > 0);
+  const total = overdue.reduce((s, r) => s + (r.balance || 0), 0);
+
+  return (
+    <Box>
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1, flexWrap: "wrap" }}>
+        <Typography variant="h6" sx={{ flexGrow: 1 }}>Collections</Typography>
+        <Button variant="outlined" disabled={busy === "run"} onClick={runNow}>Run reminders now</Button>
+        <Button variant="contained" onClick={() => { setLoading(true); load(); }}>Refresh</Button>
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+        Unpaid extension balances. Reminders go to the renter automatically at 24, 48 and 72 hours overdue (texts only 8am to 8pm Central),
+        and you get a text at each step plus a digest every morning at 9. A promise to pay pauses the reminders.
+      </Typography>
+      {msg && <Alert severity={msg.type} sx={{ mb: 2 }} onClose={() => setMsg(null)}>{msg.text}</Alert>}
+      {loading ? <CircularProgress /> : rows.length === 0 ? (
+        <Alert severity="success">Nothing owed right now.</Alert>
+      ) : (
+        <>
+          <Alert severity={overdue.length ? "warning" : "info"} sx={{ mb: 2 }}>
+            {overdue.length} overdue, {money(total)} outstanding{rows.length > overdue.length ? " (" + (rows.length - overdue.length) + " more due soon)" : ""}.
+          </Alert>
+          <Paper variant="outlined" sx={{ overflowX: "auto" }}>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Renter</TableCell>
+                  <TableCell>Car</TableCell>
+                  <TableCell align="right">Owed</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell>Reminders</TableCell>
+                  <TableCell>Last contact</TableCell>
+                  <TableCell>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((r) => {
+                  const sev = severity(r.hoursOverdue);
+                  const promised = r.promiseUntil && new Date(r.promiseUntil) > new Date();
+                  const broken = r.promiseUntil && !promised;
+                  return (
+                    <Fragment key={r.bookingId}>
+                      <TableRow hover sx={{ borderLeft: "4px solid " + sev.bar }}>
+                        <TableCell>
+                          <Typography variant="body2" fontWeight={700}>{r.renter || "Unknown"}</Typography>
+                          <Typography variant="caption" color="text.secondary">{r.phone || "no phone"} · #{r.shortId}</Typography>
+                        </TableCell>
+                        <TableCell>{r.vehicle}</TableCell>
+                        <TableCell align="right"><b>{money(r.balance)}</b></TableCell>
+                        <TableCell>
+                          <Chip size="small" color={sev.color} label={overdueLabel(r.hoursOverdue)} />
+                          {promised && (
+                            <Typography variant="caption" sx={{ display: "block" }}>
+                              promised {new Date(r.promiseUntil).toLocaleDateString()}
+                            </Typography>
+                          )}
+                          {broken && (
+                            <Typography variant="caption" color="error" sx={{ display: "block" }}>
+                              promise broken {new Date(r.promiseUntil).toLocaleDateString()}
+                            </Typography>
+                          )}
+                        </TableCell>
+                        <TableCell>{r.stepSent} of 3 sent</TableCell>
+                        <TableCell><Typography variant="caption">{when(r.lastContactAt)}</Typography></TableCell>
+                        <TableCell>
+                          <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
+                            {r.phone && <Button size="small" href={"tel:" + r.phone}>Call</Button>}
+                            {r.phone && <Button size="small" href={"sms:" + r.phone}>Text</Button>}
+                            <Button size="small" variant="contained" disabled={!!busy} onClick={() => remind(r)}>Remind now</Button>
+                            <Button size="small" disabled={!!busy} onClick={() => promise(r)}>Promise</Button>
+                            {promised && <Button size="small" disabled={!!busy} onClick={() => clearPromise(r)}>Clear promise</Button>}
+                            <Button size="small" disabled={!!busy} onClick={() => note(r)}>Note</Button>
+                            <Button size="small" onClick={() => toggle(r.bookingId)}>{open === r.bookingId ? "Hide" : "History"}</Button>
+                          </Stack>
+                        </TableCell>
+                      </TableRow>
+                      {open === r.bookingId && (
+                        <TableRow>
+                          <TableCell colSpan={7} sx={{ bgcolor: "action.hover" }}>
+                            {events.length === 0 ? (
+                              <Typography variant="body2">No contact yet.</Typography>
+                            ) : events.map((e) => (
+                              <Typography key={e.id} variant="body2" sx={{ mb: 0.5 }}>
+                                <b>{new Date(e.at).toLocaleString()}</b> · {e.type}{e.by && e.by !== "SYSTEM" ? " (you)" : e.by === "SYSTEM" ? " (auto)" : ""}: {e.text}
+                              </Typography>
+                            ))}
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </Paper>
+        </>
+      )}
+    </Box>
+  );
+}
+
+export default AdminCollections;
