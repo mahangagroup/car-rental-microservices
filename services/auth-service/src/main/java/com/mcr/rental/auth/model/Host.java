@@ -20,6 +20,7 @@ public class Host {
     private boolean active          = false;
     private java.time.Instant createdAt = java.time.Instant.now();
     private String  notes;          // admin notes
+    private String  source;         // where the application came from, e.g. flyer (the ?src= on the QR code)
 
     public String getId()               { return id; }
     public String getUserId()           { return userId; }
@@ -49,4 +50,7 @@ public class Host {
     public java.time.Instant getCreatedAt() { return createdAt; }
     public String getNotes()            { return notes; }
     public void   setNotes(String v)    { this.notes = v; }
+
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
 }

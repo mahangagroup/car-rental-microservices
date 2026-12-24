@@ -89,7 +89,9 @@ const HostApplyPage: React.FC = () => {
     if (!userId) { navigate("/register?ref=host"); return; }
     setLoading(true); setError(null);
     try {
-      await api.post("/api/auth/hosts/apply", { ...biz, vehicle: veh, insurance: ins });
+      let src: string | undefined;
+      try { src = localStorage.getItem("mcr_src") || undefined; } catch { /* ignore */ }
+      await api.post("/api/auth/hosts/apply", { ...biz, vehicle: veh, insurance: ins, src });
       setSuccess(true);
     } catch (e: any) {
       setError(e?.response?.data?.error || "Failed to submit application.");

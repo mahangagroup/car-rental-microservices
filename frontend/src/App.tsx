@@ -31,6 +31,13 @@ import AdminBookingDetail from "./pages/admin/AdminBookingDetail";
 import ContractSignPage from "./pages/ContractSignPage";
 import ReviewPage from "./pages/ReviewPage";
 
+// Remember where a visitor came from (flyer QR codes link to ?src=flyer) before any redirect drops it.
+try {
+  const src = new URLSearchParams(window.location.search).get("src");
+  if (src) localStorage.setItem("mcr_src", src.slice(0, 40));
+} catch { /* storage blocked: ignore */ }
+
+
 const AppRoutes: React.FC = () => {
   const [searchParams] = useSearchParams();
   React.useEffect(() => {

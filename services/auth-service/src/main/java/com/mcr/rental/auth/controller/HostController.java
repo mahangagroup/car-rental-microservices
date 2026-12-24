@@ -36,6 +36,11 @@ public class HostController {
         h.setState(body.getOrDefault("state", "").toString());
         h.setCity(body.getOrDefault("city", "").toString());
         h.setAddress(body.getOrDefault("address", "").toString());
+        Object srcRaw = body.get("src");
+        if (srcRaw != null) {
+            String src = srcRaw.toString().toLowerCase().replaceAll("[^a-z0-9_-]", "");
+            if (!src.isBlank()) h.setSource(src.length() > 40 ? src.substring(0, 40) : src);
+        }
         h.setStatus("PENDING");
         h.setActive(false);
         h.setCommissionRate(15.0); // Default 15% — admin can adjust per host after approval
