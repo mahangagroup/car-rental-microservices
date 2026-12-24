@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -45,11 +46,14 @@ public class TripCityTrackerService {
     private final TripCityTripRepository trips;
     private final TripCityEventRepository events;
     private final SmsService smsService;
+    private final TripCitySyncService carBlocker;
 
     @Value("${twilio.admin-number:+19047186455}")
     private String adminNumber;
 
-    public TripCityTrackerService(TripCityTripRepository trips, TripCityEventRepository events, SmsService smsService) {
+    public TripCityTrackerService(TripCityTripRepository trips, TripCityEventRepository events, SmsService smsService,
+                                  TripCitySyncService carBlocker) {
+        this.carBlocker = carBlocker;
         this.trips = trips;
         this.events = events;
         this.smsService = smsService;
@@ -251,6 +255,7 @@ public class TripCityTrackerService {
             trip.lastStepAt = null;
             trips.save(trip);
             log(tripId, late ? "LATE_EXTENSION" : "EXTENSION", "EMAIL", txt);
+        blockCar(trip, created && start != null ? start : prevEnd, newEnd);
             if (late) {
                 alertAdmin("[TripCity] LATE extension: " + (name == null ? tripId : name) + " extended "
                         + (vehicle == null ? "the car" : vehicle) + " " + ago(lateBy) + " after it was due. Now due "
@@ -377,6 +382,25 @@ public class TripCityTrackerService {
         return events.findByTripIdOrderByAtDesc(cleanTripId(tripId));
     }
 
+    /** Blocks the car on MCR (whole days, Central) so it cannot be booked while it is out on TripCity. */
+    private void blockCar(TripCityTrip t, Instant from, Instant to) {
+        try {
+            if (t.vehicleName == null || t.vehicleName.isBlank() || from == null || to == null) return;
+            LocalDate s = from.atZone(CT).toLocalDate();
+            LocalDate e = to.atZone(CT).toLocalDate();
+            if (e.isBefore(s)) return;
+            TripCitySyncService.TripCityTripInfo info = new TripCitySyncService.TripCityTripInfo();
+            info.vehicleName = t.vehicleName.replaceFirst("^\\d{4}\\s+", "");
+            info.startDate = s;
+            info.endDate = e;
+            info.tripcityTripId = t.tripId;
+            log(t.tripId, "BLOCK", "SYSTEM", carBlocker.blockDates(info));
+        } catch (Exception ex) {
+            log(t.tripId, "BLOCK_FAILED", "SYSTEM",
+                    "Could not block the car on MCR (" + ex.getMessage() + "). Block it by hand in the vehicle's blocked dates.");
+        }
+    }
+
     private TripCityTrip find(String tripId) {
         return trips.findByTripId(cleanTripId(tripId)).orElseThrow(() -> new IllegalStateException("Trip not found"));
     }
@@ -395,6 +419,7 @@ public class TripCityTrackerService {
         t.stepSent = stepFor(t, Instant.now());
         trips.save(t);
         log(id, "CREATED", adminId == null ? "ADMIN" : adminId, "Added by hand. Return time " + SHOW.format(t.endAt) + ".");
+        blockCar(t, Instant.now(), t.endAt);
     }
 
     public synchronized void setPhone(String tripId, String raw, String adminId) {
@@ -414,6 +439,7 @@ public class TripCityTrackerService {
         trips.save(t);
         log(t.tripId, "EDIT", adminId == null ? "ADMIN" : adminId,
                 "Return time changed from " + (old == null ? "unknown" : SHOW.format(old)) + " to " + SHOW.format(t.endAt));
+        if (t.endAt.isAfter(Instant.now())) blockCar(t, Instant.now(), t.endAt);   // saving a return time re-blocks the car
     }
 
     public void addNote(String tripId, String note, String adminId) {
