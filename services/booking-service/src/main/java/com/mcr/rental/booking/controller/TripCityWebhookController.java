@@ -52,7 +52,7 @@ public class TripCityWebhookController {
         System.out.println("TripCityWebhook received — subject: " + subject + " | from: " + from);
         if (subject.toLowerCase().contains("forwarding confirmation")) {
             String conf = text.isBlank() ? stripHtml(html) : text;
-            System.out.println("TripCityWebhook FORWARDING CONFIRMATION: " + conf.substring(0, Math.min(800, conf.length())));
+            System.out.println("TripCityWebhook FORWARDING CONFIRMATION: " + conf.substring(0, Math.min(4000, conf.length())));
         }
 
         // Only process emails that look like TripCity trip notifications
