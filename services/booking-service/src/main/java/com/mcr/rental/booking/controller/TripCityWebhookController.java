@@ -50,14 +50,14 @@ public class TripCityWebhookController {
             @RequestParam(value = "to",      defaultValue = "") String to) {
 
         System.out.println("TripCityWebhook received — subject: " + subject + " | from: " + from);
+        if (subject.toLowerCase().contains("forwarding confirmation")) {
+            String conf = text.isBlank() ? stripHtml(html) : text;
+            System.out.println("TripCityWebhook FORWARDING CONFIRMATION: " + conf.substring(0, Math.min(800, conf.length())));
+        }
 
         // Only process emails that look like TripCity trip notifications
         if (!isTripCityEmail(subject, from, text)) {
             System.out.println("TripCityWebhook: not a TripCity trip email, skipping");
-            if (subject.toLowerCase().contains("forwarding confirmation")) {
-                String conf = text.isBlank() ? stripHtml(html) : text;
-                System.out.println("TripCityWebhook FORWARDING CONFIRMATION: " + conf.substring(0, Math.min(800, conf.length())));
-            }
             return ResponseEntity.ok(Map.of("status", "skipped", "reason", "not a tripcity trip email"));
         }
 
