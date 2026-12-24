@@ -422,6 +422,21 @@ public class TripCityTrackerService {
         blockCar(t, Instant.now(), t.endAt);
     }
 
+    /** Corrects a mistyped trip number. The history moves with the trip. */
+    public synchronized void setTripId(String tripId, String newRaw, String adminId) {
+        TripCityTrip t = find(tripId);
+        String old = t.tripId;
+        String id = cleanTripId(newRaw);
+        if (id.equals(old)) return;
+        if (trips.findByTripId(id).isPresent()) throw new IllegalStateException("A trip with that number is already in the list");
+        List<TripCityEvent> evs = events.findByTripIdOrderByAtDesc(old);
+        for (TripCityEvent e : evs) e.tripId = id;
+        if (!evs.isEmpty()) events.saveAll(evs);
+        t.tripId = id;
+        trips.save(t);
+        log(id, "EDIT", adminId == null ? "ADMIN" : adminId, "Trip number changed from " + old + " to " + id);
+    }
+
     public synchronized void setPhone(String tripId, String raw, String adminId) {
         TripCityTrip t = find(tripId);
         String old = t.renterPhone;

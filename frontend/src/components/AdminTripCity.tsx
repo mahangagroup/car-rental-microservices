@@ -87,6 +87,14 @@ export function AdminTripCity() {
     return "Phone updated.";
   }, r.tripId);
 
+  const editId = (r: any) => act("id" + r.tripId, async () => {
+    const p = window.prompt("Correct TripCity trip number (now " + r.tripId + "):", r.tripId);
+    if (!p || p.trim().toUpperCase().replace("#", "") === r.tripId) return;
+    await api.post("/api/admin/tripcity/" + r.tripId + "/id", { newId: p });
+    if (open === r.tripId) setOpen(null);
+    return "Trip number updated.";
+  }, r.tripId);
+
   const editEnd = (r: any) => act("end" + r.tripId, async () => {
     const p = window.prompt("Return time (Central), format 2026-12-22 14:00:", "");
     if (!p) return;
@@ -190,6 +198,7 @@ export function AdminTripCity() {
                             {r.phone && <Button size="small" href={"sms:" + r.phone}>Text</Button>}
                             <Button size="small" variant="contained" disabled={!!busy} onClick={() => remind(r)}>Remind now</Button>
                             <Button size="small" disabled={!!busy} onClick={() => editPhone(r)}>Edit phone</Button>
+                            <Button size="small" disabled={!!busy} onClick={() => editId(r)}>Edit trip #</Button>
                             <Button size="small" disabled={!!busy} onClick={() => editEnd(r)}>Edit return time</Button>
                             <Button size="small" disabled={!!busy} onClick={() => note(r)}>Note</Button>
                             <Button size="small" color="success" disabled={!!busy} onClick={() => returned(r)}>Mark returned</Button>

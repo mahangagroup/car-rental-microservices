@@ -68,6 +68,20 @@ public class AdminTripCityController {
         }
     }
 
+    @PostMapping("/{tripId}/id")
+    public ResponseEntity<?> changeId(@RequestHeader(value = "X-User-Role", required = false) String role,
+                                      @RequestHeader(value = "X-User-Id", required = false) String uid,
+                                      @PathVariable("tripId") String tripId,
+                                      @RequestBody Map<String, Object> body) {
+        if (!admin(role)) return deny();
+        try {
+            svc.setTripId(tripId, s(body, "newId"), uid);
+            return ResponseEntity.ok(Map.of("ok", true));
+        } catch (Exception e) {
+            return err(e);
+        }
+    }
+
     @PostMapping("/{tripId}/phone")
     public ResponseEntity<?> phone(@RequestHeader(value = "X-User-Role", required = false) String role,
                                    @RequestHeader(value = "X-User-Id", required = false) String uid,
