@@ -45,6 +45,20 @@ public class HostController {
         h.setActive(false);
         h.setCommissionRate(15.0); // Default 15% — admin can adjust per host after approval
         hostRepo.save(h);
+        try {
+            String ds = (h.getBusinessName() == null || h.getBusinessName().isBlank()) ? h.getContactName() : h.getBusinessName();
+            String html = "<div style='font-family:Arial;padding:20px;max-width:560px;'>"
+                + "<h2>New host application</h2>"
+                + "<p><strong>" + esc(ds) + "</strong></p>"
+                + "<p>Contact: " + esc(h.getContactName()) + "<br>Phone: " + esc(h.getPhone())
+                + "<br>Email: " + esc(h.getEmail()) + "<br>Location: " + esc(h.getCity()) + ", " + esc(h.getState())
+                + "<br>Source: " + esc(h.getSource() == null ? "direct" : h.getSource()) + "</p>"
+                + "<p>Review it in the MCR admin, Hosts page.</p></div>";
+            sendHostEmail("support@drivemcr.com", "MCR Admin",
+                "New host application: " + ds + (h.getSource() == null ? "" : " (" + h.getSource() + ")"), html);
+        } catch (Exception ignored) {
+            // never block an application because the alert failed
+        }
         return ResponseEntity.ok(Map.of("status", "PENDING",
             "message", "Application received! We'll review and contact you within 24 hours."));
     }
@@ -129,6 +143,10 @@ public class HostController {
             "state", h.getState() != null ? h.getState() : "",
             "active", h.isActive()
         ))).orElse(ResponseEntity.notFound().build());
+    }
+
+    private static String esc(String s) {
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     private void sendHostEmail(String toEmail, String toName, String subject, String html) {
