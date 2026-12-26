@@ -52,6 +52,9 @@ public class GoogleAuthController {
                 return ResponseEntity.status(401).body(Map.of("error", "Invalid Google token"));
 
             GoogleIdToken.Payload payload = idToken.getPayload();
+            // email_verified: Google must have confirmed this address
+            if (!Boolean.TRUE.equals(payload.getEmailVerified()))
+                return ResponseEntity.status(401).body(Map.of("error", "Google email is not verified"));
             String email  = payload.getEmail();
             String name   = (String) payload.get("name");
             String picture = (String) payload.get("picture");
@@ -64,6 +67,8 @@ public class GoogleAuthController {
                 user = existing.get();
                 // Update name/picture if missing
                 if (user.getName() == null && name != null) { user.setName(name); userRepo.save(user); }
+                // Google confirmed the address, so treat it as verified
+                if (!user.isEmailVerified()) { user.setEmailVerified(true); userRepo.save(user); }
             } else {
                 user = new User();
                 user.setEmail(email);
@@ -73,6 +78,9 @@ public class GoogleAuthController {
                 user.setEmailVerified(true);
                 user.setCreatedAt(Instant.now());
                 user.setAuthProvider("GOOGLE");
+                user.setRiskBucket("LOW");
+                user.setDepositAmount(100.0);
+                user.setBookingRestricted(false);
                 userRepo.save(user);
                 isNew = true;
             }
@@ -81,9 +89,9 @@ public class GoogleAuthController {
                 "roles",         user.getRoles(),
                 "email",         user.getEmail(),
                 "userId",        user.getId(),
-                "riskBucket",    "LOW",
-                "depositAmount", 100,
-                "bookingRestricted", false
+                "riskBucket",    user.getRiskBucket() != null ? user.getRiskBucket() : "LOW",
+                "depositAmount", user.getDepositAmount(),
+                "bookingRestricted", user.isBookingRestricted()
             );
             String accessToken  = jwtUtil.generateAccessToken(user.getId(), claims);
             String refreshToken = jwtUtil.generateRefreshToken(user.getId());

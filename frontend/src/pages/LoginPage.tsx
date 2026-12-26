@@ -4,6 +4,7 @@ import {
   Divider, Alert, CircularProgress
 } from "@mui/material";
 import api from "../api/client";
+import GoogleButton from "../components/GoogleButton";
 import { useAuth } from "../auth/AuthContext";
 import { useNavigate, useLocation } from "react-router-dom";
 
@@ -171,6 +172,8 @@ const LoginPage: React.FC = () => {
               </Button>
             </Stack>
           </form>
+
+          <GoogleButton host={role === "host"} redirectTo={redirectTo} />
 
           <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
             <Typography variant="body2" color="text.secondary">Don't have an account?</Typography>

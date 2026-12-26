@@ -9,6 +9,7 @@ import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import { useAuth } from "../auth/AuthContext";
 import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
 import api from "../api/client";
+import GoogleButton from "../components/GoogleButton";
 
 type RiskResult = {
   riskScore: number;
@@ -22,30 +23,6 @@ const riskColor = (bucket: string): "success" | "warning" | "error" => {
   if (bucket === "LOW") return "success";
   if (bucket === "MEDIUM" || bucket === "HIGH") return "warning";
   return "error";
-};
-
-// Calculate age from date of birth string
-const calcAge = (dob: string): number => {
-  const birth = new Date(dob);
-  const today = new Date();
-  let age = today.getFullYear() - birth.getFullYear();
-  const m = today.getMonth() - birth.getMonth();
-  if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) age--;
-  return age;
-};
-
-// Max date: must be at least 18 years old
-const maxDob = (): string => {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - 18);
-  return d.toISOString().split("T")[0];
-};
-
-// Min date: no older than 100 years
-const minDob = (): string => {
-  const d = new Date();
-  d.setFullYear(d.getFullYear() - 100);
-  return d.toISOString().split("T")[0];
 };
 
 const RegisterPage: React.FC = () => {
@@ -68,9 +45,6 @@ const RegisterPage: React.FC = () => {
   const [name, setName]         = useState("");
   const [phone, setPhone]       = useState("");
   const [smsConsent, setSmsConsent] = useState(false);
-  const [dob, setDob]           = useState("");
-  const [licenseNumber, setLicenseNumber] = useState("");
-  const [licenseState, setLicenseState]   = useState("TX");
 
   // Privacy consent
   const [privacyConsent, setPrivacyConsent] = useState(false);
@@ -82,26 +56,8 @@ const RegisterPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!isHostRef && !dob) {
-      setError("Date of birth is required.");
-      return;
-    }
-    if (!isHostRef && !licenseNumber.trim()) {
-      setError("Driver's license number is required.");
-      return;
-    }
-    if (!isHostRef && !licenseState.trim()) {
-      setError("License issuing state is required.");
-      return;
-    }
     if (!isHostRef && !privacyConsent) {
       setError("You must consent to the background check and privacy policy to register.");
-      return;
-    }
-
-    const age = isHostRef ? 18 : calcAge(dob);
-    if (!isHostRef && age < 18) {
-      setError("You must be at least 18 years old to register.");
       return;
     }
 
@@ -116,10 +72,6 @@ const RegisterPage: React.FC = () => {
         name,
         phone,
         smsConsent,
-        dateOfBirth:        dob,
-        age,
-        licenseNumber,
-        driverLicenseState: licenseState,
         hasDrivingRecord:   true,
         hasDUI:             false,
         hasMinorOffenses:   false,
@@ -230,6 +182,8 @@ const RegisterPage: React.FC = () => {
           : "Join MCR Car Rental — premium vehicles for every journey."}
       </Typography>
 
+      <GoogleButton host={isHostRef} redirectTo={redirectTo} />
+
       <Box component="form" onSubmit={handleSubmit}>
         <Stack spacing={2}>
 
@@ -283,48 +237,6 @@ const RegisterPage: React.FC = () => {
           {!isHostRef && <>
           <Divider />
 
-          {/* Driver info */}
-          <Typography variant="subtitle2" color="text.secondary">Driver Information</Typography>
-          <TextField
-            label="Date of Birth"
-            type="date"
-            value={dob}
-            onChange={e => setDob(e.target.value)}
-            fullWidth
-            required
-            inputProps={{ max: maxDob(), min: minDob() }}
-            InputLabelProps={{ shrink: true }}
-            helperText="Must be at least 18 years old"
-          />
-          <TextField
-            label="Driver's License Number"
-            value={licenseNumber}
-            onChange={e => setLicenseNumber(e.target.value)}
-            fullWidth
-            required
-            helperText="Required for background check"
-          />
-          <TextField
-            select
-            label="License Issuing State *"
-            value={licenseState}
-            onChange={e => setLicenseState(e.target.value)}
-            fullWidth
-            required
-            error={!licenseState}
-            helperText={!licenseState ? "License issuing state is required" : "State that issued your driver's license"}
-            SelectProps={{ native: true }}
-          >
-            {["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA",
-              "KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ",
-              "NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT",
-              "VA","WA","WV","WI","WY","DC"].map(s => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </TextField>
-
-          <Divider />
-
           {/* Privacy consent */}
           <Box sx={{ p: 2, backgroundColor: "grey.50", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
             <Typography variant="subtitle2" fontWeight={600} mb={1}>
@@ -347,7 +259,7 @@ const RegisterPage: React.FC = () => {
               }
               label={
                 <Typography variant="body2">
-                  I authorize MCR Car Rental to conduct a background check on my behalf and
+                  I am at least 18 years old, I authorize MCR Car Rental to conduct a background check on my behalf and
                   I have read and agree to the{" "}
                   <RouterLink to="/privacy-policy" target="_blank" style={{ color: "#1976d2" }}>
                     Privacy Policy
