@@ -19,7 +19,7 @@ const VEHICLE_CATS = ["Sedan", "SUV", "Truck", "Van/Minivan", "Luxury", "Electri
 const steps = ["Business Info", "Vehicle Details", "Insurance & Docs", "Review & Submit"];
 
 const HostApplyPage: React.FC = () => {
-  const { userId } = useAuth() as any;
+  const { userId, email: authEmail } = useAuth() as any;
   const navigate   = useNavigate();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -27,8 +27,11 @@ const HostApplyPage: React.FC = () => {
   const [error, setError]     = useState<string|null>(null);
 
   // Step 1 — Business
+  let pf: any = {};
+  try { pf = JSON.parse(localStorage.getItem("mcr_prefill") || "{}"); } catch { /* ignore */ }
   const [biz, setBiz] = useState({
-    businessName: "", contactName: "", email: "", phone: "",
+    businessName: pf.name || "", contactName: pf.name || "",
+    email: pf.email || authEmail || "", phone: pf.phone || "",
     address: "", city: "", state: "",
   });
 
@@ -92,6 +95,7 @@ const HostApplyPage: React.FC = () => {
       let src: string | undefined;
       try { src = localStorage.getItem("mcr_src") || undefined; } catch { /* ignore */ }
       await api.post("/api/auth/hosts/apply", { ...biz, vehicle: veh, insurance: ins, src });
+      try { localStorage.removeItem("mcr_prefill"); } catch { /* ignore */ }
       setSuccess(true);
     } catch (e: any) {
       setError(e?.response?.data?.error || "Failed to submit application.");

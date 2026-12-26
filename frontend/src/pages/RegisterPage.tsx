@@ -1,8 +1,12 @@
 import React, { useState } from "react";
 import {
   Box, Button, TextField, Typography, Paper, Stack, Divider,
-  Alert, Chip, CircularProgress, FormControlLabel, Checkbox
+  Alert, Chip, CircularProgress, FormControlLabel, Checkbox,
+  InputAdornment, IconButton
 } from "@mui/material";
+import Visibility from "@mui/icons-material/Visibility";
+import VisibilityOff from "@mui/icons-material/VisibilityOff";
+import { useAuth } from "../auth/AuthContext";
 import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
 import api from "../api/client";
 
@@ -48,6 +52,15 @@ const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const isHostRef = new URLSearchParams(location.search).get("ref") === "host";
+  const redirectTo = new URLSearchParams(location.search).get("redirect") || "";
+  const { setTokens } = useAuth();
+  const [showPw, setShowPw] = useState(false);
+  const fmtPhone = (v: string) => {
+    const d = v.replace(/\D/g, "").replace(/^1(?=\d{10})/, "").slice(0, 10);
+    if (d.length <= 3) return d;
+    if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+    return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
+  };
 
   // Basic fields
   const [email, setEmail]       = useState("");
@@ -114,6 +127,16 @@ const RegisterPage: React.FC = () => {
         privacyConsent:     true,
       });
 
+      // Sign the new user straight in so they never hit a second login screen
+      if (isHostRef || !res.data?.bookingRestricted) {
+        try {
+          const lr = await api.post("/api/auth/login", { email, password });
+          try { localStorage.setItem("mcr_prefill", JSON.stringify({ name, email, phone })); } catch { /* ignore */ }
+          setTokens(lr.data.accessToken, lr.data.refreshToken);
+          navigate(isHostRef ? "/become-a-host" : (redirectTo || "/dashboard"));
+          return;
+        } catch { /* fall back to the normal result screen */ }
+      }
       setRiskResult(res.data);
       setTimeout(() => navigate(isHostRef ? "/become-a-host" : "/login"), 5000);
     } catch (err: any) {
@@ -214,6 +237,7 @@ const RegisterPage: React.FC = () => {
           <Typography variant="subtitle2" color="text.secondary">Account Details</Typography>
           <TextField
             label="Full Name"
+            autoComplete="name"
             value={name}
             onChange={e => setName(e.target.value)}
             fullWidth
@@ -221,6 +245,7 @@ const RegisterPage: React.FC = () => {
           <TextField
             label="Email"
             type="email"
+            autoComplete="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             fullWidth
@@ -228,16 +253,30 @@ const RegisterPage: React.FC = () => {
           />
           <TextField
             label="Password"
-            type="password"
+            type={showPw ? "text" : "password"}
+            autoComplete="new-password"
             value={password}
             onChange={e => setPassword(e.target.value)}
             fullWidth
             required
+            InputProps={{
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton aria-label="Show password" edge="end" onClick={() => setShowPw(v => !v)}>
+                    {showPw ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                </InputAdornment>
+              ),
+            }}
           />
           <TextField
             label="Phone"
+            type="tel"
+            autoComplete="tel"
+            inputProps={{ inputMode: "tel" }}
+            placeholder="(555) 123-4567"
             value={phone}
-            onChange={e => setPhone(e.target.value)}
+            onChange={e => setPhone(fmtPhone(e.target.value))}
             fullWidth
           />
 
