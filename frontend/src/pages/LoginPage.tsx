@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import {
   Box, Paper, TextField, Button, Typography, Stack,
-  Divider, Alert, CircularProgress, ToggleButton, ToggleButtonGroup
+  Divider, Alert, CircularProgress
 } from "@mui/material";
 import api from "../api/client";
 import { useAuth } from "../auth/AuthContext";
@@ -18,7 +18,11 @@ const LoginPage: React.FC = () => {
   const sessionExpired = params.get("session") === "expired";
 
   const [mode, setMode] = useState<Mode>("login");
-  const [role, setRole] = useState<"renter" | "host">(params.get("as") === "host" ? "host" : "renter");
+  const asHost = params.get("as") === "host";
+  // One sign-in for everyone: land on the view the person used last
+  let lastView = "renter";
+  try { lastView = localStorage.getItem("mcr_view") || "renter"; } catch {}
+  const role: "renter" | "host" = asHost || lastView === "host" ? "host" : "renter";
 
   // Login
   const [email, setEmail]       = useState(localStorage.getItem("mcr_saved_email") || "");
@@ -127,12 +131,6 @@ const LoginPage: React.FC = () => {
           <Typography variant="body2" color="text.secondary" mb={3}>
             Sign in to your MCR Car Rental account.
           </Typography>
-          <ToggleButtonGroup exclusive fullWidth size="small" value={role}
-            onChange={(_, v) => { if (v) setRole(v); }}
-            aria-label="Sign in as" sx={{ mb: 2.5 }}>
-            <ToggleButton value="renter" sx={{ textTransform: "none", fontWeight: 600 }}>Renter</ToggleButton>
-            <ToggleButton value="host" sx={{ textTransform: "none", fontWeight: 600 }}>Host</ToggleButton>
-          </ToggleButtonGroup>
           <form onSubmit={handleLogin}>
             <Stack spacing={2}>
               <TextField
@@ -177,7 +175,7 @@ const LoginPage: React.FC = () => {
           <Stack direction="row" justifyContent="center" alignItems="center" spacing={1}>
             <Typography variant="body2" color="text.secondary">Don't have an account?</Typography>
             <Button
-              size="small" onClick={() => navigate(role === "host" ? "/register?ref=host" : "/register")}
+              size="small" onClick={() => navigate(asHost ? "/register?ref=host" : "/register")}
               sx={{ textTransform: "none", fontWeight: 600, p: 0, minWidth: 0 }}
             >
               Sign up
