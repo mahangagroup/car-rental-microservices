@@ -62,6 +62,7 @@ public class JwtAuthenticationFilter implements GlobalFilter {
     private boolean isPublicPath(String path, ServerWebExchange exchange) {
         return path.startsWith("/api/auth/login")
             || path.startsWith("/api/auth/register")
+            || path.startsWith("/api/auth/google")
             || path.startsWith("/api/auth/refresh")
             || path.startsWith("/api/auth/verify-email")
             || path.startsWith("/api/auth/delegates/accept")
