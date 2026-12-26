@@ -1,10 +1,11 @@
 import React from "react";
 import { AppBar, Toolbar, Typography, Button, Container, Box,
   IconButton, Badge, Popover, List, ListItem, ListItemText,
-  ListItemButton, Divider, CircularProgress } from "@mui/material";
+  ListItemButton, Divider, CircularProgress,
+  ToggleButton, ToggleButtonGroup } from "@mui/material";
 import NotificationsIcon from "@mui/icons-material/Notifications";
 import { useAuth } from "../auth/AuthContext";
-import { Link as RouterLink, useNavigate } from "react-router-dom";
+import { Link as RouterLink, useNavigate, useLocation } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
 import api from "../api/client";
 import Footer from "../components/Footer";
@@ -24,6 +25,21 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
   const [notifications, setNotifications] = useState<any[]>([]);
   const [notifLoading, setNotifLoading]   = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const [view, setView] = useState<"renter" | "host">(() => {
+    try { return localStorage.getItem("mcr_view") === "host" ? "host" : "renter"; } catch { return "renter"; }
+  });
+  const isHostApproved = hostStatus === "APPROVED";
+  const activeView = isHostApproved ? view : "renter";
+  const switchView = (v: "renter" | "host" | null) => {
+    if (!v) return;
+    setView(v);
+    try { localStorage.setItem("mcr_view", v); } catch {}
+    navigate(v === "host" ? "/host/dashboard" : "/");
+  };
+  useEffect(() => {
+    if (location.pathname.startsWith("/host")) setView("host");
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!isAuthenticated) { setHostStatus(null); return; }
@@ -58,22 +74,38 @@ const MainLayout: React.FC<Props> = ({ children, onLogout, isAuthenticated, cent
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             MCR Car Rental
           </Typography>
-          <Button color="inherit" component={RouterLink} to="/">
-            Home
-          </Button>
-          {hostStatus === "APPROVED" ? (
+          {activeView === "host" ? (
             <Button color="inherit" component={RouterLink} to="/host/dashboard">
               Host dashboard
             </Button>
-          ) : hostStatus === "PENDING" ? (
-            <Button color="inherit" disabled sx={{ opacity: 0.8 }}>
-              Host application pending
-            </Button>
-          ) : hostStatus === null ? (
-            <Button color="inherit" component={RouterLink} to="/become-a-host">
-              List your car
-            </Button>
-          ) : null}
+          ) : (
+            <>
+              <Button color="inherit" component={RouterLink} to="/">
+                Home
+              </Button>
+              <Button color="inherit" component={RouterLink} to="/vehicles">
+                Browse cars
+              </Button>
+              {hostStatus === "PENDING" ? (
+                <Button color="inherit" disabled sx={{ opacity: 0.8 }}>
+                  Host application pending
+                </Button>
+              ) : hostStatus === null ? (
+                <Button color="inherit" component={RouterLink} to="/become-a-host">
+                  List your car
+                </Button>
+              ) : null}
+            </>
+          )}
+          {isAuthenticated && isHostApproved && (
+            <ToggleButtonGroup exclusive size="small" value={activeView}
+              onChange={(_e, v) => switchView(v)} aria-label="Switch view"
+              sx={{ mx: 1, "& .MuiToggleButton-root": { color: "#fff", borderColor: "rgba(255,255,255,.5)", textTransform: "none", px: 1.5, py: 0.25 },
+                    "& .Mui-selected": { backgroundColor: "rgba(255,255,255,.28) !important", fontWeight: 700 } }}>
+              <ToggleButton value="renter">Renter</ToggleButton>
+              <ToggleButton value="host">Host</ToggleButton>
+            </ToggleButtonGroup>
+          )}
 
 
           {isAdmin && (
