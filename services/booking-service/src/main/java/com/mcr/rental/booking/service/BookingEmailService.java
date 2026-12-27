@@ -875,11 +875,24 @@ public class BookingEmailService {
             </div>""".formatted(eventType, shortId, customerEmail, vehicleName, details, baseUrl);
     }
 
+    // The PDF renderer parses XHTML, which does not know named HTML entities like &nbsp;
+    private static String htmlEntitiesToNumeric(String html) {
+        if (html == null) return null;
+        String[][] m = {
+            {"&nbsp;","&#160;"},{"&copy;","&#169;"},{"&reg;","&#174;"},{"&middot;","&#183;"},
+            {"&mdash;","&#8212;"},{"&ndash;","&#8211;"},{"&bull;","&#8226;"},{"&hellip;","&#8230;"},
+            {"&rarr;","&#8594;"},{"&larr;","&#8592;"},{"&trade;","&#8482;"},{"&deg;","&#176;"},
+            {"&times;","&#215;"},{"&lsquo;","&#8216;"},{"&rsquo;","&#8217;"},{"&ldquo;","&#8220;"},{"&rdquo;","&#8221;"}
+        };
+        for (String[] e : m) html = html.replace(e[0], e[1]);
+        return html;
+    }
+
     private byte[] htmlToPdf(String html) {
         try {
             ByteArrayOutputStream os = new ByteArrayOutputStream();
             PdfRendererBuilder builder = new PdfRendererBuilder();
-            builder.withHtmlContent(html, null);
+            builder.withHtmlContent(htmlEntitiesToNumeric(html), null);
             builder.toStream(os);
             builder.run();
             return os.toByteArray();
