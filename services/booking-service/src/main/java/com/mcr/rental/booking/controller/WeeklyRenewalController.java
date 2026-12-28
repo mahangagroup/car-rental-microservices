@@ -34,4 +34,22 @@ public class WeeklyRenewalController {
         if (!isAdmin(role)) return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
         return ResponseEntity.ok(service.runCycle());
     }
+
+    /** Public pay page data: GET /api/bookings/weekly-pay/{id} */
+    @GetMapping("/api/bookings/weekly-pay/{id}")
+    public ResponseEntity<?> payInfo(@PathVariable("id") String bookingId) {
+        return ResponseEntity.ok(service.payInfo(bookingId));
+    }
+
+    /** Public: POST /api/bookings/weekly-pay/{id}  body {"mode":"full|half|custom","amount":150} -> {"url":...} */
+    @PostMapping("/api/bookings/weekly-pay/{id}")
+    public ResponseEntity<?> startPayment(@PathVariable("id") String bookingId,
+                                          @RequestBody Map<String, Object> body) {
+        String mode = String.valueOf(body.getOrDefault("mode", ""));
+        Double amount = null;
+        try { if (body.get("amount") != null) amount = Double.parseDouble(String.valueOf(body.get("amount"))); }
+        catch (Exception ignored) { }
+        Map<String, Object> r = service.startPayment(bookingId, mode, amount);
+        return r.containsKey("error") ? ResponseEntity.badRequest().body(r) : ResponseEntity.ok(r);
+    }
 }

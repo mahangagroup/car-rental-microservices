@@ -144,7 +144,7 @@ public class WeeklyRenewalService {
 
         String first = firstName(b);
         smsToRenter(b, "Hi " + first + ", your MCR weekly rental renews for $" + money(total)
-            + " (new return: " + DATE_FMT.format(newEnd) + "). Pay in full: " + url
+            + " (new return: " + DATE_FMT.format(newEnd) + "). Choose how to pay (in full, half, or another amount): https://drivemcr.com/pay-week/" + b.getId()
             + "\nOr reply 1 = pay in full, 2 = pay $" + money(r2(total / 2.0))
             + ", or reply an amount (min $" + (int) MIN_PAYMENT + "). Your trip extends once the full week is paid.");
         emailAdmin("Weekly renewal invoice created — #" + shortId(b) + " ($" + money(total) + ")",
@@ -274,7 +274,7 @@ public class WeeklyRenewalService {
         double remaining = r2(b.getPendingExtensionTotal() - b.getExtensionAmountCollected());
         if (remaining <= 0.01) return false;
         smsToRenter(b, "Hi " + firstName(b) + ", MCR weekly rental: $" + money(remaining)
-            + " is still due. Reply 1 to pay it now, 2 to pay $" + money(Math.min(remaining, r2(b.getPendingExtensionTotal() / 2.0)))
+            + " is still due. Choose how to pay: https://drivemcr.com/pay-week/" + b.getId() + "  Or reply 1 to pay it now, 2 to pay $" + money(Math.min(remaining, r2(b.getPendingExtensionTotal() / 2.0)))
             + ", or an amount (min $" + (int) Math.min(MIN_PAYMENT, remaining) + ").");
         b.setWeeklyRenewNotifiedAt(now);
         bookingRepo.save(b);
@@ -352,6 +352,70 @@ public class WeeklyRenewalService {
         out.put("returnTime", b.getEndDate() == null ? null : b.getEndDate().toString());
         return out;
     }
+
+    // ── Public pay page: one link, choose full / half / other amount ─────────
+    private Optional<Booking> pendingById(String bookingId) {
+        Optional<Booking> ob = bookingRepo.findById(bookingId);
+        if (ob.isEmpty()) return Optional.empty();
+        Booking b = ob.get();
+        if (b.getWeeklyRenewTotal() <= 0) return Optional.empty();
+        if (b.getPendingExtensionEndDate() == null || b.getPendingExtensionEndDate().isBlank()) return Optional.empty();
+        String st = b.getExtensionPaymentStatus();
+        if (!"PENDING_PAYMENT".equals(st) && !"PARTIAL".equals(st) && !"BALANCE_DUE".equals(st)) return Optional.empty();
+        if (b.getStatus() != null && SKIP_STATUS.contains(b.getStatus())) return Optional.empty();
+        return Optional.of(b);
+    }
+
+    public Map<String, Object> payInfo(String bookingId) {
+        Map<String, Object> out = new HashMap<>();
+        Optional<Booking> ob = pendingById(bookingId);
+        if (ob.isEmpty()) { out.put("found", false); return out; }
+        Booking b = ob.get();
+        double total = b.getPendingExtensionTotal();
+        double remaining = r2(total - b.getExtensionAmountCollected());
+        if (remaining <= 0.01) { out.put("found", false); return out; }
+        out.put("found", true);
+        out.put("firstName", firstName(b));
+        out.put("total", total);
+        out.put("remaining", remaining);
+        out.put("half", Math.min(remaining, r2(total / 2.0)));
+        out.put("minPayment", Math.min(MIN_PAYMENT, remaining));
+        out.put("newReturn", DATE_FMT.format(Instant.parse(b.getPendingExtensionEndDate())));
+        return out;
+    }
+
+    public Map<String, Object> startPayment(String bookingId, String mode, Double customAmount) {
+        Map<String, Object> out = new HashMap<>();
+        Optional<Booking> ob = pendingById(bookingId);
+        if (ob.isEmpty()) { out.put("error", "Nothing is due on this booking."); return out; }
+        Booking b = ob.get();
+        double total = b.getPendingExtensionTotal();
+        double remaining = r2(total - b.getExtensionAmountCollected());
+        if (remaining <= 0.01) { out.put("error", "Nothing is due on this booking."); return out; }
+        if (b.getStripeCustomerId() == null || b.getStripeCustomerId().isBlank()) {
+            out.put("error", "We couldn't start the payment. Please call (469) 215-5413."); return out;
+        }
+        double amt;
+        if ("full".equals(mode)) amt = remaining;
+        else if ("half".equals(mode)) amt = Math.min(remaining, r2(total / 2.0));
+        else if ("custom".equals(mode) && customAmount != null && !customAmount.isNaN()) amt = r2(customAmount);
+        else { out.put("error", "Please choose an amount."); return out; }
+        double min = Math.min(MIN_PAYMENT, remaining);
+        if (amt < min - 0.001) { out.put("error", "The minimum payment is $" + money(min) + "."); return out; }
+        if (amt > remaining + 0.01) { out.put("error", "The most you can pay is $" + money(remaining) + "."); return out; }
+        amt = Math.min(amt, remaining);
+        try {
+            String url = createInvoice(b, amt, Instant.parse(b.getPendingExtensionEndDate()), "weeklyPay");
+            out.put("url", url);
+            out.put("amount", amt);
+            System.out.println("[WeeklyRenewal] Pay page invoice $" + money(amt) + " booking=" + b.getId());
+        } catch (Exception e) {
+            System.err.println("[WeeklyRenewal] Pay page failed: " + e.getMessage());
+            out.put("error", "We couldn't start the payment. Please call (469) 215-5413.");
+        }
+        return out;
+    }
+
 
     // ── helpers ──────────────────────────────────────────────────────────────
     private boolean phoneMatches(String userId, String phoneDigits) {
