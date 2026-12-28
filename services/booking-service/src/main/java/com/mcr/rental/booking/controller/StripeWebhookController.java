@@ -263,11 +263,20 @@ public class StripeWebhookController {
                 }
 
                 final String finalBookingId = bookingId;
+                final String finalInvoiceId = invoiceId;
                 final String shortId = bookingId.substring(Math.max(0, bookingId.length() - 8)).toUpperCase();
 
                 bookingRepo.findById(bookingId).ifPresentOrElse(b -> {
 
                     // 1. Record payment
+                    // Idempotency: never apply the same Stripe invoice twice (webhook retries / reconcile job)
+                    if (finalInvoiceId != null) {
+                        if (b.getAppliedInvoiceIds().contains(finalInvoiceId)) {
+                            System.out.println("[StripeWebhook] Invoice " + finalInvoiceId + " already applied — skipping");
+                            return;
+                        }
+                        b.getAppliedInvoiceIds().add(finalInvoiceId);
+                    }
                     b.setRentalCardPaid((b.getRentalCardPaid() != 0 ? b.getRentalCardPaid() : 0) + amount);
                     b.setExtensionPaymentStatus("PAID");
 

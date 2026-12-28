@@ -1,0 +1,390 @@
+package com.mcr.rental.booking.service;
+
+import com.mcr.rental.booking.client.UserClient;
+import com.mcr.rental.booking.model.Booking;
+import com.mcr.rental.booking.repo.BookingRepository;
+import com.stripe.Stripe;
+import com.stripe.model.Invoice;
+import com.stripe.model.InvoiceItem;
+import com.stripe.param.InvoiceCreateParams;
+import com.stripe.param.InvoiceItemCreateParams;
+import com.stripe.param.InvoiceListParams;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Weekly renewals for long-term renters (enabled per booking with weeklyRenewTotal > 0).
+ *
+ *  - Hourly: when a renter's return time is within 12 hours (or just passed) and no renewal is pending,
+ *    create a Stripe invoice for the weekly total, set it as the booking's pending extension, and text the renter.
+ *  - Any payment (full, partial, custom) accumulates; the trip extends 7 days only once the week is fully paid.
+ *    The existing invoice.paid webhook already does the accumulating; this job also reconciles paid invoices
+ *    the webhook missed, and never applies the same invoice twice.
+ *  - Text replies: 1 = pay in full, 2 = pay half, or an amount (minimum $100).
+ */
+@Service
+public class WeeklyRenewalService {
+
+    private static final double MIN_PAYMENT = 100.0;
+    private static final long   WINDOW_HOURS = 12;
+    private static final Set<String> SKIP_STATUS = Set.of(
+        "CANCELLED", "COMPLETED", "REJECTED", "REQUESTED", "LICENSE_REVIEW", "NO_VEHICLE");
+    private static final DateTimeFormatter DATE_FMT =
+        DateTimeFormatter.ofPattern("EEE MMM d 'at' h:mma z").withZone(ZoneId.of("America/Chicago"));
+
+    private final BookingRepository   bookingRepo;
+    private final BookingEmailService emailService;
+    private final SmsService          smsService;
+    private final UserClient          userClient;
+
+    @Value("${stripe.secret-key}")
+    private String stripeSecretKey;
+
+    @Value("${twilio.admin-number:+19047186455}")
+    private String adminNumber;
+
+    public WeeklyRenewalService(BookingRepository bookingRepo, BookingEmailService emailService,
+                                SmsService smsService, UserClient userClient) {
+        this.bookingRepo  = bookingRepo;
+        this.emailService = emailService;
+        this.smsService   = smsService;
+        this.userClient   = userClient;
+    }
+
+    private static double r2(double v) { return Math.round(v * 100.0) / 100.0; }
+    private static String money(double v) { return String.format("%.2f", v); }
+    private static String shortId(Booking b) {
+        String id = b.getId();
+        return id.substring(Math.max(0, id.length() - 8)).toUpperCase();
+    }
+
+    // ── Hourly cycle ─────────────────────────────────────────────────────────
+    @Scheduled(cron = "0 10 * * * *")
+    public void hourly() {
+        try { runCycle(); } catch (Exception e) {
+            System.err.println("[WeeklyRenewal] Cycle failed: " + e.getMessage());
+        }
+    }
+
+    public synchronized Map<String, Object> runCycle() {
+        List<Booking> enabled = new ArrayList<>();
+        for (Booking b : bookingRepo.findAll()) {
+            if (b.getWeeklyRenewTotal() > 0) enabled.add(b);
+        }
+        int created = 0, reconciled = 0, nudged = 0;
+        for (Booking b : enabled) {
+            try {
+                if (b.getStatus() != null && SKIP_STATUS.contains(b.getStatus())) continue;
+                if (b.getEndDate() == null) continue;
+                boolean hasPending = b.getPendingExtensionEndDate() != null
+                                  && !b.getPendingExtensionEndDate().isBlank();
+                if (hasPending) {
+                    if (reconcile(b)) reconciled++;
+                    hasPending = b.getPendingExtensionEndDate() != null
+                              && !b.getPendingExtensionEndDate().isBlank();
+                    if (hasPending && maybeNudge(b)) nudged++;
+                    continue;
+                }
+                Instant now = Instant.now();
+                if (now.isBefore(b.getEndDate().minus(WINDOW_HOURS, ChronoUnit.HOURS))) continue;
+                if (now.isAfter(b.getEndDate().plus(10, ChronoUnit.DAYS))) continue;
+                createRenewal(b);
+                created++;
+            } catch (Exception e) {
+                System.err.println("[WeeklyRenewal] Failed for booking " + b.getId() + ": " + e.getMessage());
+            }
+        }
+        System.out.println("[WeeklyRenewal] enabled=" + enabled.size() + " created=" + created
+            + " reconciled=" + reconciled + " nudged=" + nudged);
+        Map<String, Object> out = new HashMap<>();
+        out.put("enabled", enabled.size());
+        out.put("created", created);
+        out.put("reconciled", reconciled);
+        out.put("nudged", nudged);
+        return out;
+    }
+
+    // ── Create next week's invoice ───────────────────────────────────────────
+    private void createRenewal(Booking b) throws Exception {
+        String cust = b.getStripeCustomerId();
+        if (cust == null || cust.isBlank()) {
+            System.err.println("[WeeklyRenewal] No stripeCustomerId for " + b.getId() + " — skipped");
+            return;
+        }
+        double total  = r2(b.getWeeklyRenewTotal());
+        Instant newEnd = b.getEndDate().plus(7, ChronoUnit.DAYS);
+        double tax  = b.getTaxRate() > 0 ? r2(total - total / (1 + b.getTaxRate() / 100.0)) : 0;
+        double cost = r2(total - tax);
+
+        String url = createInvoice(b, total, newEnd, "weeklyRenewal");
+
+        b.setPendingExtensionEndDate(newEnd.toString());
+        b.setPendingExtensionCost(cost);
+        b.setPendingExtensionTax(tax);
+        b.setPendingExtensionTotal(total);
+        b.setExtensionAmountDue(total);
+        b.setExtensionAmountCollected(0);
+        b.setExtensionPaymentStatus("PENDING_PAYMENT");
+        b.setExtensionReminder1Sent(false);
+        b.setExtensionReminder2Sent(false);
+        b.setWeeklyRenewNotifiedAt(Instant.now());
+        bookingRepo.save(b);
+
+        String first = firstName(b);
+        smsToRenter(b, "Hi " + first + ", your MCR weekly rental renews for $" + money(total)
+            + " (new return: " + DATE_FMT.format(newEnd) + "). Pay in full: " + url
+            + "\nOr reply 1 = pay in full, 2 = pay $" + money(r2(total / 2.0))
+            + ", or reply an amount (min $" + (int) MIN_PAYMENT + "). Your trip extends once the full week is paid.");
+        emailAdmin("Weekly renewal invoice created — #" + shortId(b) + " ($" + money(total) + ")",
+            "<p>Renter: " + escape(userClient.getUserName(b.getUserId())) + "</p>"
+          + "<p>Booking #" + shortId(b) + " · Amount $" + money(total) + " · New return " + DATE_FMT.format(newEnd) + "</p>"
+          + "<p>Invoice: " + url + "</p><p>The renter was texted the link and the 1 / 2 / amount reply options.</p>");
+        System.out.println("[WeeklyRenewal] Invoice created for " + b.getId() + " total=" + total + " newEnd=" + newEnd);
+    }
+
+    private String createInvoice(Booking b, double amount, Instant newEnd, String marker) throws Exception {
+        Stripe.apiKey = stripeSecretKey;
+        String cust = b.getStripeCustomerId();
+        voidOpenWeeklyInvoices(b);
+        Invoice invoice = Invoice.create(InvoiceCreateParams.builder()
+            .setCustomer(cust)
+            .setCollectionMethod(InvoiceCreateParams.CollectionMethod.SEND_INVOICE)
+            .setDaysUntilDue(0L)
+            .putMetadata("bookingId", b.getId())
+            .putMetadata(marker, "true")
+            .putMetadata("newEndDate", newEnd.toString())
+            .build());
+        InvoiceItem.create(InvoiceItemCreateParams.builder()
+            .setCustomer(cust)
+            .setInvoice(invoice.getId())
+            .setAmount(Math.round(amount * 100.0))
+            .setCurrency("usd")
+            .setDescription("MCR Car Rental — weekly rental #" + shortId(b) + " (week ending " + DATE_FMT.format(newEnd) + ")")
+            .build());
+        invoice = invoice.finalizeInvoice();
+        return invoice.getHostedInvoiceUrl();
+    }
+
+    /** Void any still-open weekly invoice for this booking so there is only ever one open. */
+    private void voidOpenWeeklyInvoices(Booking b) {
+        try {
+            InvoiceListParams p = InvoiceListParams.builder()
+                .setCustomer(b.getStripeCustomerId())
+                .setStatus(InvoiceListParams.Status.OPEN)
+                .setLimit(30L).build();
+            for (Invoice inv : Invoice.list(p).getData()) {
+                Map<String, String> md = inv.getMetadata();
+                if (md == null || !b.getId().equals(md.get("bookingId"))) continue;
+                if (!"true".equals(md.get("weeklyRenewal")) && !"true".equals(md.get("weeklyPay"))) continue;
+                try { inv.voidInvoice(); System.out.println("[WeeklyRenewal] Voided open invoice " + inv.getId()); }
+                catch (Exception e) { System.err.println("[WeeklyRenewal] Void failed " + inv.getId() + ": " + e.getMessage()); }
+            }
+        } catch (Exception e) {
+            System.err.println("[WeeklyRenewal] Could not list open invoices: " + e.getMessage());
+        }
+    }
+
+    // ── Reconcile paid invoices the webhook missed ───────────────────────────
+    private boolean reconcile(Booking b) {
+        boolean applied = false;
+        try {
+            String cust = b.getStripeCustomerId();
+            if (cust == null || cust.isBlank()) return false;
+            Stripe.apiKey = stripeSecretKey;
+            InvoiceListParams p = InvoiceListParams.builder()
+                .setCustomer(cust).setStatus(InvoiceListParams.Status.PAID).setLimit(30L).build();
+            for (Invoice inv : Invoice.list(p).getData()) {
+                if (b.getPendingExtensionEndDate() == null || b.getPendingExtensionEndDate().isBlank()) break;
+                Map<String, String> md = inv.getMetadata();
+                if (md == null || !b.getId().equals(md.get("bookingId"))) continue;
+                if (!"true".equals(md.get("weeklyRenewal")) && !"true".equals(md.get("weeklyPay"))) continue;
+                if (b.getAppliedInvoiceIds().contains(inv.getId())) continue;
+                double amount = inv.getAmountPaid() == null ? 0 : inv.getAmountPaid() / 100.0;
+                if (amount <= 0) continue;
+                applyPayment(b, inv.getId(), amount);
+                applied = true;
+            }
+        } catch (Exception e) {
+            System.err.println("[WeeklyRenewal] Reconcile failed for " + b.getId() + ": " + e.getMessage());
+        }
+        return applied;
+    }
+
+    private void applyPayment(Booking b, String invoiceId, double amount) {
+        b.getAppliedInvoiceIds().add(invoiceId);
+        b.setRentalCardPaid(b.getRentalCardPaid() + amount);
+        double collected = b.getExtensionAmountCollected() + amount;
+        b.setExtensionAmountCollected(collected);
+        double totalDue  = b.getPendingExtensionTotal();
+        double remaining = totalDue - collected;
+        if (collected >= totalDue - 0.01) {
+            Instant newEnd = Instant.parse(b.getPendingExtensionEndDate());
+            b.setEndDate(newEnd);
+            b.setRentalDays(b.getRentalDays() + 7);
+            b.setGrandTotal(b.getGrandTotal() + totalDue);
+            b.setExtensionPaymentStatus("PAID");
+            b.setOverdueNoticeSent(false);
+            b.setTripEndingNotificationSent(false);
+            b.setTripEnding4HrSent(false);
+            b.setTripEnding1HrSent(false);
+            b.setPendingExtensionEndDate(null);
+            b.setPendingExtensionTotal(0);
+            b.setPendingExtensionCost(0);
+            b.setPendingExtensionTax(0);
+            b.setExtensionAmountDue(0);
+            b.setExtensionAmountCollected(0);
+            b.setExtensionReminder1Sent(false);
+            b.setExtensionReminder2Sent(false);
+            bookingRepo.save(b);
+            smsToRenter(b, "MCR Car Rental: payment received — thank you! Your rental is extended through "
+                + DATE_FMT.format(newEnd) + ". Questions? (469) 215-5413");
+            emailAdmin("Weekly renewal paid (reconciled) — #" + shortId(b),
+                "<p>Booking #" + shortId(b) + " extended to " + DATE_FMT.format(newEnd)
+              + ". Applied invoice " + invoiceId + " ($" + money(amount) + ") that the webhook had not processed.</p>");
+        } else {
+            b.setExtensionAmountDue(Math.max(0, remaining));
+            b.setExtensionPaymentStatus("PARTIAL");
+            bookingRepo.save(b);
+            smsToRenter(b, "MCR Car Rental: we received $" + money(amount) + ". Remaining for this week: $"
+                + money(remaining) + ". Reply 1 to pay it now, or an amount (min $"
+                + (int) Math.min(MIN_PAYMENT, remaining) + ").");
+        }
+    }
+
+    // ── Daily nudge while a renewal is unpaid ────────────────────────────────
+    private boolean maybeNudge(Booking b) {
+        if (b.getEndDate() == null) return false;
+        Instant now = Instant.now();
+        if (now.isBefore(b.getEndDate().minus(WINDOW_HOURS, ChronoUnit.HOURS))) return false;
+        if (now.isAfter(b.getEndDate().plus(10, ChronoUnit.DAYS))) return false;
+        Instant last = b.getWeeklyRenewNotifiedAt();
+        if (last != null && last.isAfter(now.minus(24, ChronoUnit.HOURS))) return false;
+        double remaining = r2(b.getPendingExtensionTotal() - b.getExtensionAmountCollected());
+        if (remaining <= 0.01) return false;
+        smsToRenter(b, "Hi " + firstName(b) + ", MCR weekly rental: $" + money(remaining)
+            + " is still due. Reply 1 to pay it now, 2 to pay $" + money(Math.min(remaining, r2(b.getPendingExtensionTotal() / 2.0)))
+            + ", or an amount (min $" + (int) Math.min(MIN_PAYMENT, remaining) + ").");
+        b.setWeeklyRenewNotifiedAt(now);
+        bookingRepo.save(b);
+        return true;
+    }
+
+    // ── Incoming text: 1 / 2 / amount ────────────────────────────────────────
+    /** Returns true if the reply was a payment choice for a pending weekly renewal. */
+    public boolean handleReply(String fromNumber, String phoneDigits, String body) {
+        try {
+            String t = body == null ? "" : body.trim().replace("$", "").replace(",", "").trim().toLowerCase();
+            if (!t.matches("\\d+(\\.\\d{1,2})?")) return false;
+            Optional<Booking> ob = findPendingByPhone(phoneDigits);
+            if (ob.isEmpty()) return false;
+            Booking b = ob.get();
+            double total = b.getPendingExtensionTotal();
+            double remaining = r2(total - b.getExtensionAmountCollected());
+            if (remaining <= 0.01) return false;
+
+            double amt;
+            if (t.equals("1")) amt = remaining;
+            else if (t.equals("2")) amt = Math.min(remaining, r2(total / 2.0));
+            else amt = Double.parseDouble(t);
+
+            double min = Math.min(MIN_PAYMENT, remaining);
+            if (amt < min - 0.001) {
+                smsService.send(fromNumber, "MCR Car Rental: the minimum payment is $" + money(min)
+                    + ". Reply 1 to pay the full $" + money(remaining) + ", or an amount of $" + money(min) + " or more.");
+                return true;
+            }
+            if (amt > remaining + 0.01) {
+                smsService.send(fromNumber, "MCR Car Rental: your balance for this week is $" + money(remaining)
+                    + ". Reply 1 to pay it, or a smaller amount.");
+                return true;
+            }
+            amt = Math.min(amt, remaining);
+            Instant newEnd = Instant.parse(b.getPendingExtensionEndDate());
+            String url = createInvoice(b, amt, newEnd, "weeklyPay");
+            boolean full = amt >= remaining - 0.01;
+            smsService.send(fromNumber, "MCR Car Rental: your $" + money(amt) + " payment link"
+                + (full ? " (pays this week in full)" : " (the rest, $" + money(remaining - amt) + ", stays due)")
+                + ": " + url);
+            smsService.send(adminNumber, "[MCR] " + firstName(b) + " chose to pay $" + money(amt)
+                + " toward weekly renewal #" + shortId(b) + " (balance $" + money(remaining) + ").");
+            System.out.println("[WeeklyRenewal] Reply invoice " + money(amt) + " booking=" + b.getId());
+            return true;
+        } catch (Exception e) {
+            System.err.println("[WeeklyRenewal] Reply handling failed: " + e.getMessage());
+            smsService.send(fromNumber, "MCR Car Rental: something went wrong. Please call (469) 215-5413.");
+            return true;
+        }
+    }
+
+    private Optional<Booking> findPendingByPhone(String phoneDigits) {
+        for (Booking b : bookingRepo.findAll()) {
+            if (b.getWeeklyRenewTotal() <= 0) continue;
+            if (b.getPendingExtensionEndDate() == null || b.getPendingExtensionEndDate().isBlank()) continue;
+            String st = b.getExtensionPaymentStatus();
+            if (!"PENDING_PAYMENT".equals(st) && !"PARTIAL".equals(st) && !"BALANCE_DUE".equals(st)) continue;
+            if (b.getStatus() != null && SKIP_STATUS.contains(b.getStatus())) continue;
+            if (phoneMatches(b.getUserId(), phoneDigits)) return Optional.of(b);
+        }
+        return Optional.empty();
+    }
+
+    // ── Admin switch ─────────────────────────────────────────────────────────
+    public Map<String, Object> setEnabled(String bookingId, double total) {
+        Booking b = bookingRepo.findById(bookingId).orElse(null);
+        Map<String, Object> out = new HashMap<>();
+        if (b == null) { out.put("error", "Booking not found"); return out; }
+        b.setWeeklyRenewTotal(total < 0 ? 0 : r2(total));
+        bookingRepo.save(b);
+        out.put("status", total > 0 ? "enabled" : "disabled");
+        out.put("weeklyRenewTotal", b.getWeeklyRenewTotal());
+        out.put("returnTime", b.getEndDate() == null ? null : b.getEndDate().toString());
+        return out;
+    }
+
+    // ── helpers ──────────────────────────────────────────────────────────────
+    private boolean phoneMatches(String userId, String phoneDigits) {
+        try {
+            String p = userClient.getUserPhone(userId);
+            if (p == null) return false;
+            String pd = p.replaceAll("[^0-9]", "");
+            if (pd.length() == 11 && pd.startsWith("1")) pd = pd.substring(1);
+            return pd.equals(phoneDigits);
+        } catch (Exception e) { return false; }
+    }
+
+    private String firstName(Booking b) {
+        String n = null;
+        try { n = userClient.getUserName(b.getUserId()); } catch (Exception ignored) {}
+        return (n != null && !n.isBlank()) ? n.trim().split("\\s+")[0] : "there";
+    }
+
+    private void smsToRenter(Booking b, String text) {
+        try {
+            String phone = userClient.getUserPhone(b.getUserId());
+            if (phone != null && !phone.isBlank()) smsService.send(phone, text);
+        } catch (Exception e) {
+            System.err.println("[WeeklyRenewal] SMS failed for " + b.getId() + ": " + e.getMessage());
+        }
+    }
+
+    private void emailAdmin(String subject, String html) {
+        try { emailService.sendRawEmail(null, subject, "<div style='font-family:Arial;padding:16px;'>" + html + "</div>"); }
+        catch (Exception e) { System.err.println("[WeeklyRenewal] Admin email failed: " + e.getMessage()); }
+    }
+
+    private static String escape(String s) {
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+}

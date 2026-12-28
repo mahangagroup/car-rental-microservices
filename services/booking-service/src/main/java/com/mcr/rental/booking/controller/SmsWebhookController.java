@@ -29,6 +29,8 @@ public class SmsWebhookController {
     private final SmsService smsService;
     private final UserClient userClient;
     private final VehicleClient vehicleClient;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mcr.rental.booking.service.WeeklyRenewalService weeklyRenewal;
     @Value("${stripe.secret-key}") private String stripeSecretKey;
     @Value("${twilio.admin-number:+19047186455}") private String adminNumber;
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("MMM d 'at' h:mma z").withZone(ZoneId.of("America/Chicago"));
@@ -88,6 +90,8 @@ public class SmsWebhookController {
             smsService.send(adminNumber, "[MCR] Customer " + fromNumber + " opted out of SMS (STOP)");
             return ResponseEntity.ok("<Response/>");
         }
+        // Weekly renter replying to a renewal text: 1 = full, 2 = half, or an amount
+        if (weeklyRenewal.handleReply(fromNumber, phoneDigits, body)) return ResponseEntity.ok("<Response/>");
         int days = 0;
         if (reply.equals("YES")||reply.equals("Y")||reply.equals("1")) { days=1; }
         else { try { int p=Integer.parseInt(reply.replaceAll("[^0-9]","")); if(p>=1&&p<=14) days=p; } catch(Exception ignored){} }

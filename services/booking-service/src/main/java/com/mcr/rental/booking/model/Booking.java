@@ -40,6 +40,11 @@ public class Booking {
     private boolean rideshareBooking;
     private boolean autoExtend         = false;
     private Double  customWeeklyRate     = null; // flat weekly rate override — bypasses dailyRate * days calculation
+    // Weekly renewal (auto-invoice each week). 0 = off. Total includes tax.
+    private double weeklyRenewTotal = 0;
+    private java.time.Instant weeklyRenewNotifiedAt = null;
+    // Stripe invoices already applied to this booking (prevents double counting)
+    private java.util.List<String> appliedInvoiceIds = new java.util.ArrayList<>();
     private String  stripeSubscriptionId = null; // if true, system auto-generates daily extension invoice
     private String  depositPaymentIntentId;
     private String  renterAddress;
@@ -237,6 +242,15 @@ public class Booking {
     public void    setAutoExtend(boolean v)    { this.autoExtend = v; }
     public Double  getCustomWeeklyRate()        { return customWeeklyRate; }
     public void    setCustomWeeklyRate(Double v){ this.customWeeklyRate = v; }
+    public double  getWeeklyRenewTotal()                    { return weeklyRenewTotal; }
+    public void    setWeeklyRenewTotal(double v)            { this.weeklyRenewTotal = v; }
+    public java.time.Instant getWeeklyRenewNotifiedAt()     { return weeklyRenewNotifiedAt; }
+    public void    setWeeklyRenewNotifiedAt(java.time.Instant v) { this.weeklyRenewNotifiedAt = v; }
+    public java.util.List<String> getAppliedInvoiceIds() {
+        if (appliedInvoiceIds == null) appliedInvoiceIds = new java.util.ArrayList<>();
+        return appliedInvoiceIds;
+    }
+    public void    setAppliedInvoiceIds(java.util.List<String> v) { this.appliedInvoiceIds = v; }
     public String  getStripeSubscriptionId()   { return stripeSubscriptionId; }
     public void    setStripeSubscriptionId(String v) { this.stripeSubscriptionId = v; }
 
