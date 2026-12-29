@@ -276,6 +276,63 @@ public class WeeklyRenewalService {
         return cents == 0 ? dollars + " dollars" : dollars + " dollars and " + cents + " cents";
     }
 
+    // ── Call history and results ─────────────────────────────────────────────
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.mcr.rental.booking.repo.CollectionEventRepository callEvents;
+
+    private final java.util.concurrent.ConcurrentHashMap<String, Instant> callResultsDue =
+        new java.util.concurrent.ConcurrentHashMap<>();
+
+    private void logCall(String bookingId, String text) {
+        try {
+            if (callEvents == null) return;
+            com.mcr.rental.booking.model.CollectionEvent e = new com.mcr.rental.booking.model.CollectionEvent();
+            e.bookingId = bookingId; e.type = "CALL"; e.by = "SYSTEM"; e.text = text; e.at = Instant.now();
+            callEvents.save(e);
+        } catch (Exception ex) { System.err.println("[WeeklyRenewal] call log failed: " + ex.getMessage()); }
+    }
+
+    /** Every minute: record the outcome of calls placed more than 90 seconds ago. */
+    @Scheduled(fixedDelay = 60000, initialDelay = 90000)
+    public void checkCallResults() {
+        for (Map.Entry<String, Instant> en : new ArrayList<>(callResultsDue.entrySet())) {
+            try {
+                if (en.getValue().isAfter(Instant.now().minusSeconds(90))) continue;
+                Optional<Booking> ob = bookingRepo.findById(en.getKey());
+                if (ob.isEmpty()) { callResultsDue.remove(en.getKey()); continue; }
+                if (checkResult(ob.get()) || en.getValue().isBefore(Instant.now().minus(30, ChronoUnit.MINUTES)))
+                    callResultsDue.remove(en.getKey());
+            } catch (Exception e) {
+                System.err.println("[WeeklyRenewal] call result check failed: " + e.getMessage());
+            }
+        }
+    }
+
+    /** Returns true once the result has been recorded. */
+    private boolean checkResult(Booking b) {
+        String sid = b.getWeeklyRenewCallSid();
+        if (voice == null || sid == null || sid.isBlank()) return true;
+        if (b.isWeeklyRenewCallLogged()) return true;
+        String[] info = voice.callInfo(sid);
+        String st = info[0];
+        if (st == null || st.equals("queued") || st.equals("ringing") || st.equals("in-progress")) return false;
+        String first = firstName(b);
+        boolean unanswered = st.equals("no-answer") || st.equals("busy") || st.equals("failed") || st.equals("canceled");
+        String res;
+        if (st.equals("no-answer")) res = "no answer";
+        else if (st.equals("busy")) res = "line busy";
+        else if (st.equals("failed")) res = "call failed";
+        else if (st.equals("canceled")) res = "call canceled";
+        else res = "answered, " + (info[1] == null ? "0" : info[1]) + " seconds on the call";
+        String extra = (unanswered && !b.isWeeklyRenewRetryDone()) ? " A retry may follow later today." : "";
+        b.setWeeklyRenewCallLogged(true);
+        bookingRepo.save(b);
+        logCall(b.getId(), "Call to " + first + ": " + res + "." + extra);
+        try { smsService.send(adminNumber, "[MCR] Call result for " + first + ": " + res + "." + extra); }
+        catch (Exception ignored) {}
+        return true;
+    }
+
     /** Same-day retry: 3+ hours after a call Twilio says went unanswered (no answer, busy, failed). */
     private boolean retryDue(Booking b, Instant last, Instant now) {
         if (voice == null || b.isWeeklyRenewRetryDone()) return false;
@@ -325,6 +382,11 @@ public class WeeklyRenewalService {
             if (retry) { b.setWeeklyRenewRetryDone(true); }
             else { b.setWeeklyRenewCalledAt(now); b.setWeeklyRenewRetryDone(false); }
             b.setWeeklyRenewCallSid(sid);
+            b.setWeeklyRenewCallPlacedAt(now);
+            b.setWeeklyRenewCallLogged(false);
+            callResultsDue.put(b.getId(), now);
+            logCall(b.getId(), (retry ? "Retry call placed to " : "Automated call placed to ") + first
+                + " about $" + money(remaining) + " due.");
             bookingRepo.save(b);
             smsService.send(adminNumber, "[MCR] Called " + first + " about $" + money(remaining) + " due (weekly renewal).");
         }

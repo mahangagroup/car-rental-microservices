@@ -100,5 +100,19 @@ public class VoiceCallService {
         } catch (Exception e) { return null; }
     }
 
+    /** Returns {status, durationSeconds} for a call, or {null, null} if Twilio cannot be reached. */
+    public String[] callInfo(String sid) {
+        try {
+            String auth = Base64.getEncoder().encodeToString(
+                (accountSid + ":" + authToken).getBytes(StandardCharsets.UTF_8));
+            HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("https://api.twilio.com/2010-04-01/Accounts/" + accountSid + "/Calls/" + sid + ".json"))
+                .header("Authorization", "Basic " + auth).GET().build();
+            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() / 100 != 2) return new String[] { null, null };
+            return new String[] { field(resp.body(), "status"), field(resp.body(), "duration") };
+        } catch (Exception e) { return new String[] { null, null }; }
+    }
+
     private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 }

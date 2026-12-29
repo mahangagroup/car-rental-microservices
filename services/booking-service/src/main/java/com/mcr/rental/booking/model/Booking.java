@@ -45,6 +45,8 @@ public class Booking {
     private java.time.Instant weeklyRenewNotifiedAt = null;
     private java.time.Instant weeklyRenewCalledAt = null;
     private String weeklyRenewCallSid = null;
+    private java.time.Instant weeklyRenewCallPlacedAt = null;
+    private boolean weeklyRenewCallLogged = false;
     private boolean weeklyRenewRetryDone = false;
     // Stripe invoices already applied to this booking (prevents double counting)
     private java.util.List<String> appliedInvoiceIds = new java.util.ArrayList<>();
@@ -253,6 +255,10 @@ public class Booking {
     public void    setWeeklyRenewCalledAt(java.time.Instant v) { this.weeklyRenewCalledAt = v; }
     public String  getWeeklyRenewCallSid()          { return weeklyRenewCallSid; }
     public void    setWeeklyRenewCallSid(String v)  { this.weeklyRenewCallSid = v; }
+    public java.time.Instant getWeeklyRenewCallPlacedAt()          { return weeklyRenewCallPlacedAt; }
+    public void    setWeeklyRenewCallPlacedAt(java.time.Instant v) { this.weeklyRenewCallPlacedAt = v; }
+    public boolean isWeeklyRenewCallLogged()                       { return weeklyRenewCallLogged; }
+    public void    setWeeklyRenewCallLogged(boolean v)             { this.weeklyRenewCallLogged = v; }
     public boolean isWeeklyRenewRetryDone()         { return weeklyRenewRetryDone; }
     public void    setWeeklyRenewRetryDone(boolean v){ this.weeklyRenewRetryDone = v; }
     public java.util.List<String> getAppliedInvoiceIds() {
