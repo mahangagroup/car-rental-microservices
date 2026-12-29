@@ -129,6 +129,12 @@ export function AdminCollections() {
     return "Phone updated to " + res.data.phone + ". Reminders and invoice links now go to this number.";
   }, r.bookingId);
 
+  const autoCall = (r: any) => act("call" + r.bookingId, async () => {
+    if (!window.confirm("Place an automated payment call to " + (r.renter || "the renter") + " now? They also get a text with the pay link.")) return;
+    const res = await api.post("/api/admin/bookings/" + r.bookingId + "/weekly-call");
+    return res.data && res.data.called ? "Calling " + (r.renter || "the renter") + " now." : "The call was not placed. Check the Twilio settings and logs.";
+  }, r.bookingId);
+
   const runNow = () => act("run", async () => {
     const r = await api.post("/api/admin/collections/run");
     return "Checked: " + r.data.remindersSent + " reminders sent, " + r.data.pausedByPromise + " paused by promise." +
@@ -204,6 +210,7 @@ export function AdminCollections() {
                             {r.phone && <Button size="small" href={"tel:" + r.phone}>Call</Button>}
                             {r.phone && <Button size="small" href={"sms:" + r.phone}>Text</Button>}
                             <Button size="small" variant="contained" disabled={!!busy} onClick={() => remind(r)}>Remind now</Button>
+                            <Button size="small" variant="outlined" color="secondary" disabled={!!busy} onClick={() => autoCall(r)}>Auto call</Button>
                             <Button size="small" variant="outlined" disabled={!!busy} onClick={() => sendInvoice(r)}>Send invoice</Button>
                             <Button size="small" disabled={!!busy} onClick={() => recordPayment(r)}>Record payment</Button>
                             <Button size="small" disabled={!!busy} onClick={() => linkInvoice(r)}>Link invoice</Button>
