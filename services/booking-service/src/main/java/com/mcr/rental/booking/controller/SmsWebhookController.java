@@ -115,7 +115,7 @@ public class SmsWebhookController {
             VehicleDto vehicle = vehicleClient.getVehicleById(booking.getVehicleId());
             String vehicleName = vehicle!=null ? vehicle.getYear()+" "+vehicle.getMake()+" "+vehicle.getModel() : "vehicle";
             Invoice invoice = Invoice.create(InvoiceCreateParams.builder().setCustomer(stripeCustomerId).setCollectionMethod(InvoiceCreateParams.CollectionMethod.SEND_INVOICE).setDaysUntilDue(0L).putMetadata("bookingId",booking.getId()).putMetadata("extensionDays",String.valueOf(extensionDays)).putMetadata("newEndDate",newEndDate.toString()).build());
-            InvoiceItem.create(InvoiceItemCreateParams.builder().setCustomer(stripeCustomerId).setInvoice(invoice.getId()).setAmount((long)(extensionTotal*100)).setCurrency("usd").setDescription("MCR Car Rental "+extensionDays+"-day extension #"+shortId+" ("+vehicleName+") to "+DATE_FMT.format(newEndDate)).build());
+            InvoiceItem.create(InvoiceItemCreateParams.builder().setCustomer(stripeCustomerId).setInvoice(invoice.getId()).setAmount(Math.round(extensionTotal * 100.0)).setCurrency("usd").setDescription("MCR Car Rental "+extensionDays+"-day extension #"+shortId+" ("+vehicleName+") to "+DATE_FMT.format(newEndDate)).build());
             invoice = invoice.finalizeInvoice();
             String invoiceUrl = invoice.getHostedInvoiceUrl();
             booking.setPendingExtensionEndDate(newEndDate.toString()); booking.setPendingExtensionCost(dailyRate*extensionDays); booking.setPendingExtensionTax(taxAmount); booking.setPendingExtensionTotal(extensionTotal); booking.setExtensionPaymentStatus("PENDING_PAYMENT"); bookingRepo.save(booking);

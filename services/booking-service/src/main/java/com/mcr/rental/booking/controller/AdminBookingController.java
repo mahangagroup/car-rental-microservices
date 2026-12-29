@@ -299,7 +299,7 @@ public class AdminBookingController {
                 com.stripe.param.InvoiceItemCreateParams.builder()
                     .setCustomer(stripeCustomerId)
                     .setInvoice(invoice.getId())
-                    .setAmount((long)(amount * 100))
+                    .setAmount(Math.round(amount * 100.0))
                     .setCurrency("usd")
                     .setDescription(description.isBlank()
                         ? "MCR Car Rental — Booking #" + shortId
@@ -747,7 +747,7 @@ public class AdminBookingController {
             com.stripe.model.Price price = com.stripe.model.Price.create(
                 com.stripe.param.PriceCreateParams.builder()
                     .setProduct(product.getId())
-                    .setUnitAmount((long)(weeklyPrice * 100))
+                    .setUnitAmount(Math.round(weeklyPrice * 100.0))
                     .setCurrency("usd")
                     .setRecurring(com.stripe.param.PriceCreateParams.Recurring.builder()
                         .setInterval(com.stripe.param.PriceCreateParams.Recurring.Interval.WEEK)
@@ -913,7 +913,7 @@ public class AdminBookingController {
                 com.stripe.param.InvoiceItemCreateParams.builder()
                     .setCustomer(b.getStripeCustomerId())
                     .setInvoice(invoice.getId())
-                    .setAmount((long)(extensionTotal * 100))
+                    .setAmount(Math.round(extensionTotal * 100.0))
                     .setCurrency("usd")
                     .setDescription("MCR Car Rental Daily Extension #" + shortId + " (" + vehicleName + ") to " + fmt.format(newEndDate))
                     .build());
@@ -1126,7 +1126,7 @@ public class AdminBookingController {
             if (b.getDailyRate() > 0 && b.getTotalPrice() == 0)
                 b.setTotalPrice(b.getDailyRate() * b.getRentalDays());
 
-            double tax = b.getTotalPrice() * 0.0825;
+            double tax = Math.round((b.getTotalPrice() * 0.0825) * 100.0) / 100.0;
             b.setTaxAmount(tax);
             b.setTaxRate(8.25);
             b.setGrandTotal(b.getTotalPrice() + tax);
@@ -1692,7 +1692,7 @@ public class AdminBookingController {
                     && customerId != null && !customerId.isBlank()) {
                 com.stripe.param.PaymentIntentCreateParams params =
                     com.stripe.param.PaymentIntentCreateParams.builder()
-                        .setAmount((long)(amount * 100))
+                        .setAmount(Math.round(amount * 100.0))
                         .setCurrency("usd")
                         .setCustomer(customerId)
                         .setPaymentMethod(paymentMethodId)
@@ -1726,7 +1726,7 @@ public class AdminBookingController {
                 Price price = Price.create(
                     PriceCreateParams.builder()
                         .setProduct(product.getId())
-                        .setUnitAmount((long)(amount * 100))
+                        .setUnitAmount(Math.round(amount * 100.0))
                         .setCurrency("usd")
                         .build());
                 PaymentLink link = PaymentLink.create(

@@ -330,9 +330,9 @@ public class BookingController {
                 System.err.println("[Booking] Promo code lookup failed: " + promoEx.getMessage());
             }
         }
-        double totalPrice  = basePrice - (basePrice * discountPercent / 100.0);
-        double taxAmount   = totalPrice * (TAX_RATE / 100.0);
-        double grandTotal  = totalPrice + taxAmount;
+        double totalPrice  = Math.round((basePrice - (basePrice * discountPercent / 100.0)) * 100.0) / 100.0;
+        double taxAmount   = Math.round((totalPrice * (TAX_RATE / 100.0)) * 100.0) / 100.0;
+        double grandTotal  = Math.round((totalPrice + taxAmount) * 100.0) / 100.0;
         String riskFlag    = body.getOrDefault("riskFlag", "NORMAL").toString();
         int    riskScore   = calculateRiskScore((int) days, riskFlag);
         String riskBucket  = bucketForScore(riskScore);
@@ -515,7 +515,7 @@ public class BookingController {
             double weeklyPrice = body.containsKey("weeklyPrice") ? Double.parseDouble(body.get("weeklyPrice").toString()) : (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) ? b.getCustomWeeklyRate() : b.getDailyRate() * 7;
             String shortId = id.substring(Math.max(0, id.length()-8)).toUpperCase();
             com.stripe.model.Product product = com.stripe.model.Product.create(com.stripe.param.ProductCreateParams.builder().setName("MCR Weekly Rental #" + shortId).build());
-            com.stripe.model.Price price = com.stripe.model.Price.create(com.stripe.param.PriceCreateParams.builder().setProduct(product.getId()).setUnitAmount((long)(weeklyPrice * 100)).setCurrency("usd").setRecurring(com.stripe.param.PriceCreateParams.Recurring.builder().setInterval(com.stripe.param.PriceCreateParams.Recurring.Interval.WEEK).build()).build());
+            com.stripe.model.Price price = com.stripe.model.Price.create(com.stripe.param.PriceCreateParams.builder().setProduct(product.getId()).setUnitAmount(Math.round(weeklyPrice * 100.0)).setCurrency("usd").setRecurring(com.stripe.param.PriceCreateParams.Recurring.builder().setInterval(com.stripe.param.PriceCreateParams.Recurring.Interval.WEEK).build()).build());
             com.stripe.model.Subscription subscription = com.stripe.model.Subscription.create(com.stripe.param.SubscriptionCreateParams.builder().setCustomer(b.getStripeCustomerId()).addItem(com.stripe.param.SubscriptionCreateParams.Item.builder().setPrice(price.getId()).build()).putMetadata("bookingId", id).setCollectionMethod(com.stripe.param.SubscriptionCreateParams.CollectionMethod.CHARGE_AUTOMATICALLY).build());
             b.setStripeSubscriptionId(subscription.getId());
             b.setAutoExtend(false);
@@ -793,7 +793,7 @@ public class BookingController {
                 com.stripe.Stripe.apiKey = stripeSecretKey;
                 com.stripe.param.PaymentIntentCreateParams piParams =
                     com.stripe.param.PaymentIntentCreateParams.builder()
-                        .setAmount((long)(totalCost * 100))
+                        .setAmount(Math.round(totalCost * 100.0))
                         .setCurrency("usd")
                         .setDescription("MCR Car Rental renewal #" + renewal.getId().substring(Math.max(0, renewal.getId().length()-8)).toUpperCase())
                         .putMetadata("bookingId", renewal.getId())
@@ -986,7 +986,7 @@ public class BookingController {
             taxAmount     = 0.0;
         } else {
             extensionCost = additionalDays * b.getDailyRate();
-            taxAmount     = extensionCost * (TAX_RATE / 100.0);
+            taxAmount     = Math.round((extensionCost * (TAX_RATE / 100.0)) * 100.0) / 100.0;
         }
         double totalCost = extensionCost + taxAmount;
 
@@ -1088,7 +1088,7 @@ public class BookingController {
         if (body.containsKey("userId"))    b.setUserId(body.get("userId").toString());
         if (body.containsKey("startDate") || body.containsKey("endDate")) {
             long d = Math.max(1, Duration.between(b.getStartDate(), b.getEndDate()).toDays());
-            double base = b.getDailyRate() * d, tax = base * (TAX_RATE / 100.0);
+            double base = Math.round(b.getDailyRate() * d * 100.0) / 100.0, tax = Math.round((base * (TAX_RATE / 100.0)) * 100.0) / 100.0;
             b.setRentalDays((int) d); b.setBasePrice(base);
             b.setTaxAmount(tax);      b.setGrandTotal(base + tax);
             b.setTotalPrice(base);

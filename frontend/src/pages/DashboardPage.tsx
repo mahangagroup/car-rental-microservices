@@ -433,7 +433,7 @@ const DashboardPage: React.FC = () => {
             const contract   = contracts[b.id];
             const unread     = messages[b.id] || 0;
             const progress   = b.status === "CONFIRMED" ? tripProgress(b.startDate, b.endDate) : 0;
-            const balanceDue = Math.max(0, (b.grandTotal||0) - (b.rentalCardPaid||0) - (b.rentalCashPaid||0));
+            const balanceDue = (() => { const raw = Math.max(0, Math.round(((b.grandTotal||0) - (b.rentalCardPaid||0) - (b.rentalCashPaid||0)) * 100) / 100); return raw < 0.05 ? 0 : raw; })();
             const totalPaid  = (b.rentalCardPaid||0) + (b.rentalCashPaid||0);
             const isExpanded = expandedId === b.id;
             const isExtending = extendBooking?.id === b.id;

@@ -111,7 +111,7 @@ public class PaymentController {
                 refund = com.stripe.model.Refund.create(
                     com.stripe.param.RefundCreateParams.builder()
                         .setPaymentIntent(paymentIntentId)
-                        .setAmount((long)(refundAmount * 100))
+                        .setAmount(Math.round(refundAmount * 100.0))
                         .setReason(com.stripe.param.RefundCreateParams.Reason.REQUESTED_BY_CUSTOMER)
                         .build());
             } else {
@@ -129,7 +129,7 @@ public class PaymentController {
                 refund = com.stripe.model.Refund.create(
                     com.stripe.param.RefundCreateParams.builder()
                         .setPaymentIntent(refundIntent.getId())
-                        .setAmount((long)(refundAmount * 100))
+                        .setAmount(Math.round(refundAmount * 100.0))
                         .setReason(com.stripe.param.RefundCreateParams.Reason.REQUESTED_BY_CUSTOMER)
                         .build());
             }
@@ -192,7 +192,7 @@ public class PaymentController {
             double amount = b.getDepositAmount() > 0 ? b.getDepositAmount() : 100.0;
 
             com.stripe.param.PaymentIntentCreateParams params = com.stripe.param.PaymentIntentCreateParams.builder()
-                .setAmount((long)(amount * 100))
+                .setAmount(Math.round(amount * 100.0))
                 .setCurrency("usd")
                 .setAutomaticPaymentMethods(com.stripe.param.PaymentIntentCreateParams.AutomaticPaymentMethods.builder().setEnabled(true).build())
                 .putMetadata("bookingId", bookingId)
@@ -257,7 +257,7 @@ public class PaymentController {
                 com.stripe.param.InvoiceItemCreateParams.builder()
                     .setCustomer(stripeCustomerId)
                     .setInvoice(invoice.getId())
-                    .setAmount((long)(depositAmount * 100))
+                    .setAmount(Math.round(depositAmount * 100.0))
                     .setCurrency("usd")
                     .setDescription("Security Deposit — MCR Car Rental Booking #" + shortId)
                     .build());
@@ -319,7 +319,7 @@ public class PaymentController {
             String bookingId     = body.getOrDefault("bookingId", "").toString();
 
             PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
-                .setAmount((long) (depositAmount * 100))
+                .setAmount(Math.round(depositAmount * 100.0))
                 .setCurrency("usd")
                 .setCaptureMethod(PaymentIntentCreateParams.CaptureMethod.MANUAL)
                 .putMetadata("bookingId", bookingId)
@@ -369,7 +369,7 @@ public class PaymentController {
             }
 
             PaymentIntentCreateParams.Builder builder = PaymentIntentCreateParams.builder()
-                .setAmount((long) (cardAmount * 100)) // Stripe uses cents
+                .setAmount(Math.round(cardAmount * 100.0)) // Stripe uses cents
                 .setCurrency(currency)
                 .putMetadata("bookingId",  bookingId)
                 .putMetadata("totalAmount", String.valueOf(totalAmount))
@@ -415,7 +415,7 @@ public class PaymentController {
             String note     = body.getOrDefault("note", "Manual payout").toString();
 
             TransferCreateParams params = TransferCreateParams.builder()
-                .setAmount((long) (amount * 100))
+                .setAmount(Math.round(amount * 100.0))
                 .setCurrency(currency)
                 .setDestination(connectAccountId)
                 .putMetadata("note", note)
@@ -536,7 +536,7 @@ public class PaymentController {
                     // Capture partial amount then cancel remainder
                     depositIntent.capture(
                         com.stripe.param.PaymentIntentCaptureParams.builder()
-                            .setAmountToCapture((long)(refundAmount * 100))
+                            .setAmountToCapture(Math.round(refundAmount * 100.0))
                             .build()
                     );
                     action = "partial_captured";
@@ -550,7 +550,7 @@ public class PaymentController {
                         .setPaymentIntent(depositIntent.getId());
                 if (refundAmount > 0) {
                     // Partial refund — convert to cents
-                    refundBuilder.setAmount((long)(refundAmount * 100));
+                    refundBuilder.setAmount(Math.round(refundAmount * 100.0));
                 }
                 com.stripe.model.Refund.create(refundBuilder.build());
                 action = refundAmount > 0 ? "partial_refund" : "refunded";
@@ -807,7 +807,7 @@ public class PaymentController {
         try {
             com.stripe.param.PaymentIntentCreateParams params =
                 com.stripe.param.PaymentIntentCreateParams.builder()
-                    .setAmount((long)(balanceDue * 100))
+                    .setAmount(Math.round(balanceDue * 100.0))
                     .setCurrency("usd")
                     .setDescription("Balance payment for booking #" + bookingId.substring(Math.max(0,bookingId.length()-8)).toUpperCase())
                     .putMetadata("bookingId", bookingId)

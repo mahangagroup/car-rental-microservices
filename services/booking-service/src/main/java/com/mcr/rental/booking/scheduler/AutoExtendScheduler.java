@@ -125,7 +125,7 @@ public class AutoExtendScheduler {
                 InvoiceItemCreateParams itemParams = InvoiceItemCreateParams.builder()
                     .setCustomer(stripeCustomerId)
                     .setInvoice(invoice.getId())
-                    .setAmount((long)(extensionTotal * 100))
+                    .setAmount(Math.round(extensionTotal * 100.0))
                     .setCurrency("usd")
                     .setDescription("MCR Car Rental — Daily Extension #" + shortId
                         + " (" + vehicleName + ")"

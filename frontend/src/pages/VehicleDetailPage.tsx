@@ -110,7 +110,7 @@ const VehicleDetailPage: React.FC = () => {
     if (!id) return;
     Promise.all([
       api.get(`/api/vehicles/${id}`),
-      api.get("/api/vehicles/pickup-locations"),
+      api.get("/api/vehicles/pickup-locations").catch(() => ({ data: [] as any[] })),
     ]).then(([vRes, lRes]) => {
       setVehicle(vRes.data);
       const allLocs = Array.isArray(lRes.data) ? lRes.data : [];
@@ -119,7 +119,7 @@ const VehicleDetailPage: React.FC = () => {
         ? allLocs.filter((l: PickupLocation) => vehicleLocIds.includes(l.id))
         : allLocs
       );
-    }).catch(() => setError("Failed to load vehicle details."))
+    }).catch((e) => { console.error("Vehicle load failed", e?.response?.status, e?.response?.data || e?.message); setError("Failed to load vehicle details."); })
       .finally(() => setLoading(false));
   }, [id]);
 
