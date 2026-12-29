@@ -302,6 +302,8 @@ public class WeeklyRenewalService {
             + "<Dial timeout=\"25\">" + adminNumber + "</Dial>"
             + "<Say voice=\"Polly.Joanna\">We could not connect you. Please call us back at 4 6 9, 2 1 5, 5 4 1 3. Thank you.</Say>"
             + "</Response>";
+        smsToRenter(b, "Hi " + first + ", MCR Car Rental: we are calling about your $" + money(remaining)
+            + " weekly payment. Pay any amount of $100 or more here: https://drivemcr.com/pay-week/" + b.getId());
         boolean ok = voice.call(phone, twiml);
         if (ok) {
             b.setWeeklyRenewCalledAt(now);
