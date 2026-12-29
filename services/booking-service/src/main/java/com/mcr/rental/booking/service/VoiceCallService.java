@@ -57,5 +57,48 @@ public class VoiceCallService {
         }
     }
 
+
+    private static String field(String json, String name) {
+        java.util.regex.Matcher m = java.util.regex.Pattern
+            .compile("\"" + name + "\"\\s*:\\s*\"([^\"]*)\"").matcher(json == null ? "" : json);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** Places the call and returns Twilio's call id, or null if it was not accepted. */
+    public String callSid(String to, String twiml) {
+        try {
+            String num = e164(to);
+            if (num == null || accountSid.isBlank() || authToken.isBlank() || fromNumber.isBlank()) return null;
+            String form = "To=" + enc(num) + "&From=" + enc(fromNumber) + "&Twiml=" + enc(twiml);
+            String auth = Base64.getEncoder().encodeToString(
+                (accountSid + ":" + authToken).getBytes(StandardCharsets.UTF_8));
+            HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("https://api.twilio.com/2010-04-01/Accounts/" + accountSid + "/Calls.json"))
+                .header("Authorization", "Basic " + auth)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form)).build();
+            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+            if (resp.statusCode() / 100 == 2) return field(resp.body(), "sid");
+            System.err.println("[VoiceCall] Twilio " + resp.statusCode() + ": " + resp.body());
+            return null;
+        } catch (Exception e) {
+            System.err.println("[VoiceCall] failed: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /** Twilio's status for a call: queued, ringing, in-progress, completed, busy, no-answer, failed, canceled. */
+    public String status(String sid) {
+        try {
+            String auth = Base64.getEncoder().encodeToString(
+                (accountSid + ":" + authToken).getBytes(StandardCharsets.UTF_8));
+            HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("https://api.twilio.com/2010-04-01/Accounts/" + accountSid + "/Calls/" + sid + ".json"))
+                .header("Authorization", "Basic " + auth).GET().build();
+            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+            return resp.statusCode() / 100 == 2 ? field(resp.body(), "status") : null;
+        } catch (Exception e) { return null; }
+    }
+
     private static String enc(String s) { return URLEncoder.encode(s, StandardCharsets.UTF_8); }
 }

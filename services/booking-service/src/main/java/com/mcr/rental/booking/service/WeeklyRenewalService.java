@@ -276,17 +276,32 @@ public class WeeklyRenewalService {
         return cents == 0 ? dollars + " dollars" : dollars + " dollars and " + cents + " cents";
     }
 
+    /** Same-day retry: 3+ hours after a call Twilio says went unanswered (no answer, busy, failed). */
+    private boolean retryDue(Booking b, Instant last, Instant now) {
+        if (voice == null || b.isWeeklyRenewRetryDone()) return false;
+        String sid = b.getWeeklyRenewCallSid();
+        if (sid == null || sid.isBlank()) return false;
+        if (last.isAfter(now.minus(3, ChronoUnit.HOURS))) return false;
+        if (!last.atZone(CENTRAL).toLocalDate().equals(now.atZone(CENTRAL).toLocalDate())) return false;
+        String st = voice.status(sid);
+        return "no-answer".equals(st) || "busy".equals(st) || "failed".equals(st) || "canceled".equals(st);
+    }
+
     /** Calls the renter once per day (9 AM to 8 PM Central) while the week is unpaid and past due. */
     private boolean maybeCall(Booking b, boolean force) {
         if (voice == null || b.getEndDate() == null) return false;
         Instant now = Instant.now();
+        boolean retry = false;
         if (!force) {
             if (now.isBefore(b.getEndDate())) return false;
             if (now.isAfter(b.getEndDate().plus(10, ChronoUnit.DAYS))) return false;
             int hr = now.atZone(CENTRAL).getHour();
             if (hr < 9 || hr >= 20) return false;
             Instant last = b.getWeeklyRenewCalledAt();
-            if (last != null && last.isAfter(now.minus(22, ChronoUnit.HOURS))) return false;
+            if (last != null && last.isAfter(now.minus(22, ChronoUnit.HOURS))) {
+                if (!retryDue(b, last, now)) return false;
+                retry = true;
+            }
         }
         double remaining = r2(b.getPendingExtensionTotal() - b.getExtensionAmountCollected());
         if (remaining <= 0.01) return false;
@@ -302,11 +317,14 @@ public class WeeklyRenewalService {
             + "<Dial timeout=\"25\">" + adminNumber + "</Dial>"
             + "<Say voice=\"Polly.Joanna\">We could not connect you. Please call us back at 4 6 9, 2 1 5, 5 4 1 3. Thank you.</Say>"
             + "</Response>";
-        smsToRenter(b, "Hi " + first + ", MCR Car Rental: we are calling about your $" + money(remaining)
+        if (!retry) smsToRenter(b, "Hi " + first + ", MCR Car Rental: we are calling about your $" + money(remaining)
             + " weekly payment. Pay any amount of $100 or more here: https://drivemcr.com/pay-week/" + b.getId());
-        boolean ok = voice.call(phone, twiml);
+        String sid = voice.callSid(phone, twiml);
+        boolean ok = sid != null;
         if (ok) {
-            b.setWeeklyRenewCalledAt(now);
+            if (retry) { b.setWeeklyRenewRetryDone(true); }
+            else { b.setWeeklyRenewCalledAt(now); b.setWeeklyRenewRetryDone(false); }
+            b.setWeeklyRenewCallSid(sid);
             bookingRepo.save(b);
             smsService.send(adminNumber, "[MCR] Called " + first + " about $" + money(remaining) + " due (weekly renewal).");
         }

@@ -44,6 +44,8 @@ public class Booking {
     private double weeklyRenewTotal = 0;
     private java.time.Instant weeklyRenewNotifiedAt = null;
     private java.time.Instant weeklyRenewCalledAt = null;
+    private String weeklyRenewCallSid = null;
+    private boolean weeklyRenewRetryDone = false;
     // Stripe invoices already applied to this booking (prevents double counting)
     private java.util.List<String> appliedInvoiceIds = new java.util.ArrayList<>();
     private String  stripeSubscriptionId = null; // if true, system auto-generates daily extension invoice
@@ -249,6 +251,10 @@ public class Booking {
     public void    setWeeklyRenewNotifiedAt(java.time.Instant v) { this.weeklyRenewNotifiedAt = v; }
     public java.time.Instant getWeeklyRenewCalledAt()        { return weeklyRenewCalledAt; }
     public void    setWeeklyRenewCalledAt(java.time.Instant v) { this.weeklyRenewCalledAt = v; }
+    public String  getWeeklyRenewCallSid()          { return weeklyRenewCallSid; }
+    public void    setWeeklyRenewCallSid(String v)  { this.weeklyRenewCallSid = v; }
+    public boolean isWeeklyRenewRetryDone()         { return weeklyRenewRetryDone; }
+    public void    setWeeklyRenewRetryDone(boolean v){ this.weeklyRenewRetryDone = v; }
     public java.util.List<String> getAppliedInvoiceIds() {
         if (appliedInvoiceIds == null) appliedInvoiceIds = new java.util.ArrayList<>();
         return appliedInvoiceIds;
