@@ -196,4 +196,39 @@ public class AutoExtendScheduler {
             }
         }
     }
+
+    /**
+     * Daily 10am Central: text DAILY renters whose trip ends soon so they can just reply 1 to extend.
+     * Auto-extend renters are skipped here because they already get the automatic invoice text.
+     */
+    @Scheduled(cron = "0 0 10 * * *", zone = "America/Chicago")
+    public void sendExtendPrompts() {
+        Instant now  = Instant.now();
+        Instant from = now.minus(1, ChronoUnit.HOURS);
+        Instant to   = now.plus(26, ChronoUnit.HOURS);
+        int sent = 0;
+        for (Booking b : bookingRepo.findByStatus("CONFIRMED")) {
+            try {
+                if (!"DAILY".equals(b.getRentalType()) || b.getEndDate() == null) continue;
+                if (b.isAutoExtend()) continue;
+                if (b.getEndDate().isBefore(from) || b.getEndDate().isAfter(to)) continue;
+                String st = b.getExtensionPaymentStatus();
+                if ("PENDING_PAYMENT".equals(st) || "BALANCE_DUE".equals(st)) continue;
+                String phone = userClient.getUserPhone(b.getUserId());
+                if (phone == null || phone.isBlank()) continue;
+                double rate  = b.getDailyRate();
+                double tax   = Math.round(rate * (b.getTaxRate() / 100.0) * 100.0) / 100.0;
+                double total = Math.round((rate + tax) * 100.0) / 100.0;
+                String name  = userClient.getUserName(b.getUserId());
+                String first = (name != null && !name.isBlank()) ? name.split(" ")[0] : "there";
+                String body  = "Hi " + first + ", your MCR rental is due back " + DATE_FMT.format(b.getEndDate())
+                    + ". Reply 1 to extend 1 day for $" + String.format("%.2f", total)
+                    + " (tax included), or reply 2, 3 or more for extra days. Questions? Call (469) 215-5413";
+                if (smsService.send(phone, body)) sent++;
+            } catch (Exception e) {
+                System.err.println("[AutoExtend] Prompt failed for " + b.getId() + ": " + e.getMessage());
+            }
+        }
+        System.out.println("[AutoExtend] Extend prompts sent: " + sent);
+    }
 }

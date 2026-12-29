@@ -103,7 +103,7 @@ public class SmsWebhookController {
         if (bookingOpt.isEmpty()) { smsService.send(fromNumber,"MCR Car Rental: No active booking found. Pay at drivemcr.com/dashboard or call (469) 215-5413"); return ResponseEntity.ok("<Response/>"); }
         Booking booking = bookingOpt.get();
         String shortId = booking.getId().substring(Math.max(0,booking.getId().length()-8)).toUpperCase();
-        if ("PENDING_PAYMENT".equals(booking.getExtensionPaymentStatus())) { smsService.send(fromNumber,"MCR Car Rental: You already have a pending invoice. Pay at drivemcr.com/dashboard"); return ResponseEntity.ok("<Response/>"); }
+        if ("PENDING_PAYMENT".equals(booking.getExtensionPaymentStatus()) || "BALANCE_DUE".equals(booking.getExtensionPaymentStatus())) { smsService.send(fromNumber,"MCR Car Rental: You already have an extension waiting for payment. Pay here: https://drivemcr.com/pay-extension/"+booking.getId()); return ResponseEntity.ok("<Response/>"); }
         double dailyRate = booking.getDailyRate();
         double taxAmount = Math.round(dailyRate*extensionDays*(booking.getTaxRate()/100.0)*100.0)/100.0;
         double extensionTotal = Math.round((dailyRate*extensionDays+taxAmount)*100.0)/100.0;
