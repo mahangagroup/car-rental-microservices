@@ -30,8 +30,16 @@ const FAQ: { q: string; a: string }[] = [
     a: "Every renter is screened before they drive. We review their driver's license and run a background check, and we only release the car to approved renters.",
   },
   {
-    q: "What about insurance?",
-    a: "Insurance stays with you and the renter. Before you list, check with your insurance company that your policy allows rental use.",
+    q: "Do I need insurance on my car?",
+    a: "Yes. Your car must be insured, and your policy must allow it to be rented out. Some personal policies exclude rentals, so check with your insurance company before you list, and ask whether you need a rental or commercial policy. MCR is not an insurance company and does not insure your car.",
+  },
+  {
+    q: "Do renters need insurance?",
+    a: "Yes. Renters must have their own insurance before they drive. If a renter does not, we work with you to put coverage in place before the trip is approved.",
+  },
+  {
+    q: "What happens if a renter damages my car?",
+    a: "Damage is handled through the renter's insurance and your own policy. Tell us right away, and we will give you the trip record and renter details you need for the claim.",
   },
   {
     q: "Which cars qualify?",
@@ -141,7 +149,7 @@ export default function HostLandingPage() {
           </Typography>
           <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "repeat(3, 1fr)" }, gap: 4 }}>
             {[
-              ["1", "Apply online", "Add your car and your daily price. It takes a few minutes."],
+              ["1", "Apply online", "Add your car, your daily price and your proof of insurance. It takes a few minutes."],
               ["2", "We list it and book renters", "MCR screens every renter and handles the booking. Follow every trip in your host dashboard."],
               ["3", "Get paid", "Your earnings are paid to your bank 3 days after each trip ends."],
             ].map(([n, t, d]) => (
