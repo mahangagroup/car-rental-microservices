@@ -19,6 +19,21 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Force re-login for tokens issued without roles (old refresh bug): clear them so the user signs in again
+(() => {
+  try {
+    const t = localStorage.getItem("accessToken");
+    if (!t) return;
+    const part = t.split(".")[1];
+    if (!part) return;
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    if (!Array.isArray(payload.roles) || payload.roles.length === 0) {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("refreshToken");
+    }
+  } catch { /* unreadable token: leave it, the normal 401 flow handles it */ }
+})();
+
 let isRefreshing = false;
 let failedQueue: Array<{ resolve: (token: string) => void; reject: (err: any) => void }> = [];
 
