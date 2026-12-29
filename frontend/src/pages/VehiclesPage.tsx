@@ -67,8 +67,8 @@ const VehiclesPage: React.FC = () => {
   const datesActive = !!appliedFrom && !!appliedTo;
 
   const [searchLocation, setSearchLocation] = useState(searchParams.get("location") || "Prosper, TX (DFW Area)");
-  const [searchFrom,     setSearchFrom]     = useState(appliedFrom);
-  const [searchTo,       setSearchTo]       = useState(appliedTo);
+  const [searchFrom,     setSearchFrom]     = useState(appliedFrom || dayjs().add(1, "day").format("YYYY-MM-DD"));
+  const [searchTo,       setSearchTo]       = useState(appliedTo || dayjs().add(4, "day").format("YYYY-MM-DD"));
 
   // Fleet filters
   const [activeFilter, setActiveFilter]   = useState<string>("All");
@@ -217,6 +217,13 @@ const VehiclesPage: React.FC = () => {
     onDelete: () => navigate("/vehicles"),
   });
 
+  // Hero photo: the highest-priced car in the fleet that has a photo (a real MCR car, not stock)
+  const heroImage = (() => {
+    const withPhoto = vehicles.filter(v => v.imageUrl);
+    if (withPhoto.length === 0) return CAR_FALLBACK.replace("w=800", "w=1800");
+    return [...withPhoto].sort((a, b) => Number(b.dailyRate) - Number(a.dailyRate))[0].imageUrl as string;
+  })();
+
   const sectionLabel = { fontSize: "0.72rem", fontWeight: 700, color: "text.secondary", letterSpacing: 0.8, textTransform: "uppercase" as const, mb: 1 };
 
   const filterPanel = (
@@ -274,9 +281,9 @@ const VehiclesPage: React.FC = () => {
       {/* ── Hero ── */}
       <Box sx={{
         position: "relative",
-        height: { xs: 320, sm: 420, md: 520 },
+        py: { xs: 4, md: 5 },
         backgroundImage: `linear-gradient(135deg, rgba(10,30,80,0.82) 0%, rgba(10,30,80,0.55) 60%, rgba(0,0,0,0.3) 100%),
-          url(https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1800&q=85)`,
+          url(${heroImage})`,
         backgroundSize: "cover", backgroundPosition: "center 40%",
         display: "flex", flexDirection: "column", alignItems: "flex-start", justifyContent: "center",
         px: { xs: 3, md: 8 }, width: "100vw", left: "50%", right: "50%", ml: "-50vw", mr: "-50vw", mt: -4,
@@ -293,10 +300,10 @@ const VehiclesPage: React.FC = () => {
         </Box>
 
         <Typography variant="h2" fontWeight={800} color="white"
-          sx={{ fontSize: { xs: "2rem", sm: "2.75rem", md: "3.5rem" },
+          sx={{ fontSize: { xs: "1.9rem", sm: "2.3rem", md: "2.75rem" },
                 lineHeight: 1.15, mb: 1.5, maxWidth: 600 }}>
-          Rent Premium Cars.<br/>
-          <Box component="span" sx={{ color: "#64b5f6" }}>No Platform Fees.</Box>
+          Rent a Car in DFW.<br/>
+          <Box component="span" sx={{ color: "#64b5f6" }}>No Hidden Fees.</Box>
         </Typography>
 
         <Typography variant="h6" color="rgba(255,255,255,0.85)" fontWeight={400}
@@ -395,6 +402,10 @@ const VehiclesPage: React.FC = () => {
             </Typography>
           </Stack>
         ))}
+        <Button size="small" variant="text" onClick={() => navigate("/list-your-car?src=site-strip")}
+          sx={{ color: "#FFC53D", textTransform: "none", fontWeight: 700, fontSize: "0.8rem", whiteSpace: "nowrap" }}>
+          Own a car? See what it could earn →
+        </Button>
       </Box>
       </>}
 
@@ -410,7 +421,7 @@ const VehiclesPage: React.FC = () => {
                 🚗 Ready to hit the road?
               </Typography>
               <Typography variant="body2" color="rgba(255,255,255,0.8)">
-                Premium vehicles in Prosper, TX · Serving all DFW · No platform fees
+                Cars in Prosper, TX · Serving all DFW · No hidden fees
               </Typography>
             </Box>
             <Stack direction="row" spacing={2} flexWrap="wrap">
@@ -464,14 +475,14 @@ const VehiclesPage: React.FC = () => {
         </Stack>
 
         <Stack direction={{ xs: "column", md: "row" }} spacing={3} alignItems="flex-start">
-          {/* Desktop filter sidebar */}
-          <Box sx={{
+          {/* Desktop filter sidebar (hidden while the fleet is small) */}
+          {vehicles.length > 6 && <Box sx={{
             display: { xs: "none", md: "block" }, width: 280, flexShrink: 0,
             backgroundColor: "background.paper", borderRadius: 3,
             boxShadow: "0 2px 12px rgba(0,0,0,0.08)", position: "sticky", top: 16,
           }}>
             {filterPanel}
-          </Box>
+          </Box>}
 
           <Box sx={{ flex: 1, minWidth: 0, width: "100%" }}>
             {/* Search + sort toolbar */}
@@ -484,7 +495,7 @@ const VehiclesPage: React.FC = () => {
                 InputProps={{ startAdornment: <InputAdornment position="start"><SearchIcon fontSize="small" /></InputAdornment> }}
               />
               <Button variant="outlined" startIcon={<FilterListIcon />} onClick={() => setFiltersOpen(true)}
-                sx={{ display: { xs: "inline-flex", md: "none" }, textTransform: "none", fontWeight: 600, borderRadius: 2, height: 40 }}>
+                sx={{ display: { xs: vehicles.length > 6 ? "inline-flex" : "none", md: "none" }, textTransform: "none", fontWeight: 600, borderRadius: 2, height: 40 }}>
                 Filters{activeTags.length ? ` (${activeTags.length})` : ""}
               </Button>
               <Select size="small" value={sortBy} onChange={e => setSortBy(String(e.target.value))}
@@ -523,7 +534,7 @@ const VehiclesPage: React.FC = () => {
                     const isFav      = favs.includes(v.id);
 
                     return (
-                      <Grid size={{ xs: 12, sm: 6, lg: 4 }} key={v.id}>
+                      <Grid size={{ xs: 12, sm: 6, lg: vehicles.length > 6 ? 4 : 3 }} key={v.id}>
                         <Card sx={{
                           height: "100%", display: "flex", flexDirection: "column",
                           borderRadius: 3, overflow: "hidden",
@@ -648,6 +659,22 @@ const VehiclesPage: React.FC = () => {
                       </Grid>
                     );
                   })}
+              {!loading && vehicles.length <= 8 && filteredVehicles.length > 0 && (
+                <Grid size={{ xs: 12, sm: 6, lg: vehicles.length > 6 ? 4 : 3 }}>
+                  <Card sx={{ height: "100%", minHeight: 280, display: "flex", flexDirection: "column", justifyContent: "center",
+                    alignItems: "center", textAlign: "center", p: 3, borderRadius: 3, border: "2px dashed #90caf9",
+                    boxShadow: "none", backgroundColor: "#f4f9ff" }}>
+                    <Typography variant="h6" fontWeight={700} mb={1}>More cars coming soon</Typography>
+                    <Typography variant="body2" color="text.secondary" mb={2}>
+                      Own a car in DFW? See what it could earn on MCR.
+                    </Typography>
+                    <Button variant="contained" onClick={() => navigate("/list-your-car?src=site-tile")}
+                      sx={{ textTransform: "none", fontWeight: 700, borderRadius: 2 }}>
+                      List your car
+                    </Button>
+                  </Card>
+                </Grid>
+              )}
             </Grid>
 
             {/* Empty state */}
