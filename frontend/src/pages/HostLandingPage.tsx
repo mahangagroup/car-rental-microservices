@@ -19,7 +19,7 @@ const GOLD = "#FFC53D";
 const FAQ: { q: string; a: string }[] = [
   {
     q: "What does it cost me?",
-    a: "Nothing to list. MCR keeps 15% of each trip, and the card processor charges about 2.9% plus 30 cents per trip. You keep the rest.",
+    a: "Nothing to list and no monthly fee. MCR only earns when you do: we keep 15% of each trip, after the trip is booked and paid. The card processor charges about 2.9% plus 30 cents per trip. You keep the rest.",
   },
   {
     q: "When do I get paid?",
@@ -101,7 +101,7 @@ export default function HostLandingPage() {
           </Typography>
           {cta("List your car")}
           <Typography sx={{ mt: 2, color: "#9FB3C8", fontSize: 14 }}>
-            Free to list. Takes a few minutes to apply.
+            No listing fee. No monthly fee. MCR only earns when you do, after a trip is booked and paid.
           </Typography>
         </Container>
       </Box>
