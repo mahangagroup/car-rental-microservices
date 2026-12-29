@@ -43,6 +43,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         .getBody();
 
                 List<String> roles = claims.get("roles", List.class);
+                if (roles == null) roles = java.util.Collections.emptyList();
                 System.out.println(">>> ROLES FROM TOKEN: " + roles);
 
                 List<SimpleGrantedAuthority> authorities = roles.stream()
