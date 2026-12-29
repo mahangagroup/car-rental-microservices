@@ -1284,4 +1284,255 @@ public class BookingController {
         }
     }
 
+    // ═════════════════════════════════════════════════════════════════════
+    // One-click extension: public link (last name check) + saved card
+    // GET/POST /api/bookings/quick-extend/{id}
+    // ═════════════════════════════════════════════════════════════════════
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.mcr.rental.booking.service.SmsService quickSmsService;
+    private final java.util.concurrent.ConcurrentHashMap<String, long[]> quickExtendFails = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final int[] QUICK_DAY_OPTIONS = {1, 2, 3, 7};
+
+    private boolean quickLocked(String id) {
+        long[] f = quickExtendFails.get(id);
+        if (f == null) return false;
+        if (System.currentTimeMillis() - f[1] > 15 * 60 * 1000L) { quickExtendFails.remove(id); return false; }
+        return f[0] >= 5;
+    }
+
+    private void quickFail(String id) {
+        quickExtendFails.compute(id, (k, f) -> {
+            long now = System.currentTimeMillis();
+            if (f == null || now - f[1] > 15 * 60 * 1000L) return new long[]{1, now};
+            f[0]++;
+            return f;
+        });
+    }
+
+    private boolean quickLastNameOk(Booking b, String lastName) {
+        if (lastName == null || lastName.isBlank()) return false;
+        String full = userClient.getUserName(b.getUserId());
+        if (full == null || full.isBlank()) return false;
+        String want = lastName.replaceAll("[^A-Za-z]", "").toLowerCase();
+        if (want.length() < 2) return false;
+        String[] parts = full.trim().split("\\s+");
+        if (parts.length == 1) return parts[0].replaceAll("[^A-Za-z]", "").toLowerCase().equals(want);
+        for (int i = 1; i < parts.length; i++) {
+            if (parts[i].replaceAll("[^A-Za-z]", "").toLowerCase().equals(want)) return true;
+        }
+        return false;
+    }
+
+    private String quickEligibility(Booking b) {
+        if (!"CONFIRMED".equals(b.getStatus())) return "This booking is not active.";
+        if (b.getEndDate() == null) return "This booking has no return date.";
+        if (!"DAILY".equals(b.getRentalType())) return "Please call us to extend a weekly or monthly rental: (469) 215-5413";
+        if (b.getCustomWeeklyRate() != null && b.getCustomWeeklyRate() > 0) return "Please call us to extend this rental: (469) 215-5413";
+        return null;
+    }
+
+    private Map<String, Object> quickQuote(Booking b, int days) {
+        Instant currentEnd = b.getEndDate();
+        Instant newEnd = currentEnd.plus(days, java.time.temporal.ChronoUnit.DAYS);
+        RentalSettings qs = settingsRepo.findById("global").orElse(new RentalSettings());
+        Instant buffered = newEnd.plusSeconds(qs.getDropoffBufferHours() * 3600L);
+        boolean conflict = repo.findAll().stream()
+            .filter(o -> !o.getId().equals(b.getId()))
+            .filter(o -> b.getVehicleId().equals(o.getVehicleId()))
+            .filter(o -> !"CANCELLED".equals(o.getStatus()) && !"REJECTED".equals(o.getStatus())
+                      && !"LICENSE_REVIEW".equals(o.getStatus()))
+            .anyMatch(o -> currentEnd.isBefore(o.getEndDate()) && buffered.isAfter(o.getStartDate()));
+        double cost  = Math.round(days * b.getDailyRate() * 100.0) / 100.0;
+        double tax   = Math.round(cost * (TAX_RATE / 100.0) * 100.0) / 100.0;
+        double total = Math.round((cost + tax) * 100.0) / 100.0;
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("days", days);
+        m.put("available", !conflict);
+        m.put("extensionCost", cost);
+        m.put("taxAmount", tax);
+        m.put("totalCost", total);
+        m.put("newEndDate", newEnd.toString());
+        return m;
+    }
+
+    private String quickCardLabel(Booking b) {
+        String pmId = b.getStripePaymentMethodId();
+        String cid  = b.getStripeCustomerId();
+        if (pmId == null || pmId.isBlank() || cid == null || cid.isBlank()) return null;
+        try {
+            com.stripe.Stripe.apiKey = stripeSecretKey;
+            com.stripe.model.PaymentMethod pm = com.stripe.model.PaymentMethod.retrieve(pmId);
+            if (pm != null && pm.getCard() != null) {
+                String brand = pm.getCard().getBrand() != null ? pm.getCard().getBrand() : "Card";
+                brand = brand.substring(0, 1).toUpperCase() + brand.substring(1);
+                return brand + " ending " + pm.getCard().getLast4();
+            }
+            return "Card on file";
+        } catch (Exception e) {
+            System.err.println("[QuickExtend] Card lookup failed: " + e.getMessage());
+            return null;
+        }
+    }
+
+    @GetMapping("/quick-extend/{id}")
+    public ResponseEntity<?> quickExtendInfo(@PathVariable("id") String id,
+                                             @RequestParam(value = "lastName", required = false) String lastName) {
+        Optional<Booking> opt = repo.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.status(404).body(Map.of("error", "Booking not found."));
+        Booking b = opt.get();
+        if (quickLocked(id))
+            return ResponseEntity.status(429).body(Map.of("error", "Too many attempts. Please try again in 15 minutes or call (469) 215-5413."));
+        if (!quickLastNameOk(b, lastName)) {
+            quickFail(id);
+            return ResponseEntity.status(400).body(Map.of("error", "That last name does not match this booking."));
+        }
+        String why = quickEligibility(b);
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        if (why != null) { out.put("eligible", false); out.put("message", why); return ResponseEntity.ok(out); }
+        String st = b.getExtensionPaymentStatus();
+        if ("PENDING_PAYMENT".equals(st) || "BALANCE_DUE".equals(st)) {
+            out.put("eligible", false);
+            out.put("payUrl", "/pay-extension/" + b.getId());
+            out.put("message", "You already have an extension waiting for payment.");
+            return ResponseEntity.ok(out);
+        }
+        VehicleDto v = vehicleClient.getVehicleById(b.getVehicleId());
+        List<Map<String, Object>> options = new java.util.ArrayList<>();
+        for (int d : QUICK_DAY_OPTIONS) options.add(quickQuote(b, d));
+        out.put("eligible", true);
+        out.put("vehicle", v != null ? v.getYear() + " " + v.getMake() + " " + v.getModel() : "your vehicle");
+        out.put("currentEnd", b.getEndDate().toString());
+        out.put("card", quickCardLabel(b));
+        out.put("options", options);
+        return ResponseEntity.ok(out);
+    }
+
+    @PostMapping("/quick-extend/{id}")
+    public ResponseEntity<?> quickExtendDo(@PathVariable("id") String id, @RequestBody Map<String, Object> body) {
+        String lastName = body.getOrDefault("lastName", "").toString();
+        int days;
+        try { days = Integer.parseInt(body.getOrDefault("days", "0").toString()); }
+        catch (Exception e) { return ResponseEntity.badRequest().body(Map.of("error", "Invalid number of days.")); }
+        boolean allowed = false;
+        for (int d : QUICK_DAY_OPTIONS) if (d == days) allowed = true;
+        if (!allowed) return ResponseEntity.badRequest().body(Map.of("error", "Invalid number of days."));
+        String seenEnd = body.getOrDefault("currentEnd", "").toString();
+
+        synchronized (("quick-ext-" + id).intern()) {
+            Optional<Booking> opt = repo.findById(id);
+            if (opt.isEmpty()) return ResponseEntity.status(404).body(Map.of("error", "Booking not found."));
+            Booking b = opt.get();
+            if (quickLocked(id))
+                return ResponseEntity.status(429).body(Map.of("error", "Too many attempts. Please try again in 15 minutes or call (469) 215-5413."));
+            if (!quickLastNameOk(b, lastName)) {
+                quickFail(id);
+                return ResponseEntity.status(400).body(Map.of("error", "That last name does not match this booking."));
+            }
+            String why = quickEligibility(b);
+            if (why != null) return ResponseEntity.status(409).body(Map.of("error", why));
+            String st = b.getExtensionPaymentStatus();
+            if ("PENDING_PAYMENT".equals(st) || "BALANCE_DUE".equals(st))
+                return ResponseEntity.ok(Map.of("status", "pay_link", "url", "/pay-extension/" + b.getId(),
+                    "message", "You already have an extension waiting for payment."));
+            if (!seenEnd.isBlank() && !seenEnd.equals(b.getEndDate().toString()))
+                return ResponseEntity.status(409).body(Map.of("error", "Your trip was just updated. Please reload this page."));
+
+            Map<String, Object> q = quickQuote(b, days);
+            if (!Boolean.TRUE.equals(q.get("available")))
+                return ResponseEntity.status(409).body(Map.of("error", "Sorry, that vehicle is booked right after your trip. Please call (469) 215-5413."));
+            double cost  = (double) q.get("extensionCost");
+            double tax   = (double) q.get("taxAmount");
+            double total = (double) q.get("totalCost");
+            Instant currentEnd = b.getEndDate();
+            Instant newEnd = Instant.parse(q.get("newEndDate").toString());
+            String shortId = b.getId().substring(Math.max(0, b.getId().length() - 8)).toUpperCase();
+
+            String pmId = b.getStripePaymentMethodId();
+            String cid  = b.getStripeCustomerId();
+            boolean paid = false;
+            String declineNote = null;
+            if (pmId != null && !pmId.isBlank() && cid != null && !cid.isBlank()) {
+                try {
+                    com.stripe.Stripe.apiKey = stripeSecretKey;
+                    com.stripe.param.PaymentIntentCreateParams params =
+                        com.stripe.param.PaymentIntentCreateParams.builder()
+                            .setAmount(Math.round(total * 100.0))
+                            .setCurrency("usd")
+                            .setCustomer(cid)
+                            .setPaymentMethod(pmId)
+                            .setConfirm(true)
+                            .setOffSession(true)
+                            .setDescription("MCR Car Rental " + days + "-day extension #" + shortId)
+                            .putMetadata("quickExtendBookingId", id)
+                            .putMetadata("type", "QUICK_EXTEND")
+                            .build();
+                    com.stripe.net.RequestOptions ro = com.stripe.net.RequestOptions.builder()
+                        .setIdempotencyKey("quick-ext-" + id + "-" + newEnd).build();
+                    com.stripe.model.PaymentIntent pi = com.stripe.model.PaymentIntent.create(params, ro);
+                    paid = "succeeded".equals(pi.getStatus());
+                    if (!paid) declineNote = "Your bank needs extra confirmation.";
+                } catch (com.stripe.exception.CardException ce) {
+                    declineNote = "Your card was declined.";
+                    System.err.println("[QuickExtend] Card declined for " + id + ": " + ce.getMessage());
+                } catch (Exception e) {
+                    declineNote = "We could not charge your saved card.";
+                    System.err.println("[QuickExtend] Charge failed for " + id + ": " + e.getMessage());
+                }
+            } else {
+                declineNote = "No saved card on this booking.";
+            }
+
+            if (!paid) {
+                // fall back to the normal pay page: hold the extension as pending so the pay link works
+                b.setPendingExtensionEndDate(newEnd.toString());
+                b.setPendingExtensionCost(cost);
+                b.setPendingExtensionTax(tax);
+                b.setPendingExtensionTotal(total);
+                b.setExtensionPaymentStatus("PENDING_PAYMENT");
+                repo.save(b);
+                return ResponseEntity.ok(Map.of("status", "pay_link", "url", "/pay-extension/" + b.getId(),
+                    "message", declineNote + " Please complete payment on the next page."));
+            }
+
+            BookingExtension ext = new BookingExtension(currentEnd, newEnd, days, cost, tax, total, b.getUserId(), "One-click extension");
+            ext.setPaymentMethod("CARD");
+            b.getExtensions().add(ext);
+            b.setEndDate(newEnd);
+            b.setRentalDays(b.getRentalDays() + days);
+            b.setTripEndingNotificationSent(false);
+            b.setTripEnding4HrSent(false);
+            b.setTripEnding1HrSent(false);
+            b.setTotalPrice(b.getTotalPrice() + cost);
+            b.setTaxAmount(b.getTaxAmount() + tax);
+            b.setGrandTotal(b.getGrandTotal() + total);
+            b.setRentalCardPaid(b.getRentalCardPaid() + total);
+            repo.save(b);
+
+            String dayWord = days == 1 ? "1 day" : days + " days";
+            try {
+                notificationService.notifyCustomer(b.getUserId(), "Trip extended",
+                    "Your trip has been extended by " + dayWord + ".", "EXTENSION", b.getId());
+                notificationService.notifyAdmin("Trip extended by customer",
+                    "Customer extended booking by " + dayWord + " (one-click).", "EXTENSION", b.getId());
+            } catch (Exception ignored) {}
+            try {
+                String phone = userClient.getUserPhone(b.getUserId());
+                String name  = userClient.getUserName(b.getUserId());
+                String first = (name != null && !name.isBlank()) ? name.split(" ")[0] : "there";
+                if (phone != null && !phone.isBlank())
+                    quickSmsService.send(phone, "MCR Car Rental: Thanks " + first + "! Your trip is extended by " + dayWord
+                        + " ($" + String.format("%.2f", total) + " charged). New return: "
+                        + java.time.format.DateTimeFormatter.ofPattern("MMM d 'at' h:mma z")
+                            .withZone(java.time.ZoneId.of("America/Chicago")).format(newEnd));
+                quickSmsService.send("+14692155413", "MCR Admin: " + (name != null ? name : "Customer") + " extended #" + shortId
+                    + " by " + dayWord + " with one click. $" + String.format("%.2f", total) + " charged to the saved card.");
+            } catch (Exception ignored) {}
+            System.out.println("[QuickExtend] Extended booking=" + id + " days=" + days + " total=$" + total);
+            Map<String, Object> ok = new java.util.LinkedHashMap<>();
+            ok.put("status", "extended");
+            ok.put("newEndDate", newEnd.toString());
+            ok.put("totalCharged", total);
+            return ResponseEntity.ok(ok);
+        }
+    }
 }
