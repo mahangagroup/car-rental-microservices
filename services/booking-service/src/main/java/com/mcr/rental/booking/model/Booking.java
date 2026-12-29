@@ -55,6 +55,8 @@ public class Booking {
     private String  renterAddress;
     private String  extensionPaymentStatus;
     private Boolean extensionReminder1Sent;
+    private java.time.Instant pendingExtSeenAt;   // when the pay-link job first saw this extension waiting
+    private Boolean pendingExtLinkSent;
     private Boolean tripEnding4HrSent;
     private Boolean depositReminder1Sent;
     private Boolean depositReminder2Sent;
@@ -195,6 +197,10 @@ public class Booking {
     public void    setLastNotifiedEndDate(String v) { this.lastNotifiedEndDate = v; }
     public Boolean getExtensionReminder1Sent() { return extensionReminder1Sent; }
     public void    setExtensionReminder1Sent(Boolean v) { this.extensionReminder1Sent = v; }
+    public java.time.Instant getPendingExtSeenAt() { return pendingExtSeenAt; }
+    public void setPendingExtSeenAt(java.time.Instant v) { this.pendingExtSeenAt = v; }
+    public Boolean getPendingExtLinkSent() { return pendingExtLinkSent; }
+    public void setPendingExtLinkSent(Boolean v) { this.pendingExtLinkSent = v; }
     public Boolean getExtensionReminder2Sent() { return extensionReminder2Sent; }
     public void    setExtensionReminder2Sent(Boolean v) { this.extensionReminder2Sent = v; }
     public String  getExtensionPaymentStatus() { return extensionPaymentStatus; }
