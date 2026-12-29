@@ -52,4 +52,13 @@ public class WeeklyRenewalController {
         Map<String, Object> r = service.startPayment(bookingId, mode, amount);
         return r.containsKey("error") ? ResponseEntity.badRequest().body(r) : ResponseEntity.ok(r);
     }
+
+    /** POST /api/admin/bookings/{id}/weekly-call  — phone the renter now about the unpaid week */
+    @PostMapping("/api/admin/bookings/{id}/weekly-call")
+    public ResponseEntity<?> callNow(@PathVariable("id") String bookingId,
+                                     @RequestHeader(value = "X-User-Role", required = false) String role) {
+        if (!isAdmin(role)) return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
+        Map<String, Object> r = service.callNow(bookingId);
+        return r.containsKey("error") ? ResponseEntity.badRequest().body(r) : ResponseEntity.ok(r);
+    }
 }

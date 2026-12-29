@@ -43,6 +43,7 @@ public class Booking {
     // Weekly renewal (auto-invoice each week). 0 = off. Total includes tax.
     private double weeklyRenewTotal = 0;
     private java.time.Instant weeklyRenewNotifiedAt = null;
+    private java.time.Instant weeklyRenewCalledAt = null;
     // Stripe invoices already applied to this booking (prevents double counting)
     private java.util.List<String> appliedInvoiceIds = new java.util.ArrayList<>();
     private String  stripeSubscriptionId = null; // if true, system auto-generates daily extension invoice
@@ -246,6 +247,8 @@ public class Booking {
     public void    setWeeklyRenewTotal(double v)            { this.weeklyRenewTotal = v; }
     public java.time.Instant getWeeklyRenewNotifiedAt()     { return weeklyRenewNotifiedAt; }
     public void    setWeeklyRenewNotifiedAt(java.time.Instant v) { this.weeklyRenewNotifiedAt = v; }
+    public java.time.Instant getWeeklyRenewCalledAt()        { return weeklyRenewCalledAt; }
+    public void    setWeeklyRenewCalledAt(java.time.Instant v) { this.weeklyRenewCalledAt = v; }
     public java.util.List<String> getAppliedInvoiceIds() {
         if (appliedInvoiceIds == null) appliedInvoiceIds = new java.util.ArrayList<>();
         return appliedInvoiceIds;

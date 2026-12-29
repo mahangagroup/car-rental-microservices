@@ -46,6 +46,9 @@ public class WeeklyRenewalService {
 
     private final BookingRepository   bookingRepo;
     private final BookingEmailService emailService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private VoiceCallService voice;
+
     private final SmsService          smsService;
     private final UserClient          userClient;
 
@@ -83,7 +86,7 @@ public class WeeklyRenewalService {
         for (Booking b : bookingRepo.findAll()) {
             if (b.getWeeklyRenewTotal() > 0) enabled.add(b);
         }
-        int created = 0, reconciled = 0, nudged = 0;
+        int created = 0, reconciled = 0, nudged = 0, called = 0;
         for (Booking b : enabled) {
             try {
                 if (b.getStatus() != null && SKIP_STATUS.contains(b.getStatus())) continue;
@@ -95,6 +98,7 @@ public class WeeklyRenewalService {
                     hasPending = b.getPendingExtensionEndDate() != null
                               && !b.getPendingExtensionEndDate().isBlank();
                     if (hasPending && maybeNudge(b)) nudged++;
+                    if (hasPending && maybeCall(b, false)) called++;
                     continue;
                 }
                 Instant now = Instant.now();
@@ -107,12 +111,13 @@ public class WeeklyRenewalService {
             }
         }
         System.out.println("[WeeklyRenewal] enabled=" + enabled.size() + " created=" + created
-            + " reconciled=" + reconciled + " nudged=" + nudged);
+            + " reconciled=" + reconciled + " nudged=" + nudged + " called=" + called);
         Map<String, Object> out = new HashMap<>();
         out.put("enabled", enabled.size());
         out.put("created", created);
         out.put("reconciled", reconciled);
         out.put("nudged", nudged);
+        out.put("called", called);
         return out;
     }
 
@@ -261,6 +266,61 @@ public class WeeklyRenewalService {
                 + money(remaining) + ". Reply 1 to pay it now, or an amount (min $"
                 + (int) Math.min(MIN_PAYMENT, remaining) + ").");
         }
+    }
+
+    // ── Daily phone call while a renewal is unpaid ───────────────────────────
+    private static final ZoneId CENTRAL = ZoneId.of("America/Chicago");
+
+    private static String spoken(double v) {
+        long dollars = (long) v; long cents = Math.round((v - dollars) * 100);
+        return cents == 0 ? dollars + " dollars" : dollars + " dollars and " + cents + " cents";
+    }
+
+    /** Calls the renter once per day (9 AM to 8 PM Central) while the week is unpaid and past due. */
+    private boolean maybeCall(Booking b, boolean force) {
+        if (voice == null || b.getEndDate() == null) return false;
+        Instant now = Instant.now();
+        if (!force) {
+            if (now.isBefore(b.getEndDate())) return false;
+            if (now.isAfter(b.getEndDate().plus(10, ChronoUnit.DAYS))) return false;
+            int hr = now.atZone(CENTRAL).getHour();
+            if (hr < 9 || hr >= 20) return false;
+            Instant last = b.getWeeklyRenewCalledAt();
+            if (last != null && last.isAfter(now.minus(22, ChronoUnit.HOURS))) return false;
+        }
+        double remaining = r2(b.getPendingExtensionTotal() - b.getExtensionAmountCollected());
+        if (remaining <= 0.01) return false;
+        String phone;
+        try { phone = userClient.getUserPhone(b.getUserId()); } catch (Exception e) { return false; }
+        if (phone == null || phone.isBlank()) return false;
+        String first = firstName(b);
+        String twiml = "<Response><Pause length=\"2\"/>"
+            + "<Say voice=\"Polly.Joanna\">Hello " + escape(first) + ". This is M C R Car Rental calling about your weekly rental payment. "
+            + "You have " + spoken(remaining) + " due. Your rental is not extended until the week is paid in full. "
+            + "We have texted you a payment link. You can pay the full amount, or any amount of one hundred dollars or more. "
+            + "To speak with us now, please stay on the line.</Say>"
+            + "<Dial timeout=\"25\">" + adminNumber + "</Dial>"
+            + "<Say voice=\"Polly.Joanna\">We could not connect you. Please call us back at 4 6 9, 2 1 5, 5 4 1 3. Thank you.</Say>"
+            + "</Response>";
+        boolean ok = voice.call(phone, twiml);
+        if (ok) {
+            b.setWeeklyRenewCalledAt(now);
+            bookingRepo.save(b);
+            smsService.send(adminNumber, "[MCR] Called " + first + " about $" + money(remaining) + " due (weekly renewal).");
+        }
+        return ok;
+    }
+
+    /** Admin: call the renter right now. */
+    public Map<String, Object> callNow(String bookingId) {
+        Map<String, Object> out = new HashMap<>();
+        Optional<Booking> ob = bookingRepo.findById(bookingId);
+        if (ob.isEmpty()) { out.put("error", "Booking not found"); return out; }
+        Booking b = ob.get();
+        boolean pending = b.getPendingExtensionEndDate() != null && !b.getPendingExtensionEndDate().isBlank();
+        if (!pending) { out.put("error", "No pending weekly payment on this booking"); return out; }
+        out.put("called", maybeCall(b, true));
+        return out;
     }
 
     // ── Daily nudge while a renewal is unpaid ────────────────────────────────
