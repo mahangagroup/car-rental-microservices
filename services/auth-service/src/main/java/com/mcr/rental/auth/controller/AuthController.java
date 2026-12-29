@@ -226,7 +226,22 @@ public class AuthController {
         }
         var claims     = jwtUtil.parseToken(token).getBody();
         String subject = claims.getSubject();
-        String access  = jwtUtil.generateAccessToken(subject, Map.of("userId", subject));
+        // refreshed token keeps roles: build it exactly like login does
+        Optional<User> ou = userRepository.findById(subject);
+        if (ou.isEmpty()) {
+            return ResponseEntity.status(401).body(Map.of("error", "user not found"));
+        }
+        User ru = ou.get();
+        List<String> rRoles = ru.getRoles() != null ? ru.getRoles() : List.of("CUSTOMER");
+        var newClaims = Map.<String, Object>of(
+            "roles",             rRoles,
+            "email",             ru.getEmail(),
+            "userId",            ru.getId(),
+            "riskBucket",        ru.getRiskBucket() != null ? ru.getRiskBucket() : "LOW",
+            "depositAmount",     ru.getDepositAmount(),
+            "bookingRestricted", ru.isBookingRestricted()
+        );
+        String access  = jwtUtil.generateAccessToken(ru.getId(), newClaims);
         return ResponseEntity.ok(Map.of("accessToken", access));
     }
 
