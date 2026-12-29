@@ -28,6 +28,8 @@ import java.util.stream.Collectors;
 public class BookingController {
 
     private static final double TAX_RATE = 8.25;
+    // Customer extensions over $500 used to create a renewal booking that needed approval. Disabled: extend in place.
+    private static final boolean RENEWAL_THRESHOLD_ENABLED = false;
 
     @org.springframework.beans.factory.annotation.Value("${stripe.secret-key}")
     private String stripeSecretKey;
@@ -697,7 +699,7 @@ public class BookingController {
 
         // ── Check $500 threshold — create renewal booking instead ──────────
         double projectedTotal = b.getGrandTotal() + totalCost;
-        if (projectedTotal > 500.0) {
+        if (RENEWAL_THRESHOLD_ENABLED && projectedTotal > 500.0) {
             Booking renewal = new Booking();
             renewal.setUserId(b.getUserId());
             renewal.setVehicleId(b.getVehicleId());
