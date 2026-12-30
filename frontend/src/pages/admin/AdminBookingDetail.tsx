@@ -513,7 +513,20 @@ const AdminBookingDetail: React.FC = () => {
                   description:  invoiceDesc,
                   daysUntilDue: parseInt(invoiceDays) || 1,
                   balanceOnly:  invoiceBalanceOnly,
-                  nextEndDate: invoiceNextDate ? toSixPmCST(invoiceNextDate) : ""
+                  nextEndDate: invoiceNextDate ? ((): string => {
+                    // KEEP_RETURN_TIME: same time of day (Central) as the booking's current return time
+                    let hh = 18, mm = 0;
+                    if (booking?.endDate) {
+                      const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(booking.endDate));
+                      hh = Number(parts.find(x => x.type === "hour")?.value) % 24;
+                      mm = Number(parts.find(x => x.type === "minute")?.value);
+                    }
+                    const [yy, mo, dd] = invoiceNextDate.split("-").map(Number);
+                    const guess = new Date(Date.UTC(yy, mo - 1, dd, hh, mm));
+                    const chi = new Date(guess.toLocaleString("en-US", { timeZone: "America/Chicago" }));
+                    const utc = new Date(guess.toLocaleString("en-US", { timeZone: "UTC" }));
+                    return new Date(guess.getTime() + (utc.getTime() - chi.getTime())).toISOString();
+                  })() : ""
                 });
                 setInvoiceOpen(false);
                 setInvoiceNextDate("");
@@ -522,7 +535,7 @@ const AdminBookingDetail: React.FC = () => {
                 } else {
                   setSuccess(
                     `Invoice sent to customer for $${invoiceAmount}. ` +
-                    `Auto-extends to: ${r.data.autoExtendsTo ? new Date(r.data.autoExtendsTo).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" }) + " 6pm CST" : "endDate+1day"}`
+                    `Auto-extends to: ${r.data.autoExtendsTo ? new Date(r.data.autoExtendsTo).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/Chicago" }) + " (same return time)" : "endDate+1day"}`
                   );
                 }
                 load();
