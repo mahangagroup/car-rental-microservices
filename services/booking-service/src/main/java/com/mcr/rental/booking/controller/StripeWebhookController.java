@@ -163,7 +163,14 @@ public class StripeWebhookController {
                                 b.setDepositPaymentIntentId(finalIntent.getId());
                                 b.setDepositCollected(true);
                             } else {
-                                b.setRentalCardPaid(amount);
+                                // WEBHOOK_NO_OVERWRITE: only the FIRST card payment is set here. Later payments
+                                // (extensions, add-ons) are added by their own flows; never replace the running total.
+                                if (b.getRentalCardPaid() < 0.005) {
+                                    b.setRentalCardPaid(amount);
+                                } else {
+                                    System.out.println("[StripeWebhook] Booking " + bookingId + " already has card paid "
+                                        + b.getRentalCardPaid() + "; not overwriting with " + amount);
+                                }
                                 b.setRentalFeeCollected(true);
                                 if ("REQUESTED".equals(b.getStatus()) || "LICENSE_REVIEW".equals(b.getStatus())) {
                                     b.setStatus("CONFIRMED");

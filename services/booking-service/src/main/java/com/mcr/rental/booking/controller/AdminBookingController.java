@@ -1386,9 +1386,21 @@ public class AdminBookingController {
 
         if (!contracts.isEmpty()) {
             RentalContract c = contracts.get(contracts.size() - 1);
-            if ("CASH".equals(type)) c.setCashPaid(c.getCashPaid() + amount);
-            else                      c.setCardPaid(c.getCardPaid() + amount);
-            c.setBalanceDue(Math.max(0, c.getTotalAmount() - c.getCashPaid() - c.getCardPaid()));
+            // CONTRACT_SYNC_FROM_BOOKING: take the totals from the booking so the summary matches the ledger
+            var bkForContract = bookingRepo.findById(bookingId).orElse(null);
+            if (bkForContract != null) {
+                boolean isCashPay = "CASH".equalsIgnoreCase(type);
+                double newCash = bkForContract.getRentalCashPaid() + (isCashPay ? amount : 0);
+                double newCard = bkForContract.getRentalCardPaid() + (isCashPay ? 0 : amount);
+                c.setTotalAmount(bkForContract.getGrandTotal());
+                c.setCashPaid(newCash);
+                c.setCardPaid(newCard);
+                c.setBalanceDue(Math.max(0, bkForContract.getGrandTotal() - newCash - newCard));
+            } else {
+                if ("CASH".equals(type)) c.setCashPaid(c.getCashPaid() + amount);
+                else                      c.setCardPaid(c.getCardPaid() + amount);
+                c.setBalanceDue(Math.max(0, c.getTotalAmount() - c.getCashPaid() - c.getCardPaid()));
+            }
             List<String> notes = c.getPaymentNotes() != null ? new ArrayList<>(c.getPaymentNotes()) : new ArrayList<>();
             notes.add(type + " $" + amount
                 + (body.containsKey("reference") ? " ref:" + body.get("reference") : "")
