@@ -38,6 +38,11 @@ const CardForm: React.FC<{ clientSecret: string; bookingId: string; onSuccess: (
   return (
     <Stack spacing={2}>
       <PaymentElement/>
+      {/* CARD_SAVE_NOTICE */}
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
+        By paying, you agree that MCR may save this card and charge it for future rental extensions you request.
+        You can ask us to remove your saved card at any time.
+      </Typography>
       {error && <Alert severity="error">{error}</Alert>}
       <Button fullWidth variant="contained" size="large" disabled={paying}
         onClick={handlePay}
