@@ -177,6 +177,14 @@ public class StripeWebhookController {
                                     System.out.println("[StripeWebhook] Booking " + bookingId + " auto-confirmed after payment");
                                 }
                             }
+                            // SAVE_CARD_FROM_INTENT: keep the card if the payment was set up for future use
+                            if (finalIntent.getSetupFutureUsage() != null && finalIntent.getPaymentMethod() != null) {
+                                b.setStripePaymentMethodId(finalIntent.getPaymentMethod());
+                                if (finalIntent.getCustomer() != null
+                                        && (b.getStripeCustomerId() == null || b.getStripeCustomerId().isBlank())) {
+                                    b.setStripeCustomerId(finalIntent.getCustomer());
+                                }
+                            }
                             bookingRepo.save(b);
                             System.out.println("[StripeWebhook] Auto-recorded payment on booking " + bookingId);
                         });

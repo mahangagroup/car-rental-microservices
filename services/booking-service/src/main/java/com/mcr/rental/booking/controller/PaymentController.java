@@ -649,9 +649,29 @@ public class PaymentController {
             return ResponseEntity.badRequest().body(Map.of("error","No pending extension for this booking"));
         try {
             long amountCents = Math.round(b.getPendingExtensionTotal() * 100);
+            // SAVE_CARD_FOR_LATER: attach a Stripe customer so the card can be kept for future extensions
+            String extCustomerId = b.getStripeCustomerId();
+            if (extCustomerId == null || extCustomerId.isBlank()) {
+                try {
+                    com.stripe.model.Customer extCust = com.stripe.model.Customer.create(
+                        com.stripe.param.CustomerCreateParams.builder()
+                            .setEmail(userClient.getUserEmail(b.getUserId()))
+                            .setName(userClient.getUserName(b.getUserId()))
+                            .putMetadata("userId", b.getUserId())
+                            .build());
+                    extCustomerId = extCust.getId();
+                    b.setStripeCustomerId(extCustomerId);
+                    bookingRepo.save(b);
+                } catch (Exception ce) {
+                    System.err.println("[ExtensionIntent] Could not create Stripe customer: " + ce.getMessage());
+                    extCustomerId = null;
+                }
+            }
             PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
                 .setAmount(amountCents)
                 .setCurrency("usd")
+                .setCustomer(extCustomerId)
+                .setSetupFutureUsage(extCustomerId != null ? PaymentIntentCreateParams.SetupFutureUsage.OFF_SESSION : null)
                 .putMetadata("bookingId", bookingId)
                 .putMetadata("type", "extension")
                 .setAutomaticPaymentMethods(
