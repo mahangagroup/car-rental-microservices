@@ -1273,7 +1273,20 @@ public class AdminBookingController {
             @RequestHeader(value = "X-User-Role", required = false) String role) {
         if (!isAdmin(role))
             return ResponseEntity.status(403).body(Map.of("error", "Admin required"));
-        return ResponseEntity.ok(contractRepo.findByBookingId(bookingId));
+        List<RentalContract> contractsForView = contractRepo.findByBookingId(bookingId);
+        contractsForView.forEach(this::refreshContractMoney);
+        return ResponseEntity.ok(contractsForView);
+    }
+
+    // CONTRACT_MONEY_REFRESH: show money from the booking (display only, not saved)
+    private void refreshContractMoney(RentalContract c) {
+        if (c == null || c.getBookingId() == null) return;
+        bookingRepo.findById(c.getBookingId()).ifPresent(b -> {
+            c.setTotalAmount(b.getGrandTotal());
+            c.setCashPaid(b.getRentalCashPaid());
+            c.setCardPaid(b.getRentalCardPaid());
+            c.setBalanceDue(Math.max(0, b.getGrandTotal() - b.getRentalCashPaid() - b.getRentalCardPaid()));
+        });
     }
 
     /**
@@ -1283,6 +1296,7 @@ public class AdminBookingController {
     public ResponseEntity<?> getContractForSigning(@PathVariable("token") String token) {
         return contractRepo.findBySigningToken(token)
             .map(c -> {
+                refreshContractMoney(c);
                 if ("SIGNED".equals(c.getStatus()))
                     return ResponseEntity.ok(Map.of("status", "already_signed", "contract", c));
                 String html = contractService.generateContractHtml(c);
@@ -1538,6 +1552,7 @@ public class AdminBookingController {
         if (contracts.isEmpty()) return ResponseEntity.notFound().build();
 
         RentalContract c = contracts.get(contracts.size() - 1);
+        refreshContractMoney(c);
         return ResponseEntity.ok(contractService.generateContractHtml(c));
     }
 
