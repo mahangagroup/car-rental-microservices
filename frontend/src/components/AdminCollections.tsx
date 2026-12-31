@@ -98,6 +98,21 @@ export function AdminCollections() {
     return "Promise cleared.";
   }, r.bookingId);
 
+  // PAYMENT_PLAN
+  const plan = (r: any) => act("pl" + r.bookingId, async () => {
+    const t = window.prompt(
+      "Payment plan for " + (r.renter || "this renter") + " (owes " + money(r.balance) + "). One entry per payment, separated by semicolons, as: YYYY-MM-DD HH:MM amount (24-hour time, Central).\nExample: 2026-12-31 09:00 100; 2026-12-31 21:00 150", "");
+    if (!t) return;
+    const items = t.split(";").map((s: string) => s.trim()).filter(Boolean).map((s: string) => {
+      const m = s.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{1,2}):(\d{2})\s+\$?(\d+(?:\.\d+)?)$/);
+      if (!m) throw new Error("Could not read: " + s + " (use YYYY-MM-DD HH:MM amount)");
+      return { date: m[1], time: m[2].padStart(2, "0") + ":" + m[3], amount: m[4] };
+    });
+    const n = window.prompt("Note (optional):", "") || "";
+    await api.post("/api/admin/collections/" + r.bookingId + "/plan", { items, note: n });
+    return "Payment plan saved. Reminders pause while they keep to it, and you get an alert if one is missed.";
+  }, r.bookingId);
+
   const sendInvoice = (r: any) => act("inv" + r.bookingId, async () => {
     const a = window.prompt("Invoice amount for " + (r.renter || "the renter") + " (balance " + money(r.balance) + "):", String(r.balance));
     if (!a) return;
@@ -203,7 +218,14 @@ export function AdminCollections() {
                             </Typography>
                           )}
                         </TableCell>
-                        <TableCell>{r.stepSent} of 3 sent</TableCell>
+                        <TableCell>
+                          {r.stepSent} of 3 sent
+                          {r.plan && r.plan.map((p: any, i: number) => (
+                            <Typography key={i} variant="caption" color={p.status === "MISSED" ? "error" : p.status === "PAID" ? "success.main" : "text.secondary"} sx={{ display: "block" }}>
+                              {p.status === "PAID" ? "paid" : p.status === "MISSED" ? "missed" : "due"} {new Date(p.dueAt).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: "America/Chicago" })} · ${Number(p.amount).toFixed(2)}
+                            </Typography>
+                          ))}
+                        </TableCell>
                         <TableCell><Typography variant="caption">{when(r.lastContactAt)}</Typography></TableCell>
                         <TableCell>
                           <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
@@ -215,6 +237,7 @@ export function AdminCollections() {
                             <Button size="small" disabled={!!busy} onClick={() => recordPayment(r)}>Record payment</Button>
                             <Button size="small" disabled={!!busy} onClick={() => linkInvoice(r)}>Link invoice</Button>
                             <Button size="small" disabled={!!busy} onClick={() => promise(r)}>Promise</Button>
+                            <Button size="small" disabled={!!busy} onClick={() => plan(r)}>Payment plan</Button>
                             {promised && <Button size="small" disabled={!!busy} onClick={() => clearPromise(r)}>Clear promise</Button>}
                             <Button size="small" disabled={!!busy} onClick={() => editPhone(r)}>Edit phone</Button>
                             <Button size="small" disabled={!!busy} onClick={() => note(r)}>Note</Button>

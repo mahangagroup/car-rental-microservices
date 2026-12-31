@@ -255,6 +255,7 @@ public class CollectionsService {
             m.put("lastContactAt", c == null ? null : c.lastContactAt);
             m.put("promiseUntil", c == null ? null : c.promiseUntil);
             m.put("promiseNote", c == null ? null : c.promiseNote);
+            m.put("plan", planView(c, b));
             out.add(m);
         }
         out.sort((x, y) -> Double.compare((Double) y.get("hoursOverdue"), (Double) x.get("hoursOverdue")));
@@ -404,10 +405,149 @@ public class CollectionsService {
 
     public void clearPromise(String bookingId, String adminId) {
         CollectionCase c = caseFor(bookingId);
+        c.plan = new ArrayList<>();
+        c.planStartBalance = 0;
         c.promiseUntil = null;
         c.promiseNote = null;
         cases.save(c);
         log(bookingId, "NOTE", adminId == null ? "ADMIN" : adminId, "Promise to pay cleared, automatic reminders resume");
+    }
+
+    // ------------------------------------------------------------ PAYMENT_PLAN
+
+    /** Several promised payments (date, time, amount) for one booking. Paid so far = balance at start - balance now. */
+    public synchronized void setPlan(String bookingId, java.util.List<java.util.Map<String, Object>> items,
+                                     String note, String adminId) {
+        Booking b = bookings.findById(bookingId).orElseThrow(() -> new IllegalStateException("Booking not found"));
+        if (!unpaid(b)) throw new IllegalStateException("This booking has no unpaid balance");
+        if (items == null || items.isEmpty()) throw new IllegalArgumentException("Add at least one payment");
+        double bal = balance(b);
+        Instant now = Instant.now();
+        List<CollectionCase.PlanItem> plan = new ArrayList<>();
+        double sum = 0;
+        for (java.util.Map<String, Object> m : items) {
+            CollectionCase.PlanItem it = new CollectionCase.PlanItem();
+            try {
+                it.amount = round2(Double.parseDouble(String.valueOf(m.get("amount"))));
+                LocalDate d = LocalDate.parse(String.valueOf(m.get("date")));
+                java.time.LocalTime t = java.time.LocalTime.parse(String.valueOf(m.get("time")));
+                it.dueAt = d.atTime(t).atZone(CT).toInstant();
+            } catch (Exception e) {
+                throw new IllegalArgumentException("Each payment needs a date (YYYY-MM-DD), a time (HH:MM) and an amount");
+            }
+            if (it.amount <= 0) throw new IllegalArgumentException("Each amount must be more than zero");
+            if (it.dueAt.plusSeconds(3600).isBefore(now)) { it.reminded = true; it.missedAlerted = true; }
+            sum += it.amount;
+            plan.add(it);
+        }
+        if (sum > bal + 0.01)
+            throw new IllegalArgumentException(String.format(
+                    "The payments add up to $%.2f, which is more than the $%.2f owed", sum, bal));
+        plan.sort(java.util.Comparator.comparing(x -> x.dueAt));
+
+        CollectionCase c = caseFor(bookingId);
+        c.plan = plan;
+        c.planStartBalance = bal;
+        c.promiseNote = note;
+        refreshPlanPromise(c, bal);
+        cases.save(c);
+
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("EEE MMM d h:mm a").withZone(CT);
+        StringBuilder sb = new StringBuilder("Payment plan: ");
+        for (CollectionCase.PlanItem it : plan)
+            sb.append(String.format("$%.2f by %s; ", it.amount, f.format(it.dueAt)));
+        log(bookingId, "PROMISE", adminId == null ? "ADMIN" : adminId,
+                sb + String.format("(owed $%.2f)", bal) + (note == null || note.isBlank() ? "" : " " + note));
+    }
+
+    /** Keep the reminder pause pointed at the next payment that is not yet covered (plus one hour of grace). */
+    private void refreshPlanPromise(CollectionCase c, double bal) {
+        if (c.plan == null || c.plan.isEmpty()) return;
+        double paid = c.planStartBalance - bal;
+        double cum = 0;
+        for (CollectionCase.PlanItem it : c.plan) {
+            cum += it.amount;
+            if (paid < cum - 0.01) {
+                c.promiseUntil = it.dueAt.plusSeconds(3600);
+                return;
+            }
+        }
+        c.promiseUntil = null;   // every promised payment is covered; normal reminders resume for any remainder
+    }
+
+    private List<java.util.Map<String, Object>> planView(CollectionCase c, Booking b) {
+        if (c == null || c.plan == null || c.plan.isEmpty()) return null;
+        double paid = c.planStartBalance - balance(b);
+        double cum = 0;
+        Instant now = Instant.now();
+        List<java.util.Map<String, Object>> out = new ArrayList<>();
+        for (CollectionCase.PlanItem it : c.plan) {
+            cum += it.amount;
+            boolean covered = paid >= cum - 0.01;
+            java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("dueAt", it.dueAt);
+            m.put("amount", it.amount);
+            m.put("status", covered ? "PAID" : now.isAfter(it.dueAt.plusSeconds(3600)) ? "MISSED" : "UPCOMING");
+            out.add(m);
+        }
+        return out;
+    }
+
+    @Scheduled(initialDelay = 180000, fixedDelay = 600000)
+    public void planTick() {
+        try {
+            runPlans();
+        } catch (Exception e) {
+            System.err.println("[Collections] plan check failed: " + e.getMessage());
+        }
+    }
+
+    public synchronized void runPlans() {
+        Instant now = Instant.now();
+        int hourCt = LocalDateTime.ofInstant(now, CT).getHour();
+        java.time.format.DateTimeFormatter f = java.time.format.DateTimeFormatter.ofPattern("EEE h:mm a").withZone(CT);
+        for (CollectionCase c : cases.findAll()) {
+            if (c.plan == null || c.plan.isEmpty()) continue;
+            Booking b = bookings.findById(c.bookingId).orElse(null);
+            if (b == null || !unpaid(b)) continue;
+            double bal = balance(b);
+            double paid = c.planStartBalance - bal;
+            double cum = 0;
+            boolean touched = false;
+            for (CollectionCase.PlanItem it : c.plan) {
+                cum += it.amount;
+                if (paid >= cum - 0.01) continue;                       // this payment is covered
+                double due = Math.min(it.amount, round2(cum - paid));
+                String when = f.format(it.dueAt);
+
+                if (!it.reminded && now.isAfter(it.dueAt.minusSeconds(3600)) && now.isBefore(it.dueAt)
+                        && hourCt >= 8 && hourCt < 21) {
+                    String first = firstName(safe(() -> userClient.getUserName(b.getUserId())));
+                    String car = carName(b);
+                    String msg = "Hi " + first + ", MCR Car Rental: your " + String.format("$%.2f", due)
+                            + " payment is due " + when + ", as you arranged. Pay at " + PAY_URL
+                            + " or call " + PHONE + " if anything changes.";
+                    contactRenter(b, "[MCR] Payment due " + when + " - Booking #" + shortId(b), msg,
+                            html("#1565C0", "Payment due " + when, first, car, due,
+                                    "This is a reminder of the payment you arranged for " + when + "."), "SYSTEM");
+                    it.reminded = true;
+                    touched = true;
+                }
+                if (!it.missedAlerted && now.isAfter(it.dueAt.plusSeconds(3600))) {
+                    String name = safe(() -> userClient.getUserName(b.getUserId()));
+                    String adminMsg = "MCR collections: " + (name == null ? "renter" : name) + " missed a planned payment of "
+                            + String.format("$%.2f", due) + " due " + when + " (#" + shortId(b) + "). Balance now "
+                            + String.format("$%.2f", bal) + ". Normal reminders resume.";
+                    alertAdmin(adminMsg);
+                    log(b.getId(), "ADMIN_ALERT", "SYSTEM", adminMsg);
+                    it.missedAlerted = true;
+                    touched = true;
+                }
+            }
+            refreshPlanPromise(c, bal);
+            if (touched) c.lastContactAt = now;
+            cases.save(c);
+        }
     }
 
     // ------------------------------------------------------------ payments
