@@ -533,7 +533,7 @@ public class CollectionsService {
                     String car = carName(b);
                     String msg = "Hi " + first + ", MCR Car Rental: your " + String.format("$%.2f", due)
                             + " payment is due " + when + ", as you arranged. Pay at " + PAY_URL
-                            + " or call " + PHONE + " if anything changes.";
+                            + " or call " + PHONE + " if anything changes." + amountNote(b);
                     contactRenter(b, "[MCR] Payment due " + when + " - Booking #" + shortId(b), msg,
                             html("#1565C0", "Payment due " + when, first, car, due,
                                     "This is a reminder of the payment you arranged for " + when + "."), "SYSTEM", due);
@@ -557,7 +557,7 @@ public class CollectionsService {
                     String car2 = carName(b);
                     String sms2 = "Hi " + first2 + ", MCR Car Rental: we did not receive your " + String.format("$%.2f", due)
                             + " payment due " + when + " as you arranged. Please pay now at " + PAY_URL
-                            + " or call " + PHONE + " right away.";
+                            + " or call " + PHONE + " right away." + amountNote(b);
                     String subject2 = "[MCR] Missed payment - Booking #" + shortId(b);
                     String html2 = html("#e65100", "Missed payment", first2, car2, due,
                             "We did not receive the payment you arranged for " + when
@@ -783,6 +783,15 @@ public class CollectionsService {
         return payLinkFor(b, balance(b));
     }
 
+    private static boolean isWeekly(Booking b) {
+        return "WEEKLY".equals(String.valueOf(b.getRentalType()));
+    }
+
+    /** Extra sentence for texts to weekly renters: the pay-week page lets them choose the amount. */
+    private static String amountNote(Booking b) {
+        return isWeekly(b) ? " You choose the amount (minimum $100)." : "";
+    }
+
     /** PAY_AMOUNT_LINK: a pay link for this amount (never more than the balance). Reuses an open invoice of exactly this
      *  amount; any other unpaid open invoice for the booking is voided so only one link can be paid at a time. */
     private String payLinkFor(Booking b, double amount) {
@@ -790,6 +799,7 @@ public class CollectionsService {
         try {
             long cents = Math.round(Math.min(amount, balance(b)) * 100.0);
             if (cents <= 0) return fallback;
+            if (isWeekly(b)) return "https://drivemcr.com/pay-week/" + b.getId();   // PAY_WEEK_LINK
             String customerId = customerFor(b);
             for (Invoice inv : Invoice.list(com.stripe.param.InvoiceListParams.builder()
                     .setCustomer(customerId).setStatus(com.stripe.param.InvoiceListParams.Status.OPEN)
