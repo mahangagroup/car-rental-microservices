@@ -370,9 +370,8 @@ public class WeeklyRenewalService {
             + "<Say voice=\"Polly.Joanna\">Hello " + escape(first) + ". This is M C R Car Rental calling about your weekly rental payment. "
             + "You have " + spoken(remaining) + " due. Your rental is not extended until the week is paid in full. "
             + "We have texted you a payment link. You can pay the full amount, or any amount of one hundred dollars or more. "
-            + "To speak with us now, please stay on the line.</Say>"
-            + "<Dial timeout=\"25\">" + adminNumber + "</Dial>"
-            + "<Say voice=\"Polly.Joanna\">We could not connect you. Please call us back at 4 6 9, 2 1 5, 5 4 1 3. Thank you.</Say>"
+            // CALL_NO_DIAL: the call no longer connects the renter to the admin phone
+            + "To speak with us, please call us back at 4 6 9, 2 1 5, 5 4 1 3. Thank you.</Say>"
             + "</Response>";
         if (!retry) smsToRenter(b, "Hi " + first + ", MCR Car Rental: we are calling about your $" + money(remaining)
             + " weekly payment. Pay any amount of $100 or more here: https://drivemcr.com/pay-week/" + b.getId());
