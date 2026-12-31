@@ -53,6 +53,9 @@ public class CollectionsService {
     private final VehicleClient vehicleClient;
     private final SmsService smsService;
     private final BookingEmailService emailService;
+    @org.springframework.beans.factory.annotation.Autowired
+    @org.springframework.context.annotation.Lazy
+    private WeeklyRenewalService weekly;   // FOLLOW_UP_CALL
 
     @Value("${twilio.admin-number:+19047186455}")
     private String adminNumber;
@@ -436,7 +439,7 @@ public class CollectionsService {
                 throw new IllegalArgumentException("Each payment needs a date (YYYY-MM-DD), a time (HH:MM) and an amount");
             }
             if (it.amount <= 0) throw new IllegalArgumentException("Each amount must be more than zero");
-            if (it.dueAt.plusSeconds(3600).isBefore(now)) { it.reminded = true; it.missedAlerted = true; }
+            if (it.dueAt.plusSeconds(3600).isBefore(now)) { it.reminded = true; it.missedAlerted = true; it.followUpDone = true; }
             sum += it.amount;
             plan.add(it);
         }
@@ -541,6 +544,46 @@ public class CollectionsService {
                     alertAdmin(adminMsg);
                     log(b.getId(), "ADMIN_ALERT", "SYSTEM", adminMsg);
                     it.missedAlerted = true;
+                    touched = true;
+                }
+                // FOLLOW_UP_CALL: text/email + automated call once a missed payment is detected, only 9 AM - 8 PM Central
+                if (it.missedAlerted && !it.followUpDone && hourCt >= 9 && hourCt < 20) {
+                    String name2 = safe(() -> userClient.getUserName(b.getUserId()));
+                    String first2 = firstName(name2);
+                    String car2 = carName(b);
+                    String sms2 = "Hi " + first2 + ", MCR Car Rental: we did not receive your " + String.format("$%.2f", due)
+                            + " payment due " + when + " as you arranged. Please pay now at " + PAY_URL
+                            + " or call " + PHONE + " right away.";
+                    String subject2 = "[MCR] Missed payment - Booking #" + shortId(b);
+                    String html2 = html("#e65100", "Missed payment", first2, car2, due,
+                            "We did not receive the payment you arranged for " + when
+                                    + ". Please pay now, or call us right away if something has changed.");
+                    boolean called = false;
+                    try {
+                        java.util.Map<String, Object> res = weekly.callNow(b.getId());
+                        called = res != null && Boolean.TRUE.equals(res.get("called"));
+                    } catch (Exception ce) {
+                        System.err.println("[Collections] follow-up call failed: " + ce.getMessage());
+                    }
+                    if (called) {
+                        // the call already texts the pay link, so send only the email to avoid a double text
+                        String email2 = safe(() -> userClient.getUserEmail(b.getUserId()));
+                        if (email2 != null && !email2.isBlank()) {
+                            try {
+                                emailService.sendRawEmail(email2, subject2, html2);
+                                log(b.getId(), "EMAIL", "SYSTEM", subject2);
+                            } catch (Exception ee) {
+                                log(b.getId(), "EMAIL_FAILED", "SYSTEM", String.valueOf(ee.getMessage()));
+                            }
+                        }
+                    } else {
+                        contactRenter(b, subject2, sms2, html2, "SYSTEM");
+                    }
+                    String fuMsg = "MCR collections: follow-up on the missed " + String.format("$%.2f", due) + " payment (due " + when
+                            + ", #" + shortId(b) + "): " + (called ? "automated call placed and text sent." : "text and email sent; the call was not placed.");
+                    alertAdmin(fuMsg);
+                    log(b.getId(), "ADMIN_ALERT", "SYSTEM", fuMsg);
+                    it.followUpDone = true;
                     touched = true;
                 }
             }

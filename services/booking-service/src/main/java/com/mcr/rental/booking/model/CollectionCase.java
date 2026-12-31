@@ -25,6 +25,7 @@ public class CollectionCase {
         public double amount;
         public boolean reminded;
         public boolean missedAlerted;
+        public boolean followUpDone;
     }
     public List<PlanItem> plan = new ArrayList<>();
     public double planStartBalance;   // what was owed when the plan was saved
