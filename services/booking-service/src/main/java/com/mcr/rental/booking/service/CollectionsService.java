@@ -197,7 +197,11 @@ public class CollectionsService {
     }
 
     private void contactRenter(Booking b, String subject, String sms, String htmlBody, String by) {
-        String payLink = payLinkFor(b);
+        contactRenter(b, subject, sms, htmlBody, by, balance(b));
+    }
+
+    private void contactRenter(Booking b, String subject, String sms, String htmlBody, String by, double payAmount) {
+        String payLink = payLinkFor(b, payAmount);
         sms = sms.replace("https://drivemcr.com/dashboard", payLink);
         htmlBody = htmlBody.replace("https://drivemcr.com/dashboard", payLink);
         String phone = safe(() -> userClient.getUserPhone(b.getUserId()));
@@ -532,7 +536,7 @@ public class CollectionsService {
                             + " or call " + PHONE + " if anything changes.";
                     contactRenter(b, "[MCR] Payment due " + when + " - Booking #" + shortId(b), msg,
                             html("#1565C0", "Payment due " + when, first, car, due,
-                                    "This is a reminder of the payment you arranged for " + when + "."), "SYSTEM");
+                                    "This is a reminder of the payment you arranged for " + when + "."), "SYSTEM", due);
                     it.reminded = true;
                     touched = true;
                 }
@@ -570,14 +574,14 @@ public class CollectionsService {
                         String email2 = safe(() -> userClient.getUserEmail(b.getUserId()));
                         if (email2 != null && !email2.isBlank()) {
                             try {
-                                emailService.sendRawEmail(email2, subject2, html2);
+                                emailService.sendRawEmail(email2, subject2, html2.replace(PAY_URL, payLinkFor(b, due)));
                                 log(b.getId(), "EMAIL", "SYSTEM", subject2);
                             } catch (Exception ee) {
                                 log(b.getId(), "EMAIL_FAILED", "SYSTEM", String.valueOf(ee.getMessage()));
                             }
                         }
                     } else {
-                        contactRenter(b, subject2, sms2, html2, "SYSTEM");
+                        contactRenter(b, subject2, sms2, html2, "SYSTEM", due);
                     }
                     String fuMsg = "MCR collections: follow-up on the missed " + String.format("$%.2f", due) + " payment (due " + when
                             + ", #" + shortId(b) + "): " + (called ? "automated call placed and text sent." : "text and email sent; the call was not placed.");
@@ -776,9 +780,15 @@ public class CollectionsService {
 
     /** Stripe hosted invoice link for the full balance. Falls back to the site pay page if Stripe fails. */
     private String payLinkFor(Booking b) {
+        return payLinkFor(b, balance(b));
+    }
+
+    /** PAY_AMOUNT_LINK: a pay link for this amount (never more than the balance). Reuses an open invoice of exactly this
+     *  amount; any other unpaid open invoice for the booking is voided so only one link can be paid at a time. */
+    private String payLinkFor(Booking b, double amount) {
         String fallback = "https://drivemcr.com/pay-extension/" + b.getId();
         try {
-            long cents = Math.round(balance(b) * 100.0);
+            long cents = Math.round(Math.min(amount, balance(b)) * 100.0);
             if (cents <= 0) return fallback;
             String customerId = customerFor(b);
             for (Invoice inv : Invoice.list(com.stripe.param.InvoiceListParams.builder()
@@ -788,6 +798,18 @@ public class CollectionsService {
                         && inv.getAmountDue() != null && inv.getAmountDue() == cents
                         && inv.getHostedInvoiceUrl() != null) {
                     return inv.getHostedInvoiceUrl();
+                }
+            }
+            for (Invoice stale : Invoice.list(com.stripe.param.InvoiceListParams.builder()
+                    .setCustomer(customerId).setStatus(com.stripe.param.InvoiceListParams.Status.OPEN)
+                    .setLimit(20L).build()).getData()) {
+                try {
+                    if (stale.getMetadata() != null && b.getId().equals(stale.getMetadata().get("bookingId"))
+                            && (stale.getAmountPaid() == null || stale.getAmountPaid() == 0L)) {
+                        stale.voidInvoice();
+                    }
+                } catch (Exception ve) {
+                    System.err.println("[Collections] could not void an old invoice: " + ve.getMessage());
                 }
             }
             Invoice invoice = Invoice.create(InvoiceCreateParams.builder()
