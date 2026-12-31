@@ -1,3 +1,5 @@
+import { Dialog as PlanDialog, DialogTitle as PlanDialogTitle, DialogContent as PlanDialogContent, DialogActions as PlanDialogActions, TextField as PlanField } from "@mui/material";
+import { useState as usePlanState } from "react";
 import { useCallback, useEffect, useState, Fragment } from "react";
 import {
   Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Table, TableBody, TableCell,
@@ -98,20 +100,26 @@ export function AdminCollections() {
     return "Promise cleared.";
   }, r.bookingId);
 
-  // PAYMENT_PLAN
-  const plan = (r: any) => act("pl" + r.bookingId, async () => {
-    const t = window.prompt(
-      "Payment plan for " + (r.renter || "this renter") + " (owes " + money(r.balance) + "). One entry per payment, separated by semicolons, as: YYYY-MM-DD HH:MM amount (24-hour time, Central).\nExample: 2026-12-31 09:00 100; 2026-12-31 21:00 150", "");
-    if (!t) return;
-    const items = t.split(";").map((s: string) => s.trim()).filter(Boolean).map((s: string) => {
-      const m = s.match(/^(\d{4}-\d{2}-\d{2})\s+(\d{1,2}):(\d{2})\s+\$?(\d+(?:\.\d+)?)$/);
-      if (!m) throw new Error("Could not read: " + s + " (use YYYY-MM-DD HH:MM amount)");
-      return { date: m[1], time: m[2].padStart(2, "0") + ":" + m[3], amount: m[4] };
+  // PAYMENT_PLAN_DIALOG
+  const [planFor, setPlanFor] = usePlanState<any>(null);
+  const [planRows, setPlanRows] = usePlanState<{ date: string; time: string; amount: string }[]>([]);
+  const [planNote, setPlanNote] = usePlanState("");
+  const plan = (r: any) => {
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
+    setPlanRows([{ date: today, time: "21:00", amount: "" }]);
+    setPlanNote("");
+    setPlanFor(r);
+  };
+  const planTotal = planRows.reduce((sum, x) => sum + (parseFloat(x.amount) || 0), 0);
+  const savePlan = () => act("pl" + planFor.bookingId, async () => {
+    const items = planRows.map((x) => {
+      if (!x.date || !x.time || !(parseFloat(x.amount) > 0)) throw new Error("Fill in the date, time and amount on every row");
+      return { date: x.date, time: x.time, amount: x.amount };
     });
-    const n = window.prompt("Note (optional):", "") || "";
-    await api.post("/api/admin/collections/" + r.bookingId + "/plan", { items, note: n });
+    await api.post("/api/admin/collections/" + planFor.bookingId + "/plan", { items, note: planNote });
+    setPlanFor(null);
     return "Payment plan saved. Reminders pause while they keep to it, and you get an alert if one is missed.";
-  }, r.bookingId);
+  }, planFor.bookingId);
 
   const sendInvoice = (r: any) => act("inv" + r.bookingId, async () => {
     const a = window.prompt("Invoice amount for " + (r.renter || "the renter") + " (balance " + money(r.balance) + "):", String(r.balance));
@@ -238,6 +246,33 @@ export function AdminCollections() {
                             <Button size="small" disabled={!!busy} onClick={() => linkInvoice(r)}>Link invoice</Button>
                             <Button size="small" disabled={!!busy} onClick={() => promise(r)}>Promise</Button>
                             <Button size="small" disabled={!!busy} onClick={() => plan(r)}>Payment plan</Button>
+                            <PlanDialog open={planFor?.bookingId === r.bookingId} onClose={() => setPlanFor(null)} maxWidth="sm" fullWidth>
+                              <PlanDialogTitle>Payment plan: {r.renter || "renter"}</PlanDialogTitle>
+                              <PlanDialogContent>
+                                <Typography variant="body2" sx={{ mb: 2 }}>Owes {money(r.balance)}. Add each payment they promised (Central time).</Typography>
+                                {planRows.map((x, i) => (
+                                  <Stack key={i} direction="row" spacing={1} sx={{ mb: 1 }}>
+                                    <PlanField type="date" size="small" label="Date" InputLabelProps={{ shrink: true }} value={x.date}
+                                      onChange={(e) => setPlanRows(planRows.map((y, j) => (j === i ? { ...y, date: e.target.value } : y)))} />
+                                    <PlanField type="time" size="small" label="Time" InputLabelProps={{ shrink: true }} value={x.time}
+                                      onChange={(e) => setPlanRows(planRows.map((y, j) => (j === i ? { ...y, time: e.target.value } : y)))} />
+                                    <PlanField type="number" size="small" label="Amount ($)" value={x.amount}
+                                      onChange={(e) => setPlanRows(planRows.map((y, j) => (j === i ? { ...y, amount: e.target.value } : y)))} />
+                                    <Button size="small" color="error" disabled={planRows.length === 1}
+                                      onClick={() => setPlanRows(planRows.filter((_, j) => j !== i))}>Remove</Button>
+                                  </Stack>
+                                ))}
+                                <Button size="small" onClick={() => setPlanRows([...planRows, { date: planRows[planRows.length - 1]?.date || "", time: "09:00", amount: "" }])}>+ Add payment</Button>
+                                <PlanField label="Note (optional)" size="small" fullWidth sx={{ mt: 2 }} value={planNote} onChange={(e) => setPlanNote(e.target.value)} />
+                                <Typography variant="body2" sx={{ mt: 2 }} color={planTotal > r.balance + 0.01 ? "error" : "text.secondary"}>
+                                  Promised {money(planTotal)} of {money(r.balance)} owed
+                                </Typography>
+                              </PlanDialogContent>
+                              <PlanDialogActions>
+                                <Button onClick={() => setPlanFor(null)}>Cancel</Button>
+                                <Button variant="contained" disabled={!!busy || planTotal <= 0 || planTotal > r.balance + 0.01} onClick={savePlan}>Save plan</Button>
+                              </PlanDialogActions>
+                            </PlanDialog>
                             {promised && <Button size="small" disabled={!!busy} onClick={() => clearPromise(r)}>Clear promise</Button>}
                             <Button size="small" disabled={!!busy} onClick={() => editPhone(r)}>Edit phone</Button>
                             <Button size="small" disabled={!!busy} onClick={() => note(r)}>Note</Button>
